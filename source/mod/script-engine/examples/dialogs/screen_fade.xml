@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<!-- Black page over the whole screen for screen.fade_out / screen.fade_in. -->
+<dialog gfx="gui/intro/black.tga" offset="0/0">
+</dialog>

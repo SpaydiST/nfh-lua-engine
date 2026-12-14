@@ -1,0 +1,15 @@
+LIBRARY Layers99mod
+EXPORTS
+    ModInit
+    Layers99EffectSet
+    Layers99EffectClear
+    Layers99EffectVersion
+    Layers99CameraHold
+    Layers99CameraShake
+    Layers99PaintAlpha
+    Layers99PaintPush
+    Layers99PaintPop
+    Layers99EffectCrop
+    Layers99PaintCrop
+    Layers99PaintTransform
+    Layers99EffectTransform

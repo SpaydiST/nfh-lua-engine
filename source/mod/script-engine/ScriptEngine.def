@@ -1,0 +1,12 @@
+LIBRARY ScriptEnginemod
+EXPORTS
+    ModInit
+    ScriptEngineVersion
+    ScriptEngineLevelStart
+    ScriptEngineClock
+    ScriptEngineEmit
+    ScriptEngineEmit3
+    ScriptEngineReload
+    ScriptEngineActions
+    ScriptEngineSprites
+    ScriptEngineXmlSeen

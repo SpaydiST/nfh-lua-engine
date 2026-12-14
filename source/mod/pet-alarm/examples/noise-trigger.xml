@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<triggers>
+  <actor name="neighbor">
+    <behavior name="investigate">
+      <trigger noise="2" position="house" type="3" time="180"/>
+    </behavior>
+  </actor>
+  <actor name="neighbor2">
+    <behavior name="danger">
+      <trigger object="kit/sign" actor="woody" position="nearobj" type="once" time="240"/>
+    </behavior>
+  </actor>
+  <actor name="woody">
+    <behavior name="stuck" anims="slipdance">
+      <trigger noise="2" position="room" type="always"/>
+    </behavior>
+  </actor>
+</triggers>

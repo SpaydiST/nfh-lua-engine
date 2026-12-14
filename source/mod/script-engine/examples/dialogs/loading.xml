@@ -1,0 +1,8 @@
+﻿<!-- Loading screen. Put it into gamedata.bnd (dialogs/loading.xml) or modloader.bnd.
+     Pictures are paths inside gfxdata.bnd. Leave an element out to keep the game's own. -->
+<loading>
+  <background image="loading.tga"/>
+  <progressbar offset="214/473">
+    <image back="gui/progress_back.tga" front="gui/progress_front.tga"/>
+  </progressbar>
+</loading>

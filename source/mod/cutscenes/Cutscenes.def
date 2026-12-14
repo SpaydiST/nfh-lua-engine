@@ -1,0 +1,3 @@
+LIBRARY Cutscenesmod
+EXPORTS
+    ModInit

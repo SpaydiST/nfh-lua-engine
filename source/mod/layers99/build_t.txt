@@ -1,0 +1,6 @@
+'vswhere.exe' is not recognized as an internal or external command,
+operable program or batch file.
+Layers99.cpp
+LayerConfig.cpp
+Generating Code...
+   Creating library Layers99.lib and object Layers99.exp

@@ -1,0 +1,352 @@
+00475520: push     -1
+00475522: push     0x49b130
+00475527: mov      eax, dword ptr fs:[0]
+0047552d: push     eax
+0047552e: mov      dword ptr fs:[0], esp
+00475535: sub      esp, 0xc
+00475538: push     ebx
+00475539: push     esi
+0047553a: push     edi
+0047553b: mov      esi, dword ptr [esp + 0x30]
+0047553f: push     ecx
+00475540: mov      ecx, dword ptr [0x5249b8] ; ['mum_smeared']
+00475546: mov      eax, esp
+00475548: mov      dword ptr [esp + 0x10], esp
+0047554c: push     ecx
+0047554d: mov      dword ptr [eax], ecx
+0047554f: mov      eax, esp
+00475551: mov      ebx, 3
+00475556: mov      dword ptr [esp + 0x28], ebx
+0047555a: mov      dword ptr [esp + 0x14], esp
+0047555e: mov      dword ptr [eax], esi
+00475560: call     0x4125d0
+00475565: add      esp, 8
+00475568: push     ecx
+00475569: mov      dword ptr [esp + 0x10], esp
+0047556d: test     al, al
+0047556f: mov      eax, esp
+00475571: push     ecx
+00475572: mov      dword ptr [esp + 0x14], esp
+00475576: je       0x4755a2
+00475578: mov      edx, dword ptr [esp + 0x34]
+0047557c: mov      ecx, dword ptr [esp + 0x30]
+00475580: mov      dword ptr [eax], edx
+00475582: mov      eax, esp
+00475584: mov      dword ptr [eax], ecx
+00475586: call     0x474920
+0047558b: add      esp, 8
+0047558e: mov      al, 1
+00475590: mov      ecx, dword ptr [esp + 0x18]
+00475594: mov      dword ptr fs:[0], ecx
+0047559b: pop      edi
+0047559c: pop      esi
+0047559d: pop      ebx
+0047559e: add      esp, 0x18
+004755a1: ret      
+004755a2: mov      edx, dword ptr [0x524988] ; ['dirty_microwave']
+004755a8: mov      dword ptr [eax], edx
+004755aa: mov      eax, esp
+004755ac: mov      dword ptr [eax], esi
+004755ae: call     0x4125d0
+004755b3: add      esp, 8
+004755b6: push     ecx
+004755b7: test     al, al
+004755b9: mov      dword ptr [esp + 0x10], esp
+004755bd: mov      eax, esp
+004755bf: je       0x4755f0
+004755c1: mov      ecx, dword ptr [esp + 0x30]
+004755c5: mov      edx, dword ptr [esp + 0x2c]
+004755c9: push     ecx
+004755ca: mov      dword ptr [eax], ecx
+004755cc: mov      eax, esp
+004755ce: mov      dword ptr [esp + 0x14], esp
+004755d2: mov      dword ptr [eax], edx
+004755d4: call     0x474b80
+004755d9: add      esp, 8
+004755dc: mov      al, 1
+004755de: mov      ecx, dword ptr [esp + 0x18]
+004755e2: mov      dword ptr fs:[0], ecx
+004755e9: pop      edi
+004755ea: pop      esi
+004755eb: pop      ebx
+004755ec: add      esp, 0x18
+004755ef: ret      
+004755f0: mov      ecx, dword ptr [0x5249c4] ; ['soap_on_floor']
+004755f6: push     ecx
+004755f7: mov      dword ptr [eax], ecx
+004755f9: mov      eax, esp
+004755fb: mov      dword ptr [esp + 0x14], esp
+004755ff: mov      dword ptr [eax], esi
+00475601: call     0x4125d0
+00475606: add      esp, 8
+00475609: push     ecx
+0047560a: test     al, al
+0047560c: mov      eax, esp
+0047560e: je       0x4757a6
+00475614: mov      edx, dword ptr [0x5249ac] ; ['toi/groundsoap']
+0047561a: mov      edi, dword ptr [esp + 0x38]
+0047561e: mov      dword ptr [esp + 0x10], esp
+00475622: push     ecx
+00475623: mov      dword ptr [eax], edx
+00475625: mov      eax, esp
+00475627: mov      dword ptr [esp + 0x14], esp
+0047562b: mov      dword ptr [eax], edi
+0047562d: call     0x4125d0
+00475632: add      esp, 8
+00475635: test     al, al
+00475637: je       0x47572b
+0047563d: mov      esi, dword ptr [esp + 0x28]
+00475641: push     ecx
+00475642: mov      ecx, dword ptr [0x524998] ; ['toi/toiletstuffed']
+00475648: mov      eax, esp
+0047564a: mov      dword ptr [esp + 0x10], esp
+0047564e: push     ecx
+0047564f: mov      dword ptr [eax], ecx
+00475651: mov      eax, esp
+00475653: mov      dword ptr [esp + 0x14], esp
+00475657: mov      dword ptr [eax], esi
+00475659: call     0x471290
+0047565e: add      esp, 8
+00475661: push     ecx
+00475662: test     al, al
+00475664: mov      dword ptr [esp + 0x10], esp
+00475668: mov      eax, esp
+0047566a: je       0x475697
+0047566c: mov      edx, dword ptr [esp + 0x30]
+00475670: push     ecx
+00475671: mov      dword ptr [eax], edx
+00475673: mov      eax, esp
+00475675: mov      dword ptr [esp + 0x14], esp
+00475679: mov      dword ptr [eax], esi
+0047567b: call     0x475400
+00475680: add      esp, 8
+00475683: mov      al, 1
+00475685: mov      ecx, dword ptr [esp + 0x18]
+00475689: mov      dword ptr fs:[0], ecx
+00475690: pop      edi
+00475691: pop      esi
+00475692: pop      ebx
+00475693: add      esp, 0x18
+00475696: ret      
+00475697: mov      ecx, dword ptr [0x5249ac] ; ['toi/groundsoap']
+0047569d: push     ecx
+0047569e: mov      dword ptr [eax], ecx
+004756a0: mov      eax, esp
+004756a2: mov      dword ptr [esp + 0x14], esp
+004756a6: mov      dword ptr [eax], esi
+004756a8: call     0x471290
+004756ad: add      esp, 8
+004756b0: test     al, al
+004756b2: je       0x475792
+004756b8: push     0
+004756ba: push     ecx
+004756bb: mov      eax, esp
+004756bd: mov      dword ptr [esp + 0x18], esp
+004756c1: mov      dword ptr [eax], esi
+004756c3: push     ecx
+004756c4: mov      eax, esp
+004756c6: mov      dword ptr [esp + 0x20], esp
+004756ca: mov      dword ptr [eax], edi
+004756cc: mov      edi, dword ptr [esp + 0x38]
+004756d0: push     ecx
+004756d1: mov      eax, esp
+004756d3: mov      dword ptr [esp + 0x24], esp
+004756d7: push     ecx
+004756d8: mov      dword ptr [eax], edi
+004756da: mov      eax, esp
+004756dc: lea      edx, [esp + 0x20]
+004756e0: mov      dword ptr [esp + 0x28], esp
+004756e4: push     edx
+004756e5: mov      byte ptr [esp + 0x38], 4
+004756ea: mov      dword ptr [eax], esi
+004756ec: call     0x4751c0
+004756f1: mov      eax, dword ptr [eax]
+004756f3: add      esp, 0xc
+004756f6: mov      ecx, esp
+004756f8: mov      dword ptr [esp + 0x20], esp
+004756fc: mov      dword ptr [ecx], eax
+004756fe: mov      ecx, edi
+00475700: mov      byte ptr [esp + 0x2c], 6
+00475705: call     0x42f250
+0047570a: lea      ecx, [esp + 0xc]
+0047570e: mov      byte ptr [esp + 0x20], bl
+00475712: call     0x42df30
+00475717: mov      al, 1
+00475719: mov      ecx, dword ptr [esp + 0x18]
+0047571d: mov      dword ptr fs:[0], ecx
+00475724: pop      edi
+00475725: pop      esi
+00475726: pop      ebx
+00475727: add      esp, 0x18
+0047572a: ret      
+0047572b: push     0
+0047572d: push     ecx
+0047572e: mov      ecx, dword ptr [esp + 0x30]
+00475732: mov      eax, esp
+00475734: mov      dword ptr [esp + 0x1c], esp
+00475738: mov      dword ptr [eax], ecx
+0047573a: mov      esi, dword ptr [esp + 0x34]
+0047573e: push     ecx
+0047573f: mov      eax, esp
+00475741: mov      dword ptr [esp + 0x1c], esp
+00475745: push     ecx
+00475746: mov      dword ptr [eax], edi
+00475748: mov      eax, esp
+0047574a: mov      dword ptr [esp + 0x20], esp
+0047574e: push     ecx
+0047574f: mov      dword ptr [eax], esi
+00475751: mov      eax, esp
+00475753: mov      dword ptr [eax], ecx
+00475755: lea      ecx, [esp + 0x20]
+00475759: mov      dword ptr [esp + 0x24], esp
+0047575d: push     ecx
+0047575e: mov      byte ptr [esp + 0x38], 7
+00475763: call     0x4751c0
+00475768: mov      edx, dword ptr [eax]
+0047576a: add      esp, 0xc
+0047576d: mov      ecx, esp
+0047576f: mov      dword ptr [esp + 0x20], esp
+00475773: mov      dword ptr [ecx], edx
+00475775: mov      ecx, esi
+00475777: mov      byte ptr [esp + 0x2c], 9
+0047577c: call     0x42f250
+00475781: mov      ecx, dword ptr [esp + 0xc]
+00475785: test     ecx, ecx
+00475787: mov      byte ptr [esp + 0x20], bl
+0047578b: je       0x475792
+0047578d: mov      eax, dword ptr [ecx]
+0047578f: call     dword ptr [eax + 4]
+00475792: mov      al, 1
+00475794: mov      ecx, dword ptr [esp + 0x18]
+00475798: mov      dword ptr fs:[0], ecx
+0047579f: pop      edi
+004757a0: pop      esi
+004757a1: pop      ebx
+004757a2: add      esp, 0x18
+004757a5: ret      
+004757a6: mov      ecx, dword ptr [0x5249a4] ; ['stuffed_toilet']
+004757ac: mov      dword ptr [esp + 0x18], esp
+004757b0: push     ecx
+004757b1: mov      dword ptr [eax], ecx
+004757b3: mov      eax, esp
+004757b5: mov      dword ptr [esp + 0x1c], esp
+004757b9: mov      dword ptr [eax], esi
+004757bb: call     0x4125d0
+004757c0: add      esp, 8
+004757c3: test     al, al
+004757c5: je       0x4758ac
+004757cb: mov      edx, dword ptr [0x5249ac] ; ['toi/groundsoap']
+004757d1: mov      esi, dword ptr [esp + 0x28]
+004757d5: push     ecx
+004757d6: mov      eax, esp
+004757d8: mov      dword ptr [esp + 0x18], esp
+004757dc: push     ecx
+004757dd: mov      dword ptr [eax], edx
+004757df: mov      eax, esp
+004757e1: mov      dword ptr [esp + 0x1c], esp
+004757e5: mov      dword ptr [eax], esi
+004757e7: call     0x471290
+004757ec: add      esp, 8
+004757ef: push     ecx
+004757f0: test     al, al
+004757f2: mov      dword ptr [esp + 0x18], esp
+004757f6: mov      eax, esp
+004757f8: je       0x475825
+004757fa: mov      ecx, dword ptr [esp + 0x30]
+004757fe: push     ecx
+004757ff: mov      dword ptr [eax], ecx
+00475801: mov      eax, esp
+00475803: mov      dword ptr [esp + 0x1c], esp
+00475807: mov      dword ptr [eax], esi
+00475809: call     0x475400
+0047580e: add      esp, 8
+00475811: mov      al, 1
+00475813: mov      ecx, dword ptr [esp + 0x18]
+00475817: mov      dword ptr fs:[0], ecx
+0047581e: pop      edi
+0047581f: pop      esi
+00475820: pop      ebx
+00475821: add      esp, 0x18
+00475824: ret      
+00475825: mov      edx, dword ptr [0x524998] ; ['toi/toiletstuffed']
+0047582b: push     ecx
+0047582c: mov      dword ptr [eax], edx
+0047582e: mov      eax, esp
+00475830: mov      dword ptr [esp + 0x1c], esp
+00475834: mov      dword ptr [eax], esi
+00475836: call     0x471290
+0047583b: add      esp, 8
+0047583e: test     al, al
+00475840: je       0x475898
+00475842: push     0
+00475844: push     ecx
+00475845: mov      eax, esp
+00475847: mov      dword ptr [esp + 0x1c], esp
+0047584b: mov      dword ptr [eax], esi
+0047584d: mov      edi, dword ptr [esp + 0x34]
+00475851: push     ecx
+00475852: mov      eax, esp
+00475854: mov      dword ptr [esp + 0x1c], esp
+00475858: push     ecx
+00475859: mov      dword ptr [eax], edi
+0047585b: mov      eax, esp
+0047585d: mov      dword ptr [eax], esi
+0047585f: lea      eax, [esp + 0x1c]
+00475863: mov      dword ptr [esp + 0x20], esp
+00475867: push     eax
+00475868: mov      byte ptr [esp + 0x34], 0xa
+0047586d: call     0x474de0
+00475872: mov      edx, dword ptr [eax]
+00475874: add      esp, 8
+00475877: mov      ecx, esp
+00475879: mov      dword ptr [esp + 0x20], esp
+0047587d: mov      dword ptr [ecx], edx
+0047587f: mov      ecx, edi
+00475881: mov      byte ptr [esp + 0x2c], 0xc
+00475886: call     0x42f250
+0047588b: lea      ecx, [esp + 0xc]
+0047588f: mov      byte ptr [esp + 0x20], bl
+00475893: call     0x42df30
+00475898: mov      al, 1
+0047589a: mov      ecx, dword ptr [esp + 0x18]
+0047589e: mov      dword ptr fs:[0], ecx
+004758a5: pop      edi
+004758a6: pop      esi
+004758a7: pop      ebx
+004758a8: add      esp, 0x18
+004758ab: ret      
+004758ac: mov      ecx, dword ptr [esp + 0x18]
+004758b0: pop      edi
+004758b1: pop      esi
+004758b2: xor      al, al
+004758b4: mov      dword ptr fs:[0], ecx
+004758bb: pop      ebx
+004758bc: add      esp, 0x18
+004758bf: ret      
+004758c0: mov      edx, dword ptr [esp + 0xc]
+004758c4: mov      eax, ecx
+004758c6: mov      cl, byte ptr [esp + 8]
+004758ca: mov      byte ptr [eax + 4], cl
+004758cd: mov      ecx, dword ptr [esp + 4]
+004758d1: mov      dword ptr [eax + 8], edx
+004758d4: mov      dword ptr [eax], 0x4ed44c
+004758da: mov      dword ptr [eax + 0xc], ecx
+004758dd: ret      0xc
+004758e0: mov      eax, dword ptr [ecx + 0xc]
+004758e3: test     eax, eax
+004758e5: lea      edx, [eax - 1]
+004758e8: mov      dword ptr [ecx + 0xc], edx
+004758eb: jne      0x4758f2
+004758ed: mov      al, 1
+004758ef: ret      8
+004758f2: xor      al, al
+004758f4: ret      8
+004758f7: nop      
+004758f8: nop      
+004758f9: nop      
+004758fa: nop      
+004758fb: nop      
+004758fc: nop      
+004758fd: nop      
+004758fe: nop      
+004758ff: nop      

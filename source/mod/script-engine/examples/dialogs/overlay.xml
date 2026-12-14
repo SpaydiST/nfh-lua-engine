@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+
+<!-- A page for pictures drawn over a level: object.vector draws on it (and hides the "anchor" picture, which is only
+     here because the game refuses a page with no content). menu.vector can use the page too. -->
+<dialog offset="0/0">
+	<animation name="anchor" offset="0/0" time="1000">
+		<image gfx="gui/ingame/messagebox_ok_std.tga"/>
+	</animation>
+</dialog>

@@ -1,0 +1,57 @@
+Validation result
+=================
+
+Correctness
+-----------
+MSVC x64, Visual Studio 2026 Community 18.7.0: passed, exit code 0.
+Command: call VsDevCmd.bat -arch=x64 && call analysis\blend-math-work\build-msvc.cmd
+Output: BlendModes tests passed (27 modes, opaque equivalence).
+
+Checks cover all 27 per-mode expected RGB vectors and 27 partial-opacity
+composite goldens. The opaque fast API is compared against the straight-alpha
+reference for 512 randomized pixels per mode (13,824 comparisons), including
+zero/full/partial opacity, randomized source alpha values, and deterministic Dissolve;
+RGB outputs differ by at most 1 byte value per channel. An exhaustive
+unpremultiply check covers every premultiplied byte p=0..alpha for each alpha
+1..255 (32,895 combinations), exact against (p*255 + alpha/2)/alpha.
+
+Performance
+-----------
+MSVC x86, Visual Studio 2026 Community 18.7.0, /O2 /arch:SSE2: passed, exit
+code 0. Command: call VsDevCmd.bat -arch=x86 && call
+analysis\blend-math-work\bench-msvc.cmd
+The 800x600 benchmark averages two passes, comparing the reference straight
+alpha path with compositeOpaque on identical random opaque destinations and
+premultiplied sources. Milliseconds per pass:
+
+mode               reference   fast
+normal                 38.84    3.86
+dissolve               18.23    6.17
+darken                 40.39   10.65
+multiply               39.33    5.35
+color_burn             43.65   18.40
+linear_burn            43.06   10.98
+darker_color           34.46   11.64
+lighten                46.93   10.87
+screen                 44.02   11.96
+color_dodge            47.23   22.16
+linear_dodge           45.57   11.93
+lighter_color          38.56   11.63
+overlay                46.84   14.01
+soft_light             52.25   26.98
+hard_light             51.52   14.94
+vivid_light            55.00   28.85
+linear_light           43.66   13.84
+pin_light              46.96   14.27
+hard_mix               46.10   10.55
+difference             40.28   10.37
+exclusion              40.60   11.18
+subtract               40.85   10.56
+divide                 41.50   17.05
+hue                    61.60   45.49
+saturation             65.08   45.63
+color                  45.50   28.25
+luminosity             45.82   27.94
+
+The observed speedup ranged from 1.35x to 10.06x. Timings are a local
+microbenchmark and will vary with CPU/compiler and image data.

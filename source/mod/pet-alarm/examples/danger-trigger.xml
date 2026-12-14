@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Merge into the relevant actor in trigger.xml. Replace the object name.
+     Runs through active authored doors to reachable rooms, excluding fro.
+     Every entry/re-entry performs actor action search at the entrance.
+     The next room is chosen immediately; no walk to the room center.
+     Stops when the tour finishes OR 600 game ticks expire, whichever is first.
+     Omit time for a complete tour without deadline. Counts match investigate.
+     For one event per room visit use position="room" or "nearobj".
+     Choose this trigger or an action notification according to your level. -->
+<actor name="neighbor">
+  <behavior name="danger">
+    <trigger object="kit/changed_item" position="house" type="once" time="600"/>
+  </behavior>
+</actor>

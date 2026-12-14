@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!-- Merge into generic/trigger.xml OR a level's trigger.xml in gamedata.bnd.
+     Keep existing actors and rules. Generic and level conditions are additive. -->
+<triggers>
+  <actor name="neighbor">
+    <behavior name="alarm">
+      <trigger noise="2" position="house" type="always"/>
+    </behavior>
+  </actor>
+  <actor name="neighbor2">
+    <behavior name="alarm">
+      <trigger noise="3" position="room" type="always"/>
+    </behavior>
+  </actor>
+</triggers>

@@ -1,0 +1,13 @@
+    struct Spec { DWORD rva,seh; };
+    // game.exe RVAs + SEH-handler RVAs; Loader.dll factory and its SEH RVA below.
+    static const Spec game78[]={{0x1b000,0x90e08},{0x1a8e0,0x90dab},{0x71940,0x9a6b8},{0x5cd40,0x98178},{0x32710,0x92fb8}};
+    static const Spec game84[]={{0x39cd0,0x8bfd8},{0x39600,0x8bf9b},{0x7a690,0x943e8},{0x72390,0x929e8},{0x48180,0x8d898}};
+    const Spec* g=GameBuild::b84?game84:game78;
+    const Spec loader={GameBuild::b84?0x5680u:0x5580u,GameBuild::b84?0x1a49fu:0x1a5dfu};
+    const auto seh=[](BYTE* module,DWORD rva){ return static_cast<DWORD>(reinterpret_cast<uintptr_t>(module)+rva); };
+    investigateHooks[0]={base+g[0].rva,reinterpret_cast<void*>(&worldUpdateHook),seh(base,g[0].seh)};
+    investigateHooks[1]={loaderBase+loader.rva,reinterpret_cast<void*>(&loaderFactoryHook),seh(loaderBase,loader.seh)};
+    investigateHooks[2]={base+g[1].rva,reinterpret_cast<void*>(&worldDestroyHook),seh(base,g[1].seh)};
+    investigateHooks[3]={base+g[2].rva,reinterpret_cast<void*>(&alarmReactionHook),seh(base,g[2].seh)};
+    investigateHooks[4]={base+g[3].rva,reinterpret_cast<void*>(&alarmEventsHook),seh(base,g[3].seh)};
+    investigateHooks[5]={base+g[4].rva,reinterpret_cast<void*>(&alarmDeliveryHook),seh(base,g[4].seh)};

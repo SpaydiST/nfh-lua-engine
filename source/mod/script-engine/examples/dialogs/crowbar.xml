@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+
+<!-- Crowbar dexterity mini-game (scripts/crowbar.lua). Page = the 160x160 field; the other layers
+     are drawn over it in this order: red alarm, green progress, the white crowbar (the target) and the
+     player's crowbar (moved by the script). Green and red are ONE picture each: the script reveals
+     them with menu.crop(page, "green", { reveal = "bottom", amount = level }), a flat liquid level
+     rising from the bottom of the circle. Green shows while the crowbar is on the goal, red while it
+     is off. Pictures: gui/crowbar/*.tga (made by make_crowbar_art.py from the sprites). -->
+<dialog gfx="gui/crowbar/field.tga" offset="320/100">
+	<animation name="red" offset="0/0" time="1000">
+		<image gfx="gui/crowbar/red.tga"/>
+	</animation>
+	<animation name="green" offset="0/0" time="1000">
+		<image gfx="gui/crowbar/green.tga"/>
+	</animation>
+	<frame name="target" offset="40/40">
+		<image gfx="gui/crowbar/target.tga"/>
+	</frame>
+	<frame name="cursor" offset="40/40">
+		<image gfx="gui/crowbar/cursor.tga"/>
+	</frame>
+</dialog>

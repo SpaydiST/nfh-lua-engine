@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Illustrative fragments: merge actions into existing actor/object definitions.
+     Keep the real object's graphics, placement, hotspots and other actions.
+     Native generic/objects.xml already defines the actor's surprise action. -->
+<actor name="neighbor">
+  <action name="surprise" actor="neighbor" actoranim="surprise"
+          actornextanim="ms3" time="auto" noise="0"/>
+</actor>
+<object name="kit/changed_item">
+  <!-- Add these attributes to the action that changes this object.
+       time is the action duration; investigatetime is the approach deadline.
+       behavioractor="neighbor2" selects the second neighbor instead.
+       investigateobject="kit/another_item" overrides the destination.
+       Optional investigatetype="3" / investigatedestroy="true" add a quota
+       and removal after the last surprise, including successful arrival.
+       Without them notifications repeat. -->
+  <action name="change" actor="woody" time="30" noise="0"
+          behavior="investigate" behavioractor="neighbor" investigatetime="180"/>
+  <!-- Optional custom cleanup action. Used only by a final finite surprise
+       with destroy=true; otherwise the actor plays use_mid for 24 ticks. -->
+  <action name="destroy" actor="neighbor" actoranim="shout1" time="22" noise="2"/>
+</object>

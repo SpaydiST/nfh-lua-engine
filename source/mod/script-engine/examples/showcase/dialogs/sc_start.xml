@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!-- Showcase start scene: logo (an <animation> with one picture, so it can be turned), blinking text,
+     the neighbor (his running frames from the game). Driven by scripts/showcase_start.lua. -->
+<dialog gfx="gui/showcase/bg.tga" offset="0/0">
+	<animation name="logo" offset="221/70" time="1000">
+		<image gfx="gui/logo/logo_main.tga"/>
+	</animation>
+	<frame name="press" offset="210/455">
+		<image gfx="gui/showcase/press.tga"/>
+	</frame>
+	<animation name="nb" offset="900/330" time="60">
+		<image gfx="neighbor/N_mr3_0000.tga"/>
+		<image gfx="neighbor/N_mr3_0001.tga"/>
+		<image gfx="neighbor/N_mr3_0002.tga"/>
+		<image gfx="neighbor/N_mr3_0003.tga"/>
+		<image gfx="neighbor/N_mr3_0004.tga"/>
+		<image gfx="neighbor/N_mr3_0005.tga"/>
+		<image gfx="neighbor/N_mr3_0006.tga"/>
+		<image gfx="neighbor/N_mr3_0007.tga"/>
+		<image gfx="neighbor/N_mr3_0008.tga"/>
+		<image gfx="neighbor/N_mr3_0009.tga"/>
+		<image gfx="neighbor/N_mr3_0010.tga"/>
+		<image gfx="neighbor/N_mr3_0011.tga"/>
+	</animation>
+</dialog>

@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+
+<!-- Игровая консоль Lua: ` (ё) открывает и закрывает, Enter выполняет строку,
+     Tab дополняет имя, стрелки вверх/вниз — прошлые строки, Esc — закрыть.
+     Строки вывода — поля line1..lineN (сколько угодно подряд), поле ввода — input.
+     Шрифт fps — Courier New: моноширинный и с кириллицей (шрифты Blue Highway и
+     A.C.M.E. русских букв не содержат). Подложка — полупрозрачная чёрная gui/console_bg.tga. -->
+<dialog gfx="gui/console_bg.tga" offset="10/10" size="600/200">
+	<editcontrol name="line1" offset="8/6" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line2" offset="8/22" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line3" offset="8/38" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line4" offset="8/54" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line5" offset="8/70" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line6" offset="8/86" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line7" offset="8/102" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line8" offset="8/118" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line9" offset="8/134" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="line10" offset="8/150" size="584/16"><font name="fps"/></editcontrol>
+	<editcontrol name="input" offset="8/176" size="584/18"><font name="fps"/></editcontrol>
+</dialog>

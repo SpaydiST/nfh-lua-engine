@@ -1,0 +1,1695 @@
+[
+  {
+    "handler": "0x401000",
+    "tables": [
+      [
+        "0x4e45d0",
+        "0x401000",
+        "0x401000"
+      ],
+      [
+        "0x4e4758",
+        "0x401000",
+        "0x401000"
+      ],
+      [
+        "0x4efbf0",
+        "0x401000",
+        "0x401000"
+      ],
+      [
+        "0x4efd88",
+        "0x401000",
+        "0x401000"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x401560",
+    "tables": [
+      [
+        "0x4f115c",
+        "0x401550",
+        "0x401580"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x401d00",
+    "tables": [
+      [
+        "0x4f1150",
+        "0x401cf0",
+        "0x401d40"
+      ]
+    ],
+    "nearby_strings": [
+      "reallyquit",
+      "string"
+    ]
+  },
+  {
+    "handler": "0x402a80",
+    "tables": [
+      [
+        "0x4f1180",
+        "0x402b70",
+        "0x402ac0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x406f80",
+    "tables": [
+      [
+        "0x4efb74",
+        "0x405aa0",
+        "0x407500"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x408a60",
+    "tables": [
+      [
+        "0x4efb98",
+        "0x408a50",
+        "0x405010"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x408a90",
+    "tables": [
+      [
+        "0x4e48fc",
+        "0x412390",
+        "0x416e30"
+      ],
+      [
+        "0x4eff10",
+        "0x412390",
+        "0x405150"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x408ae0",
+    "tables": [
+      [
+        "0x4e4938",
+        "0x408ad0",
+        "0x4171f0"
+      ],
+      [
+        "0x4e4968",
+        "0x408ad0",
+        "0x417010"
+      ],
+      [
+        "0x4e4998",
+        "0x408ad0",
+        "0x4170b0"
+      ],
+      [
+        "0x4e7164",
+        "0x408ad0",
+        "0x436840"
+      ],
+      [
+        "0x4e71ac",
+        "0x408ad0",
+        "0x436a20"
+      ],
+      [
+        "0x4efbb0",
+        "0x408ad0",
+        "0x405100"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x408f20",
+    "tables": [
+      [
+        "0x4e6eac",
+        "0x472400",
+        "0x408f20"
+      ],
+      [
+        "0x4ef2b4",
+        "0x412000",
+        "0x408f20"
+      ],
+      [
+        "0x4ef5f4",
+        "0x48720b",
+        "0x408f20"
+      ]
+    ],
+    "nearby_strings": [
+      "ingame",
+      "autoscroll",
+      "true",
+      "timelimit",
+      "screen",
+      "fullscreen",
+      "showfps",
+      "backbuffer"
+    ]
+  },
+  {
+    "handler": "0x40a8d0",
+    "tables": [
+      [
+        "0x4ef624",
+        "0x40def0",
+        "0x40abc0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x413f90",
+    "tables": [
+      [
+        "0x4e44bc",
+        "0x413f70",
+        "0x413fa0"
+      ],
+      [
+        "0x4e452c",
+        "0x413f70",
+        "0x413fa0"
+      ],
+      [
+        "0x4ea9bc",
+        "0x4769c0",
+        "0x476e70"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4158a0",
+    "tables": [
+      [
+        "0x4e44fc",
+        "0x414850",
+        "0x48720b"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x415e20",
+    "tables": [
+      [
+        "0x4e4590",
+        "0x415e50",
+        "0x415e70"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x418610",
+    "tables": [
+      [
+        "0x4e48f0",
+        "0x408a50",
+        "0x416cf0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x418640",
+    "tables": [
+      [
+        "0x4e4914",
+        "0x412390",
+        "0x416d90"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x418680",
+    "tables": [
+      [
+        "0x4e4920",
+        "0x408ad0",
+        "0x416fc0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4186b0",
+    "tables": [
+      [
+        "0x4e4944",
+        "0x408ad0",
+        "0x416de0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4186e0",
+    "tables": [
+      [
+        "0x4e4950",
+        "0x401cf0",
+        "0x416e80"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x418720",
+    "tables": [
+      [
+        "0x4e49b0",
+        "0x45fa10",
+        "0x417240"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x41e140",
+    "tables": [
+      [
+        "0x4e50a4",
+        "0x41e4b0",
+        "0x401cb0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x41e430",
+    "tables": [
+      [
+        "0x4e508c",
+        "0x408ad0",
+        "0x45d520"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x41e470",
+    "tables": [
+      [
+        "0x4e5098",
+        "0x408ad0",
+        "0x45d600"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x41fef0",
+    "tables": [
+      [
+        "0x4e70fc",
+        "0x48720b",
+        "0x408ad0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x41ff50",
+    "tables": [
+      [
+        "0x4e6e64",
+        "0x42dd00",
+        "0x40cd70"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x423cf0",
+    "tables": [
+      [
+        "0x4e652c",
+        "0x423cc0",
+        "0x423d00"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4240a0",
+    "tables": [
+      [
+        "0x4e6574",
+        "0x424070",
+        "0x4240b0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x424310",
+    "tables": [
+      [
+        "0x4e65c4",
+        "0x424330",
+        "0x424320"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x42d610",
+    "tables": [
+      [
+        "0x4e6e50",
+        "0x40cd70",
+        "0x40cd70"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x42dd40",
+    "tables": [
+      [
+        "0x4e6e6c",
+        "0x40cd70",
+        "0x41fef0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x42df90",
+    "tables": [
+      [
+        "0x4e7110",
+        "0x401cf0",
+        "0x436520"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x434730",
+    "tables": [
+      [
+        "0x4e7084",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4e70b4",
+        "0x434e60",
+        "0x434740"
+      ],
+      [
+        "0x4e70e4",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4e7808",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4e7d18",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ea8fc",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecb34",
+        "0x46a270",
+        "0x434740"
+      ],
+      [
+        "0x4ecb64",
+        "0x46a440",
+        "0x434740"
+      ],
+      [
+        "0x4ecbb4",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecbcc",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecc08",
+        "0x46bd30",
+        "0x434740"
+      ],
+      [
+        "0x4ecc38",
+        "0x46c290",
+        "0x434740"
+      ],
+      [
+        "0x4ecc68",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecc98",
+        "0x46d4c0",
+        "0x434740"
+      ],
+      [
+        "0x4eccc8",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecd04",
+        "0x46e1a0",
+        "0x434740"
+      ],
+      [
+        "0x4ecd34",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ecdf4",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ed1dc",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ed250",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ed280",
+        "0x473e40",
+        "0x434740"
+      ],
+      [
+        "0x4ed464",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ee154",
+        "0x4346f0",
+        "0x434740"
+      ],
+      [
+        "0x4ee190",
+        "0x486880",
+        "0x434740"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x436c50",
+    "tables": [
+      [
+        "0x4e4974",
+        "0x408ad0",
+        "0x416f20"
+      ],
+      [
+        "0x4e7170",
+        "0x408ad0",
+        "0x436890"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x436c70",
+    "tables": [
+      [
+        "0x4e4908",
+        "0x408ac0",
+        "0x416d40"
+      ],
+      [
+        "0x4e492c",
+        "0x408ac0",
+        "0x4171a0"
+      ],
+      [
+        "0x4e7134",
+        "0x408ac0",
+        "0x4366b0"
+      ],
+      [
+        "0x4e7158",
+        "0x408ac0",
+        "0x4367f0"
+      ],
+      [
+        "0x4e7188",
+        "0x408ac0",
+        "0x436980"
+      ],
+      [
+        "0x4e71b8",
+        "0x408ac0",
+        "0x436a70"
+      ],
+      [
+        "0x4e7200",
+        "0x408ac0",
+        "0x436c00"
+      ],
+      [
+        "0x4efba4",
+        "0x408ac0",
+        "0x4051a0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x436c90",
+    "tables": [
+      [
+        "0x4e495c",
+        "0x401cb0",
+        "0x417100"
+      ],
+      [
+        "0x4e66b4",
+        "0x401cb0",
+        "0x425840"
+      ],
+      [
+        "0x4e71c4",
+        "0x401cb0",
+        "0x436ac0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x436cb0",
+    "tables": [
+      [
+        "0x4e498c",
+        "0x412390",
+        "0x417060"
+      ],
+      [
+        "0x4e71dc",
+        "0x412390",
+        "0x436610"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x436ec0",
+    "tables": [
+      [
+        "0x4e711c",
+        "0x45fa10",
+        "0x4365c0"
+      ]
+    ],
+    "nearby_strings": [
+      "name",
+      "flag"
+    ]
+  },
+  {
+    "handler": "0x436ef0",
+    "tables": [
+      [
+        "0x4e714c",
+        "0x40fc90",
+        "0x436750"
+      ]
+    ],
+    "nearby_strings": [
+      "name",
+      "flag"
+    ]
+  },
+  {
+    "handler": "0x436f30",
+    "tables": [
+      [
+        "0x4e71a0",
+        "0x408a50",
+        "0x4369d0"
+      ]
+    ],
+    "nearby_strings": [
+      "name",
+      "flag"
+    ]
+  },
+  {
+    "handler": "0x436f70",
+    "tables": [
+      [
+        "0x4e7194",
+        "0x408ad0",
+        "0x436930"
+      ],
+      [
+        "0x4e71e8",
+        "0x408ad0",
+        "0x436b60"
+      ],
+      [
+        "0x4e71f4",
+        "0x408ad0",
+        "0x436bb0"
+      ]
+    ],
+    "nearby_strings": [
+      "name",
+      "flag",
+      "true",
+      "visible"
+    ]
+  },
+  {
+    "handler": "0x436fa0",
+    "tables": [
+      [
+        "0x4e720c",
+        "0x412390",
+        "0x4367a0"
+      ]
+    ],
+    "nearby_strings": [
+      "name",
+      "flag",
+      "true",
+      "visible"
+    ]
+  },
+  {
+    "handler": "0x43a050",
+    "tables": [
+      [
+        "0x4e7218",
+        "0x408a50",
+        "0x436cd0"
+      ]
+    ],
+    "nearby_strings": [
+      "actor",
+      "behavior",
+      "flag",
+      "object",
+      "actionactor"
+    ]
+  },
+  {
+    "handler": "0x43a090",
+    "tables": [
+      [
+        "0x4e7224",
+        "0x408a50",
+        "0x436d80"
+      ]
+    ],
+    "nearby_strings": [
+      "actor",
+      "behavior",
+      "flag",
+      "object",
+      "actionactor"
+    ]
+  },
+  {
+    "handler": "0x43b660",
+    "tables": [
+      [
+        "0x4e72d8",
+        "0x4346f0",
+        "0x43b840"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "heater_on",
+      "heater_off"
+    ]
+  },
+  {
+    "handler": "0x43b8c0",
+    "tables": [
+      [
+        "0x4e7254",
+        "0x4346f0",
+        "0x4457b0"
+      ]
+    ],
+    "nearby_strings": [
+      "heater_on",
+      "heater_off",
+      "water_on",
+      "water_off",
+      "change_outlet",
+      "bas/outlet_no_water",
+      "bas",
+      "bas/outlet",
+      "made_electrotrap",
+      "bas/water",
+      "kit/heater_hot",
+      "kit/heater",
+      "neighbor"
+    ]
+  },
+  {
+    "handler": "0x43e560",
+    "tables": [
+      [
+        "0x4e7278",
+        "0x412390",
+        "0x470720"
+      ]
+    ],
+    "nearby_strings": [
+      "ironing"
+    ]
+  },
+  {
+    "handler": "0x43e6c0",
+    "tables": [
+      [
+        "0x4e7870",
+        "0x4346f0",
+        "0x43eb50"
+      ]
+    ],
+    "nearby_strings": [
+      "ironing",
+      "bed/ironingboard_burn",
+      "doubletake1",
+      "neighbor",
+      "doubletake3"
+    ]
+  },
+  {
+    "handler": "0x4411f0",
+    "tables": [
+      [
+        "0x4e7d5c",
+        "0x4346f0",
+        "0x4413d0"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "woody",
+      "neighbor"
+    ]
+  },
+  {
+    "handler": "0x443540",
+    "tables": [
+      [
+        "0x4e80dc",
+        "0x4346f0",
+        "0x443670"
+      ]
+    ],
+    "nearby_strings": [
+      "target",
+      "take",
+      "marbles",
+      "anc",
+      "hide",
+      "neighbor",
+      "dog",
+      "whistle",
+      "woody",
+      "anc/ark_dummy"
+    ]
+  },
+  {
+    "handler": "0x444080",
+    "tables": [
+      [
+        "0x4e80f4",
+        "0x4346f0",
+        "0x443c60"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "start",
+      "marbles",
+      "slip1",
+      "neighbor",
+      "slip3"
+    ]
+  },
+  {
+    "handler": "0x4445a0",
+    "tables": [
+      [
+        "0x4e83ec",
+        "0x4346f0",
+        "0x4446a0"
+      ]
+    ],
+    "nearby_strings": [
+      "take",
+      "marker",
+      "anc",
+      "marbles",
+      "anc/flower",
+      "woody"
+    ]
+  },
+  {
+    "handler": "0x444fd0",
+    "tables": [
+      [
+        "0x4e8404",
+        "0x4346f0",
+        "0x4457b0"
+      ]
+    ],
+    "nearby_strings": [
+      "start",
+      "mum_smeared",
+      "lir/mum_smeared",
+      "doubletake1",
+      "neighbor",
+      "doubletake3",
+      "lir/mum"
+    ]
+  },
+  {
+    "handler": "0x445660",
+    "tables": [
+      [
+        "0x4e857c",
+        "0x4346f0",
+        "0x4457b0"
+      ]
+    ],
+    "nearby_strings": [
+      "target",
+      "woody",
+      "kit",
+      "kit/sign",
+      "lir/kit_dummy",
+      "lir",
+      "lir/kit",
+      "kit/lir_dummy",
+      "kit/lir"
+    ]
+  },
+  {
+    "handler": "0x445e60",
+    "tables": [
+      [
+        "0x4e4980",
+        "0x401cf0",
+        "0x416f70"
+      ]
+    ],
+    "nearby_strings": [
+      "wakeup",
+      "whistle",
+      "resume",
+      "pause"
+    ]
+  },
+  {
+    "handler": "0x445fa0",
+    "tables": [
+      [
+        "0x4e86b8",
+        "0x4346f0",
+        "0x446050"
+      ]
+    ],
+    "nearby_strings": [
+      "wakeup",
+      "whistle",
+      "resume",
+      "pause",
+      "woody",
+      "neighbor"
+    ]
+  },
+  {
+    "handler": "0x4468c0",
+    "tables": [
+      [
+        "0x4e87cc",
+        "0x4346f0",
+        "0x446aa0"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "take_low",
+      "neighbor"
+    ]
+  },
+  {
+    "handler": "0x4488d0",
+    "tables": [
+      [
+        "0x4e8b94",
+        "0x4346f0",
+        "0x448940"
+      ]
+    ],
+    "nearby_strings": [
+      "candle",
+      "kit/candlebox",
+      "kit/candlebox_boom",
+      "take"
+    ]
+  },
+  {
+    "handler": "0x4499f0",
+    "tables": [
+      [
+        "0x4e8e40",
+        "0x4346f0",
+        "0x449bd0"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "meatbowl",
+      "kit/meatbowl"
+    ]
+  },
+  {
+    "handler": "0x44bac0",
+    "tables": [
+      [
+        "0x4e916c",
+        "0x4346f0",
+        "0x44bb30"
+      ]
+    ],
+    "nearby_strings": [
+      "applepie",
+      "kit/applepie",
+      "take"
+    ]
+  },
+  {
+    "handler": "0x44d1f0",
+    "tables": [
+      [
+        "0x4e93d8",
+        "0x4346f0",
+        "0x44d170"
+      ]
+    ],
+    "nearby_strings": [
+      "skate",
+      "kit/skate"
+    ]
+  },
+  {
+    "handler": "0x44f850",
+    "tables": [
+      [
+        "0x4e9868",
+        "0x4346f0",
+        "0x44fa30"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm"
+    ]
+  },
+  {
+    "handler": "0x452e70",
+    "tables": [
+      [
+        "0x4e9d48",
+        "0x4346f0",
+        "0x452be0"
+      ]
+    ],
+    "nearby_strings": [
+      "alarm",
+      "wakeup",
+      "bed/bed_sleep",
+      "bed/bed"
+    ]
+  },
+  {
+    "handler": "0x455d70",
+    "tables": [
+      [
+        "0x4e9d18",
+        "0x408ad0",
+        "0x470aa0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x455e20",
+    "tables": [
+      [
+        "0x4ea0cc",
+        "0x4346f0",
+        "0x455fb0"
+      ]
+    ],
+    "nearby_strings": [
+      "lir/stickybook",
+      "lir/book",
+      "read_stickybook"
+    ]
+  },
+  {
+    "handler": "0x457a60",
+    "tables": [
+      [
+        "0x4ea414",
+        "0x4346f0",
+        "0x457c20"
+      ]
+    ],
+    "nearby_strings": [
+      "phone"
+    ]
+  },
+  {
+    "handler": "0x459a40",
+    "tables": [
+      [
+        "0x4ea62c",
+        "0x4346f0",
+        "0x459bc0"
+      ]
+    ],
+    "nearby_strings": [
+      "sit",
+      "sit_remo",
+      "sit_beer"
+    ]
+  },
+  {
+    "handler": "0x45af40",
+    "tables": [
+      [
+        "0x4ea800",
+        "0x4346f0",
+        "0x45afb0"
+      ]
+    ],
+    "nearby_strings": [
+      "sit",
+      "sit_remo",
+      "lir/sofa",
+      "sofa",
+      "lir/sofa_fartbag"
+    ]
+  },
+  {
+    "handler": "0x4614d0",
+    "tables": [
+      [
+        "0x4e4a64",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4e6610",
+        "0x415e50",
+        "0x4614d0"
+      ],
+      [
+        "0x4e6eb4",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4ef28c",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4ef2bc",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4ef378",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4ef5a4",
+        "0x408f20",
+        "0x4614d0"
+      ],
+      [
+        "0x4ef5cc",
+        "0x408f20",
+        "0x4614d0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4616a0",
+    "tables": [
+      [
+        "0x4eba08",
+        "0x4773b0",
+        "0x412390"
+      ],
+      [
+        "0x4eba1c",
+        "0x477590",
+        "0x412390"
+      ],
+      [
+        "0x4eba30",
+        "0x477a70",
+        "0x45fa10"
+      ],
+      [
+        "0x4eba44",
+        "0x477f70",
+        "0x48720b"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4616f0",
+    "tables": [
+      [
+        "0x4eba80",
+        "0x4616c0",
+        "0x408ad0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4622d0",
+    "tables": [
+      [
+        "0x4ebd40",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebd64",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebd88",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebdac",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebf5c",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebf80",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebfa4",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebfc8",
+        "0x4786c0",
+        "0x478610"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x46a090",
+    "tables": [
+      [
+        "0x4ecb28",
+        "0x408a50",
+        "0x46a0d0"
+      ]
+    ],
+    "nearby_strings": [
+      "slow",
+      "sfx/illegal.wav"
+    ]
+  },
+  {
+    "handler": "0x46b170",
+    "tables": [
+      [
+        "0x4e7128",
+        "0x412390",
+        "0x436660"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x46bcf0",
+    "tables": [
+      [
+        "0x4ecbfc",
+        "0x41c7d0",
+        "0x46b7d0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x472400",
+    "tables": [
+      [
+        "0x4e49a4",
+        "0x401cb0",
+        "0x417150"
+      ],
+      [
+        "0x4e717c",
+        "0x401cb0",
+        "0x4368e0"
+      ],
+      [
+        "0x4e71d0",
+        "0x401cb0",
+        "0x436b10"
+      ],
+      [
+        "0x4e726c",
+        "0x401cb0",
+        "0x4707d0"
+      ],
+      [
+        "0x4ed030",
+        "0x401cb0",
+        "0x470dc0"
+      ],
+      [
+        "0x4eff1c",
+        "0x401cb0",
+        "0x4050b0"
+      ]
+    ],
+    "nearby_strings": [
+      "gui/help"
+    ]
+  },
+  {
+    "handler": "0x475d00",
+    "tables": [
+      [
+        "0x4ea9e4",
+        "0x475b20",
+        "0x475ca0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x47a420",
+    "tables": [
+      [
+        "0x4eba94",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebab8",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebadc",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebb00",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebb24",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebb48",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebb6c",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebb90",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebbb4",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebbd8",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebbfc",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebc20",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebc44",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebc68",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebc8c",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebcb0",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebcd4",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebcf8",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebd1c",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebdd0",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebdf4",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebe18",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebe3c",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebe60",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebe84",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebea8",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebecc",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebef0",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebf14",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebf38",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ebfec",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ec010",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ec034",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ec058",
+        "0x4786c0",
+        "0x478610"
+      ],
+      [
+        "0x4ec07c",
+        "0x4786c0",
+        "0x478610"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x483b60",
+    "tables": [
+      [
+        "0x4ec0a0",
+        "0x481e30",
+        "0x481aa0"
+      ],
+      [
+        "0x4ec0c0",
+        "0x481e30",
+        "0x481aa0"
+      ],
+      [
+        "0x4ec0e0",
+        "0x481e30",
+        "0x481aa0"
+      ],
+      [
+        "0x4ec100",
+        "0x481e30",
+        "0x481aa0"
+      ],
+      [
+        "0x4ec120",
+        "0x481e30",
+        "0x4833f0"
+      ],
+      [
+        "0x4ec140",
+        "0x481e30",
+        "0x4833f0"
+      ],
+      [
+        "0x4ec160",
+        "0x481e30",
+        "0x4833f0"
+      ],
+      [
+        "0x4ec180",
+        "0x481e30",
+        "0x4833f0"
+      ],
+      [
+        "0x4ec1a0",
+        "0x481e30",
+        "0x484320"
+      ],
+      [
+        "0x4ec1c0",
+        "0x481e30",
+        "0x484320"
+      ],
+      [
+        "0x4ec1e0",
+        "0x481e30",
+        "0x484320"
+      ],
+      [
+        "0x4ec200",
+        "0x481e30",
+        "0x484320"
+      ],
+      [
+        "0x4ec220",
+        "0x481e30",
+        "0x484750"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x4867b0",
+    "tables": [
+      [
+        "0x4e7140",
+        "0x45fa10",
+        "0x436700"
+      ]
+    ],
+    "nearby_strings": [
+      "progressbar"
+    ]
+  },
+  {
+    "handler": "0x486be0",
+    "tables": [
+      [
+        "0x4ee184",
+        "0x408a50",
+        "0x4869a0"
+      ]
+    ],
+    "nearby_strings": []
+  },
+  {
+    "handler": "0x48720b",
+    "tables": [
+      [
+        "0x4e66f0",
+        "0x425910",
+        "0x48720b"
+      ],
+      [
+        "0x4e6e78",
+        "0x48720b",
+        "0x408f20"
+      ],
+      [
+        "0x4e7230",
+        "0x48720b",
+        "0x43baa0"
+      ],
+      [
+        "0x4e7284",
+        "0x48720b",
+        "0x43bf70"
+      ],
+      [
+        "0x4e7d30",
+        "0x48720b",
+        "0x4417f0"
+      ],
+      [
+        "0x4e8e1c",
+        "0x48720b",
+        "0x449c50"
+      ],
+      [
+        "0x4e9d24",
+        "0x48720b",
+        "0x4531d0"
+      ],
+      [
+        "0x4ecce0",
+        "0x48720b",
+        "0x46e540"
+      ],
+      [
+        "0x4ed22c",
+        "0x48720b",
+        "0x473930"
+      ],
+      [
+        "0x4efaf8",
+        "0x48720b",
+        "0x408f20"
+      ],
+      [
+        "0x4efbbc",
+        "0x48720b",
+        "0x405550"
+      ]
+    ],
+    "nearby_strings": []
+  }
+]

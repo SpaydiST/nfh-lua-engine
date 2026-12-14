@@ -1,0 +1,14 @@
+﻿# game data / binaries (copyrighted or reproducible)
+build/data/
+build/bin84/
+*.bnd
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.log
+*.bak*
+*.zip
+*.mp4
+__pycache__/

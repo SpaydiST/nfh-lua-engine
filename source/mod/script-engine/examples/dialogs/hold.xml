@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+
+<!-- "Hold the item" mini-game page (examples/scripts/hold.lua). The buttons are only pictures:
+     "target" is the circle the item must stay in, "item" is moved by the script. Replace the
+     pictures with your own. -->
+<dialog gfx="gui/ingame/messagebox_low2.tga" offset="0/0">
+	<button name="target" offset="300/200">
+		<image name="std" gfx="gui/ingame/messagebox_cancel_std.tga"/>
+	</button>
+	<button name="item" offset="300/200">
+		<image name="std" gfx="gui/ingame/messagebox_ok_std.tga"/>
+	</button>
+</dialog>

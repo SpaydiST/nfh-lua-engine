@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Merge this behavior into the relevant actor in your level's trigger.xml.
+     Replace kit/changed_item with a real active object name.
+     Use position="room" for a shared-room condition, "house" for any room.
+     time is an approach deadline in game ticks; omitting it is unlimited.
+     type: once/1, always/-1, 0 disables, N accepts N investigations per actor.
+     room and nearobj permit one approach per visit, without restoring quota.
+     Arrival, missing target and timeout all use the actor's surprise action.
+     destroy follows surprise on the last finite use; always never destroys. -->
+<actor name="neighbor">
+  <behavior name="investigate">
+    <trigger object="kit/changed_item" position="room" type="3" time="180" destroy="true"/>
+  </behavior>
+</actor>

@@ -1,0 +1,3 @@
+LIBRARY OffsetFixmod
+EXPORTS
+    ModInit

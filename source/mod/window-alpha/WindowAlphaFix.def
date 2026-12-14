@@ -1,0 +1,4 @@
+LIBRARY WindowAlphaFixmod
+EXPORTS
+    ModInit
+    WindowAlphaFixSourceMode

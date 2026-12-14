@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Cutscenes: what exists and when it plays (put into gamedata.bnd). See README, "Cutscenes". -->
+<cutscenes>
+  <!-- a clip before the level loads, shown once per profile -->
+  <cutscene name="peep_intro" type="video" file="level_peep/intro2.mp4" on="level.intro" level="level_peep" once="true"/>
+  <!-- a scripted scene (scripts/cutscenes/peep_hello.lua) when the level starts -->
+  <cutscene name="peep_hello" type="scene" on="level.start" level="level_peep" once="true"/>
+  <!-- TGA frames cutscenes/titles/0001.tga ... with a sound, from the credits button -->
+  <!-- <cutscene name="titles" type="frames" file="cutscenes/titles" fps="12" sound="sfx/titles.wav" on="menu.credits"/> -->
+</cutscenes>

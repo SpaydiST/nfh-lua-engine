@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Add these attributes to an existing object action in objects.xml.
+     Keep the real graphics, hotspots, placement and other actions.
+     time belongs to Woody's action; dangertime belongs to the neighbor's tour.
+     behavioractor selects exactly one neighbor. dangertype defaults always.
+     dangerobject="kit/another_item" overrides the enclosing object name. -->
+<object name="kit/changed_item">
+  <action name="change" actor="woody" time="30" noise="0"
+          behavior="danger" behavioractor="neighbor2" dangertime="600" dangertype="once"/>
+</object>

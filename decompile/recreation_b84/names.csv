@@ -1,0 +1,108 @@
+address,name,confidence,evidence
+0x408340,App::handleShortcut,medium,содержит строки fill_inventory/toggle_ui/toggle_applause/analyse
+0x40935e,App::handleShortcut,medium,содержит строки fill_inventory/toggle_ui/toggle_applause/analyse
+0x40f950,App::handleDebugKeys,medium,"unlockall, screenshot"
+0x413780,wstring_equals,high,используется как сравнение имён поведений и объектов
+0x439fe0,LevelFactory::createLevel,high,сравнивает имя уровня и роль (woody/neighbor/dog/chili/HAL/aux)
+0x43c6c0,GameLogicLog::write_CreateGLObjMsg,high,пишет XML-сообщение CreateGLObjMsg
+0x43c780,GameLogicLog::write_AddObjectMsg,high,пишет XML-сообщение AddObjectMsg
+0x43c890,GameLogicLog::write_CreateRoomMsg,high,пишет XML-сообщение CreateRoomMsg
+0x43c9a0,GameLogicLog::write_BeginRoomMsg,high,пишет XML-сообщение BeginRoomMsg
+0x43ca40,GameLogicLog::write_EndRoomMsg,high,пишет XML-сообщение EndRoomMsg
+0x43cab0,GameLogicLog::write_SetPosMsg,high,пишет XML-сообщение SetPosMsg
+0x43cb70,GameLogicLog::write_AddNeighborMsg,high,пишет XML-сообщение AddNeighborMsg
+0x43cc90,GameLogicLog::write_AddHotSpotMsg,high,пишет XML-сообщение AddHotSpotMsg
+0x43cd50,GameLogicLog::write_EndGLObjMsg,high,пишет XML-сообщение EndGLObjMsg
+0x43cdc0,GameLogicLog::write_SetSpeedMsg,high,пишет XML-сообщение SetSpeedMsg
+0x43ced0,GameLogicLog::write_AddActionMsg,high,пишет XML-сообщение AddActionMsg
+0x43d0a0,GameLogicLog::write_ChangeActorMsg,high,пишет XML-сообщение ChangeActorMsg
+0x43d110,GameLogicLog::write_AddContentMsg,high,пишет XML-сообщение AddContentMsg
+0x43d1d0,GameLogicLog::write_SetFlagMsg,high,пишет XML-сообщение SetFlagMsg
+0x43d290,GameLogicLog::write_CreateInvObjMsg,high,пишет XML-сообщение CreateInvObjMsg
+0x43d330,GameLogicLog::write_EndInvObjMsg,high,пишет XML-сообщение EndInvObjMsg
+0x43d3a0,GameLogicLog::write_AddInvObjImgMsg,high,пишет XML-сообщение AddInvObjImgMsg
+0x43d470,GameLogicLog::write_CreateCombinationMsg,high,пишет XML-сообщение CreateCombinationMsg
+0x43d5e0,GameLogicLog::write_AddIngredientMsg,high,пишет XML-сообщение AddIngredientMsg
+0x43d6a0,GameLogicLog::write_EndCombinationMsg,high,пишет XML-сообщение EndCombinationMsg
+0x43d710,GameLogicLog::write_ChangeMoveTypeMsg,high,пишет XML-сообщение ChangeMoveTypeMsg
+0x43d7a0,GameLogicLog::write_AddObjectTriggerMsg,high,пишет XML-сообщение AddObjectTriggerMsg
+0x43d8f0,GameLogicLog::write_AddNoiseTriggerMsg,high,пишет XML-сообщение AddNoiseTriggerMsg
+0x43da10,GameLogicLog::write_SetStdActionMsg,high,пишет XML-сообщение SetStdActionMsg
+0x43dab0,GameLogicLog::write_SetLevelSizeMsg,high,пишет XML-сообщение SetLevelSizeMsg
+0x43db70,GameLogicLog::write_SetAnimMsg,high,пишет XML-сообщение SetAnimMsg
+0x43dc40,GameLogicLog::write_StopJobMsg,high,пишет XML-сообщение StopJobMsg
+0x43dcb0,GameLogicLog::write_PauseActorMsg,high,пишет XML-сообщение PauseActorMsg
+0x43dd50,GameLogicLog::write_AddIconMsg,high,пишет XML-сообщение AddIconMsg
+0x43de20,GameLogicLog::write_GameOverAnimMsg,high,пишет XML-сообщение GameOverAnimMsg
+0x43deb0,GameLogicLog::write_StartLevelMsg,high,пишет XML-сообщение StartLevelMsg
+0x43df20,GameLogicLog::write_CombineMsg,high,пишет XML-сообщение CombineMsg
+0x43e070,GameLogicLog::write_UseObjectMsg,high,пишет XML-сообщение UseObjectMsg
+0x43e160,GameLogicLog::write_LookAtObjectMsg,high,пишет XML-сообщение LookAtObjectMsg
+0x43e250,GameLogicLog::write_GoToPosMsg,high,пишет XML-сообщение GoToPosMsg
+0x43e390,GameLogicLog::write_ActivateAnimMsg,high,пишет XML-сообщение ActivateAnimMsg
+0x447b70,Actor::onBehavior,medium,"сравнивает ""startle_woody"""
+0x450b40,GameLogicLog::write_CreateGLObjMsg_2,high,пишет XML-сообщение CreateGLObjMsg
+0x451900,onBehavior_451900,medium,"сравнивает: heater_on, heater_off, water_on, water_off, change_outlet, made_electrotrap"
+0x451ae0,Level_DIY_Aux::run,high,слот 2 vtable = run
+0x451fb0,Level_DIY::run,high,слот 2 vtable = run
+0x4543c0,create_Level_DIY_Aux,high,создатель класса из LevelFactory::createLevel
+0x454460,create_Level_DIY,high,создатель класса из LevelFactory::createLevel
+0x454600,onBehavior_454600,medium,"сравнивает: ironing, alarm, dirtycarpet"
+0x454a90,onBehavior_454a90,medium,"сравнивает: alarm, dirtycarpet"
+0x454b50,Level_Laundry_Aux::run,high,слот 2 vtable = run
+0x454e50,Level_Laundry::run,high,слот 2 vtable = run
+0x456e90,create_Level_Laundry_Aux,high,создатель класса из LevelFactory::createLevel
+0x456f30,create_Level_Laundry,high,создатель класса из LevelFactory::createLevel
+0x457310,Level_Art_Aux::run,high,слот 2 vtable = run
+0x4576b0,Level_Art::run,high,слот 2 vtable = run
+0x458fc0,create_Level_Art_Aux,high,создатель класса из LevelFactory::createLevel
+0x459060,create_Level_Art,high,создатель класса из LevelFactory::createLevel
+0x459370,onBehavior_459370,medium,"сравнивает: target, take, marbles, anc, hide"
+0x459520,Level_Tutorial3_HAL::run,high,слот 2 vtable = run
+0x459b10,Level_Tutorial3_Neighbor::run,high,слот 2 vtable = run
+0x459eb0,onBehavior_459eb0,medium,"сравнивает: alarm, start, marbles"
+0x45a240,create_Level_Tutorial3_HAL,high,создатель класса из LevelFactory::createLevel
+0x45a2e0,create_Level_Tutorial3_Neighbor,high,создатель класса из LevelFactory::createLevel
+0x45a3d0,onBehavior_45a3d0,medium,"сравнивает: take, marker, anc, marbles"
+0x45a550,Level_Tutorial2_HAL::run,high,слот 2 vtable = run
+0x45acd0,Level_Tutorial2_Neighbor::run,high,слот 2 vtable = run
+0x45ae00,onBehavior_45ae00,medium,"сравнивает: start, mum_smeared, marbles"
+0x45b320,create_Level_Tutorial2_HAL,high,создатель класса из LevelFactory::createLevel
+0x45b3c0,create_Level_Tutorial2_Neighbor,high,создатель класса из LevelFactory::createLevel
+0x45b600,Level_Tutorial1_HAL::run,high,слот 2 vtable = run
+0x45bbb0,create_Level_Tutorial1_HAL,high,создатель класса из LevelFactory::createLevel
+0x45bdd0,onBehavior_45bdd0,medium,"сравнивает: wakeup, whistle"
+0x45be80,onBehavior_45be80,medium,"сравнивает: pause, wakeup, whistle, resume"
+0x45bfa0,Level_Tutorial1_Dog::run,low,шлёт startle_woody; fallasleep/sleep/wakeup/bark1/bark3
+0x45caf0,Level_Suntan::run,high,слот 2 vtable = run
+0x45e5a0,create_Level_Suntan,high,создатель класса из LevelFactory::createLevel
+0x45e770,Level_Mail::run,high,слот 2 vtable = run
+0x45f5d0,create_Level_Mail,high,создатель класса из LevelFactory::createLevel
+0x45f9c0,Level_Barbecue::run,high,слот 2 vtable = run
+0x461700,create_Level_Barbecue,high,создатель класса из LevelFactory::createLevel
+0x461940,Level_Pie::run,high,слот 2 vtable = run
+0x462bb0,create_Level_Pie,high,создатель класса из LevelFactory::createLevel
+0x462ea0,onBehavior_462ea0,medium,"сравнивает: skate, alarm"
+0x463670,Level_Fitness::run,high,слот 2 vtable = run
+0x4651f0,create_Level_Fitness,high,создатель класса из LevelFactory::createLevel
+0x4659a0,Level_Hunter::run,high,слот 2 vtable = run
+0x4684c0,create_Level_Hunter,high,создатель класса из LevelFactory::createLevel
+0x468650,onBehavior_468650,medium,"сравнивает: alarm, wakeup"
+0x4688e0,onBehavior_4688e0,medium,"сравнивает: alarm, wakeup"
+0x468c40,Level_Pig::run,high,слот 2 vtable = run
+0x46b6e0,create_Level_Pig,high,создатель класса из LevelFactory::createLevel
+0x46c490,create_Level_Bath,high,создатель класса из LevelFactory::createLevel
+0x46c530,Level_Bath::run,high,слот 2 vtable = run
+0x46d6a0,Level_Piano::run,high,слот 2 vtable = run
+0x46f100,create_Level_Piano,high,создатель класса из LevelFactory::createLevel
+0x46f650,Level_Sofa::run,high,слот 2 vtable = run
+0x470600,create_Level_Sofa,high,создатель класса из LevelFactory::createLevel
+0x470860,Level_Peep::run,high,слот 2 vtable = run
+0x4712d0,create_Level_Peep,high,создатель класса из LevelFactory::createLevel
+0x4728d0,ScriptQueue::sendBehavior,medium,"ставит в очередь (цель, поведение, от кого, кому)"
+0x4732d0,Level::lookAt,medium,"играет sfx/illegal.wav, если Вуди нельзя осмотреть; слова lookat, lookat_inv"
+0x476f50,TriggerManager::checkNoiseTriggers,low,"обход таблицы триггеров, вызов 0x472120"
+0x4772f0,TriggerManager::checkObjectTriggers,low,обход таблицы триггеров
+0x47b930,onBehavior_47b930,medium,"сравнивает: electrotrap, marbles"
+0x47d410,onBehavior_47d410,medium,"сравнивает: soap_on_floor, toi/groundsoap, stuffed_toilet"
+0x47e120,onBehavior_47e120,medium,"сравнивает: mum_smeared, dirty_microwave, soap_on_floor, toi/groundsoap, stuffed_toilet"

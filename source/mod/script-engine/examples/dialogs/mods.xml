@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+
+<!-- Пример своей страницы меню. Графика взята из штатного окна сообщения. -->
+<dialog gfx="gui/ingame/messagebox_low2.tga" offset="20/20">
+	<button name="yes" offset="13/18">
+		<image name="std" gfx="gui/ingame/messagebox_ok_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_ok_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_ok_pressed.tga"/>
+		<sfx name="hover" file="sfx/but_hover1.wav"/>
+		<sfx name="down" file="sfx/but2.wav"/>
+	</button>
+	<button name="no" offset="375/18">
+		<image name="std" gfx="gui/ingame/messagebox_cancel_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_cancel_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_cancel_pressed.tga"/>
+		<sfx name="hover" file="sfx/but_hover1.wav"/>
+		<sfx name="down" file="sfx/but1.wav"/>
+	</button>
+
+	<!-- Маленькие кнопки запросов к игре: запустить уровень и открыть настройки. -->
+	<button name="level" offset="80/18">
+		<image name="std" gfx="gui/ingame/messagebox_ok_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_ok_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_ok_pressed.tga"/>
+	</button>
+	<button name="opts" offset="308/18">
+		<image name="std" gfx="gui/ingame/messagebox_cancel_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_cancel_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_cancel_pressed.tga"/>
+	</button>
+
+	<!-- Анимация со своим временем кадра и режимом «туда-обратно».
+	     У последнего кадра своё время: на нём она задерживается.
+	     Флаги кадра: на последнем кадре звук, сдвиг на 6 пикселей вверх и событие flash для скрипта. -->
+	<animation name="lamp" offset="150/18" time="200" type="pingpong">
+		<image gfx="gui/ingame/messagebox_ok_std.tga"/>
+		<image gfx="gui/ingame/messagebox_ok_hover.tga"/>
+		<image gfx="gui/ingame/messagebox_ok_pressed.tga" time="600" sfx="sfx/but_hover1.wav" offset="0/-6" event="flash"/>
+	</animation>
+
+	<!-- Анимация, привязанная к кнопке: видна, только пока курсор на красной кнопке,
+	     и каждый раз начинается с первого кадра. -->
+	<animation name="glow" offset="240/18" time="120" button="no" state="hover">
+		<image gfx="gui/ingame/messagebox_cancel_std.tga"/>
+		<image gfx="gui/ingame/messagebox_cancel_hover.tga"/>
+		<image gfx="gui/ingame/messagebox_cancel_pressed.tga"/>
+		<image gfx="gui/ingame/messagebox_cancel_hover.tga"/>
+	</animation>
+</dialog>

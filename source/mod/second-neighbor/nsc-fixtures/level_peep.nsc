@@ -1,0 +1,129 @@
+# Re:Neighbour - распорядок соседа, уровень level_peep
+# Создан автоматически из кода game.exe (класс уровня 0x4e5164, run() 0x470860).
+# Правьте этот файл: изменения подхватываются при каждом запуске уровня.
+# Удалите файл - он будет создан заново из game.exe. Справка по языку: ReNeighbour/README.txt
+#
+# Сосед живёт по шагам (step). Каждый раз, когда сосед закончил задание, игра выполняет
+# текущий шаг: обычно он показывает мысль (think), даёт задание (do) и выбирает следующий
+# шаг (next_step).
+
+level "level_peep"
+
+# Реакция на шум животных (собака, попугай Чили). В оригинале она есть только на уровнях,
+# где животное стоит с самого начала; без неё чужое животное заставляло соседа замирать.
+animal_noise = False          # True - сосед идёт к животному и кричит на него, False - не обращает на него внимания
+animal_noise_step = 1000       # первый шаг этой реакции
+original_noise_reaction = False   # для справки: уровень сам умеет реагировать на шум (это свойство кода игры)
+
+# Переменные уровня (хранятся в объекте уровня игры по смещению):
+var sit_count = field(0x14)    # сколько раз сосед посидел на диване (после 4 идёт к биноклю)
+
+step 0, 1:
+    think("sofa")
+    sit_count = 0
+    do(walk_to("lir/sofa", then=sit_in("lir/sofa", trick_variant="lir/sofa_fartbag")))
+    next_step(2)
+
+step 2:
+    if not object_is("lir/sofa", "lir/sofa_fartbag"):
+        if sit_count == 1:
+            do(act("lir/sofa", "sit_remo"))
+            sit_count = sit_count + 1
+            if sit_count > 4:
+                next_step(3)
+        elif sit_count != 3:
+            do(act("lir/sofa", "sit"))
+            sit_count = sit_count + 1
+            if sit_count > 4:
+                next_step(3)
+        else:
+            do(act("lir/sofa", "sit_remo"))
+            sit_count = sit_count + 1
+            if sit_count > 4:
+                next_step(3)
+    else:
+        do(sequence(
+            prank_begins(),
+            act("lir/sofa_fartbag", "surprise"),
+            trick("lir/sofa_fartbag", then=get_up("lir/sofa_fartbag")),
+            replace_object("lir/sofa_fartbag", "lir/sofa"),
+        ))
+        next_step(1)
+
+step 3:
+    think("binoculars")
+    if exists("kit/binoculars"):
+        do(walk_to("kit/binoculars"))
+        next_step(4)
+    elif exists("kit/binoculars_glue"):
+        do(walk_to("kit/binoculars"))
+        next_step(4)
+    else:
+        do(walk_to("kit/window"))
+        next_step(4)
+
+step 4:
+    if not exists("kit/binoculars_glue"):
+        if not exists("kit/binoculars"):
+            do(act("kit/window", "peep_no_binoculars"))
+            next_step(5)
+        else:
+            do(act("kit/binoculars", "peep"))
+            next_step(5)
+    else:
+        do(sequence(
+            prank_begins(),
+            act("kit/binoculars_glue", "peep_glue"),
+            trick("kit/binoculars_glue", shout_dir=2),
+            remove_object("kit/binoculars_glue"),
+        ))
+        next_step(5)
+
+step 5:
+    think("sofa")
+    do(walk_to_room("lir"))
+    next_step(6)
+
+step 6:
+    if not object_is("lir/tv", "lir/twistedantenna"):
+        next_step(1)
+    else:
+        do(act(my_name(), "discover3"))
+        next_step(7)
+
+step 7:
+    think("shout")
+    do(sequence(
+        walk_style("run"),
+        walk_to("lir/twistedantenna"),
+        walk_style("walk"),
+    ))
+    next_step(8)
+
+step 8:
+    do(sequence(
+        prank_begins(),
+        trick("lir/twistedantenna"),
+        repair("lir/twistedantenna"),
+    ))
+    next_step(1)
+
+step 9:
+    end_episode()
+
+step 1000:
+    think("noise")
+    music("fast")
+    walk_style("run")
+    do(walk_to_room(noise_room))
+    back_step = step
+    step = 1001
+
+step 1001:
+    shout_at_animal(noise_room)
+    back_step = step
+    step = 1002
+
+step 1002:
+    back_step = noise_back_step
+    step = noise_resume_step

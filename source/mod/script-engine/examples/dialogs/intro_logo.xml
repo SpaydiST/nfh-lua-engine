@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Intro, screen 2: the team's logo on a checkerboard, the version in the corner. -->
+<dialog gfx="gui/intro/checker.tga" offset="0/0">
+	<frame name="team" offset="288/282">
+		<image gfx="gui/intro/team.tga"/>
+	</frame>
+	<frame name="version" offset="10/574">
+		<image gfx="gui/intro/version.tga"/>
+	</frame>
+</dialog>

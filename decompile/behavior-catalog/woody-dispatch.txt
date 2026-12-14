@@ -1,0 +1,183 @@
+00432100: push     -1
+00432102: push     0x492f40
+00432107: mov      eax, dword ptr fs:[0]
+0043210d: push     eax
+0043210e: mov      dword ptr fs:[0], esp
+00432115: sub      esp, 0x1c
+00432118: push     ebx
+00432119: push     ebp
+0043211a: push     esi
+0043211b: push     edi
+0043211c: mov      esi, ecx
+0043211e: mov      eax, dword ptr [esi + 0x30]
+00432121: xor      ebp, ebp
+00432123: cmp      eax, ebp
+00432125: mov      dword ptr [esp + 0x34], 2
+0043212d: jne      0x4322e8
+00432133: push     ecx
+00432134: mov      ecx, dword ptr [0x521bdc] ; ['inv']
+0043213a: mov      eax, esp
+0043213c: mov      dword ptr [esp + 0x20], esp
+00432140: mov      dword ptr [eax], ecx
+00432142: mov      edx, dword ptr [esi + 0x3c]
+00432145: push     ecx
+00432146: mov      eax, esp
+00432148: mov      dword ptr [esp + 0x24], esp
+0043214c: mov      dword ptr [eax], edx
+0043214e: call     0x4125d0
+00432153: add      esp, 8
+00432156: test     al, al
+00432158: jne      0x4322e8
+0043215e: cmp      dword ptr [esi + 0x1c], ebp
+00432161: je       0x4322e8
+00432167: push     ecx
+00432168: mov      ecx, dword ptr [esp + 0x48]
+0043216c: mov      eax, esp
+0043216e: mov      dword ptr [esp + 0x20], esp
+00432172: mov      dword ptr [eax], ecx
+00432174: mov      edi, dword ptr [esp + 0x40]
+00432178: lea      edx, [esp + 0x1c]
+0043217c: push     edx
+0043217d: mov      ecx, edi
+0043217f: mov      byte ptr [esp + 0x3c], 3
+00432184: call     0x4616c0
+00432189: mov      eax, dword ptr [eax]
+0043218b: lea      ecx, [esp + 0x14]
+0043218f: push     ecx
+00432190: mov      ecx, eax
+00432192: mov      byte ptr [esp + 0x3c], 5
+00432197: call     0x433030
+0043219c: mov      ecx, dword ptr [esp + 0x18]
+004321a0: cmp      ecx, ebp
+004321a2: mov      byte ptr [esp + 0x34], 7
+004321a7: je       0x4321ae
+004321a9: mov      edx, dword ptr [ecx]
+004321ab: call     dword ptr [edx + 4]
+004321ae: mov      ecx, dword ptr [esp + 0x10]
+004321b2: cmp      ecx, ebp
+004321b4: mov      dword ptr [esp + 0x18], ebp
+004321b8: je       0x4322da
+004321be: push     ecx
+004321bf: mov      ecx, dword ptr [esp + 0x44]
+004321c3: mov      eax, esp
+004321c5: mov      dword ptr [esp + 0x20], esp
+004321c9: mov      dword ptr [eax], ecx
+004321cb: mov      edx, dword ptr [0x522430] ; ['startle_woody']
+004321d1: push     ecx
+004321d2: mov      eax, esp
+004321d4: mov      dword ptr [esp + 0x24], esp
+004321d8: mov      dword ptr [eax], edx
+004321da: call     0x4125d0
+004321df: add      esp, 8
+004321e2: test     al, al
+004321e4: je       0x4322d6
+004321ea: mov      ecx, dword ptr [esp + 0x10]
+004321ee: lea      eax, [esp + 0x1c]
+004321f2: push     eax
+004321f3: call     0x470e10
+004321f8: mov      ecx, dword ptr [eax]
+004321fa: cmp      ecx, dword ptr [esi + 0x1c]
+004321fd: lea      ecx, [esp + 0x1c]
+00432201: sete     bl
+00432204: call     0x42df30
+00432209: test     bl, bl
+0043220b: je       0x4322d6
+00432211: push     1
+00432213: push     ecx
+00432214: mov      eax, esp
+00432216: mov      ecx, esi
+00432218: mov      dword ptr [esp + 0x24], esp
+0043221c: mov      dword ptr [eax], edi
+0043221e: call     0x42fa30
+00432223: test     al, al
+00432225: je       0x4322ff
+0043222b: mov      dword ptr [esp + 0x14], ebp
+0043222f: mov      ecx, dword ptr [esp + 0x10]
+00432233: lea      edx, [esp + 0x24]
+00432237: mov      bl, 8
+00432239: push     edx
+0043223a: mov      byte ptr [esp + 0x38], bl
+0043223e: call     0x42ec30
+00432243: mov      ebp, eax
+00432245: lea      eax, [esp + 0x1c]
+00432249: push     eax
+0043224a: mov      ecx, esi
+0043224c: call     0x42ec30
+00432251: mov      ecx, dword ptr [ebp]
+00432254: cmp      ecx, dword ptr [eax]
+00432256: lea      ecx, [esp + 0x14]
+0043225a: jge      0x432263
+0043225c: push     0x521b50 ; ['fear3']
+00432261: jmp      0x432268
+00432263: push     0x521ba4 ; ['fear1']
+00432268: call     0x4615d0
+0043226d: mov      edx, dword ptr [esp + 0x14]
+00432271: push     0
+00432273: push     0
+00432275: push     ecx
+00432276: mov      eax, esp
+00432278: mov      dword ptr [eax], edx
+0043227a: mov      dword ptr [esp + 0x30], esp
+0043227e: push     ecx
+0043227f: mov      ecx, dword ptr [esi + 4]
+00432282: mov      eax, esp
+00432284: lea      edx, [esp + 0x2c]
+00432288: mov      dword ptr [esp + 0x34], esp
+0043228c: push     edx
+0043228d: mov      dword ptr [eax], ecx
+0043228f: call     0x46f1b0
+00432294: add      esp, 0x14
+00432297: push     1
+00432299: push     ecx
+0043229a: mov      ecx, dword ptr [esp + 0x24]
+0043229e: mov      eax, esp
+004322a0: mov      dword ptr [esp + 0x2c], esp
+004322a4: push     ecx
+004322a5: mov      dword ptr [eax], ecx
+004322a7: mov      eax, esp
+004322a9: mov      ecx, esi
+004322ab: mov      byte ptr [esp + 0x40], 9
+004322b0: mov      dword ptr [esp + 0x30], esp
+004322b4: mov      dword ptr [eax], edi
+004322b6: call     0x431cc0
+004322bb: lea      ecx, [esp + 0x1c]
+004322bf: mov      byte ptr [esp + 0x34], bl
+004322c3: call     0x42df30
+004322c8: lea      ecx, [esp + 0x14]
+004322cc: mov      byte ptr [esp + 0x34], 7
+004322d1: call     0x42df30
+004322d6: mov      ecx, dword ptr [esp + 0x10]
+004322da: test     ecx, ecx
+004322dc: mov      byte ptr [esp + 0x34], 2
+004322e1: je       0x4322e8
+004322e3: mov      edx, dword ptr [ecx]
+004322e5: call     dword ptr [edx + 4]
+004322e8: mov      al, 1
+004322ea: mov      ecx, dword ptr [esp + 0x2c]
+004322ee: pop      edi
+004322ef: pop      esi
+004322f0: pop      ebp
+004322f1: mov      dword ptr fs:[0], ecx
+004322f8: pop      ebx
+004322f9: add      esp, 0x28
+004322fc: ret      0x10
+004322ff: lea      ecx, [esp + 0x10]
+00432303: mov      byte ptr [esp + 0x34], 2
+00432308: call     0x42df30
+0043230d: xor      al, al
+0043230f: jmp      0x4322ea
+00432311: nop      
+00432312: nop      
+00432313: nop      
+00432314: nop      
+00432315: nop      
+00432316: nop      
+00432317: nop      
+00432318: nop      
+00432319: nop      
+0043231a: nop      
+0043231b: nop      
+0043231c: nop      
+0043231d: nop      
+0043231e: nop      
+0043231f: nop      

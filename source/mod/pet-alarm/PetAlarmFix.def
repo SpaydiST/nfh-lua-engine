@@ -1,0 +1,4 @@
+LIBRARY PetAlarmFixmod
+EXPORTS
+    ModInit
+    PetAlarmCaptureNeighbor

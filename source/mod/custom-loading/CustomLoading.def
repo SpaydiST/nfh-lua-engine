@@ -1,0 +1,6 @@
+LIBRARY CustomLoadingmod
+EXPORTS
+    ModInit
+    CustomLoadingRegisterIntro
+    CustomLoadingRegisterOutro
+    CustomLoadingPlayVideo

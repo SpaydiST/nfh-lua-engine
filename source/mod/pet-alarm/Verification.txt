@@ -1,0 +1,49 @@
+PetAlarmFix: investigate = surprise; danger = search
+11 октября 2026
+
+Результат
+investigate выполняет actor action surprise при прибытии к предмету,
+исчезновении цели и таймауте. danger выполняет actor action search при каждом
+входе/повторном входе в комнату, после завершения дверной анимации у входа.
+Следующая комната выбирается при входе. После последней реакции — успокоение.
+destroy=true у investigate ждёт окончания surprise; затем выполняет destroy
+предмета или запасной use_mid и удаляет предмет на последнем конечном событии.
+Используются определения действий neighbor/neighbor2 из XML. Штатные имена
+search и surprise в игровых архивах глобально не переименовываются.
+
+Изменение
+InvestigateJob хранит имя реакции, выбранное по типу события. Обновлены логи,
+ожидания существующих native tests, инструкция и XML-примеры. Новых хуков нет.
+XML/BND, EXE, настройки и другие моды в установленных играх сохранены.
+
+Проверки / инструменты / exit codes
+Python и MSVC доступны; сборка x86 /W4 /WX /O2 /MT завершилась с exit 0.
+cmd /c mod\pet-alarm\test.cmd — exit 0: 46 XML, 1220 alarm regression checks.
+cmd /c mod\second-neighbor\test.cmd — exit 0: 20 XML; native stand rebuilt.
+python analysis/pet-reaction-swap/run_native.py — exit 0: 2012 checks на каждой
+копии StopWoody, JoWooD, NFHTEST; allocations=71853, frees=71853.
+Проверены новые реакции обоих соседей, прибытие/пропажа/таймаут, окончательное
+удаление anc/mum_smeared, собственный destroy и use_mid, nearobj/room/count,
+выход из piano, обход комнат через двери, повторный коридор, danger deadline.
+Набор native-сценариев сохранён; обновлены ожидаемые реакции и fixture выхода
+из piano. Разница
+2014 -> 2012 вызвана разной длительностью search/surprise в fixture.
+Проверен PE: x86, единственный экспорт ModInit.
+Root проверил diff; отдельные агенты, OpenCode и Antigravity не запускались.
+
+Границы проверки
+Игра и её entry point не запускались. Стенд исполняет native XML/action/job/
+movement/door функции обеих сборок совместно с SecondNeighbor. Графика не
+рисуется; реакции в fixture имеют фиксированную длительность вместо time=auto.
+Визуальное проигрывание анимаций в игровом сеансе отдельно не проверено.
+
+Установка / сохранность / diff
+Обновлена только PetAlarmFixmod.dll в StopWoody, JoWooD и NFHTEST.
+SHA256: cd79e9b42df856a73b233a2b2ce59e8181d3cd0964d5dad250a2e5b6fc7b99e9
+Размер: 226304 bytes, x86.
+Предыдущие DLL: bin/mod-backups/pet-reaction-swap-<дата-время>.
+Сверены 104 исходных пути; sources/ сохранён. Отложенных установок нет.
+Обновлены PetAlarmFix.zip и WoodyModInstaller-Logging.zip; проверены CRC,
+DLL hashes и SHA256SUMS.txt. Другие DLL в пакетах сохранены.
+Подробности: reports/pet-reaction-swap/{checks.json,native-results.json,
+installed.json,dll-format.json,source.diff}.

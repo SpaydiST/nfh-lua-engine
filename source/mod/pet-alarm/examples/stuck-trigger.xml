@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- Add these actor blocks to the relevant generic/trigger.xml or level/trigger.xml
+     inside gamedata.bnd. Replace the object and animation names with your own. -->
+<triggers>
+  <actor name="neighbor">
+    <behavior name="stuck" anims="slip1">
+      <trigger object="kit/marbles" position="nearobj" type="always"/>
+    </behavior>
+  </actor>
+  <actor name="woody">
+    <behavior name="stuck" anims="slipdance">
+      <trigger object="kit/marbles" position="nearobj" type="always"/>
+    </behavior>
+  </actor>
+  <actor name="neighbor2">
+    <behavior name="stuck">
+      <trigger object="kit/glue" position="room" type="2" anims="slip1"/>
+    </behavior>
+  </actor>
+</triggers>

@@ -1,0 +1,1302 @@
+{
+  "triggers": [
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\generic\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "alarm",
+      "attributes": {
+        "noise": "2",
+        "position": "house",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\generic\\trigger.xml",
+      "line": 13,
+      "actor": "dog",
+      "behavior": "wakeup",
+      "attributes": {
+        "noise": "1",
+        "position": "room",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\generic\\trigger.xml",
+      "line": 19,
+      "actor": "chili",
+      "behavior": "wakeup",
+      "attributes": {
+        "noise": "1",
+        "position": "room",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_art\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "kit/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_art\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bed/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_art\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "lir/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_art\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bal/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_barbecue\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "kit/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_barbecue\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bed/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_barbecue\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "lir/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_barbecue\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bal/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_bath\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "mum_smeared",
+      "attributes": {
+        "object": "anc/mum_smeared",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_bath\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "dirty_microwave",
+      "attributes": {
+        "object": "kit/microwavedirty",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_bath\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "toi/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_bath\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "kit/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_bath\\trigger.xml",
+      "line": 23,
+      "actor": "neighbor",
+      "behavior": "stuffed_toilet",
+      "attributes": {
+        "object": "toi/toiletstuffed",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "electrotrap",
+      "attributes": {
+        "object": "bas/electrotrap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 10,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "anc/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 13,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bas/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "lir/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 22,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bed/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 25,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bal/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 28,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "wor/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\trigger.xml",
+      "line": 31,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "toi/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "electrotrap",
+      "attributes": {
+        "object": "bas/electrotrap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 10,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "anc/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 13,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bas/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "lir/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bed/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 22,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "wor/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_fitness\\trigger.xml",
+      "line": 25,
+      "actor": "neighbor",
+      "behavior": "skate",
+      "attributes": {
+        "object": "kit/skate",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "electrotrap",
+      "attributes": {
+        "object": "bas/electrotrap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 10,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "anc/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 13,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bas/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "lir/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 22,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bed/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 25,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bal/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\trigger.xml",
+      "line": 28,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "wor/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 8,
+      "actor": "neighbor",
+      "behavior": "ironing",
+      "attributes": {
+        "object": "bed/ironingboard_burn",
+        "position": "nearobj",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 12,
+      "actor": "neighbor",
+      "behavior": "electrotrap",
+      "attributes": {
+        "object": "bas/electrotrap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "anc/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 18,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bas/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 21,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 24,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "lir/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 27,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bed/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 30,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "bal/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 33,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "wor/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_laundry\\trigger.xml",
+      "line": 37,
+      "actor": "neighbor",
+      "behavior": "dirtycarpet",
+      "attributes": {
+        "object": "lir/dirtycarpet",
+        "position": "room",
+        "type": "always",
+        "actor": "neighbor"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_mail\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "mum_smeared",
+      "attributes": {
+        "object": "anc/mum_smeared",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_mail\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "dirty_microwave",
+      "attributes": {
+        "object": "kit/microwavedirty",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_mail\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "toi/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_mail\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "kit/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_mail\\trigger.xml",
+      "line": 23,
+      "actor": "neighbor",
+      "behavior": "stuffed_toilet",
+      "attributes": {
+        "object": "toi/toiletstuffed",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_peep\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "dirty_microwave",
+      "attributes": {
+        "object": "kit/microwavedirty",
+        "position": "room",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_piano\\trigger.xml",
+      "line": 8,
+      "actor": "neighbor",
+      "behavior": "mum_smeared",
+      "attributes": {
+        "object": "anc/mum_smeared",
+        "position": "nearobj",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_piano\\trigger.xml",
+      "line": 12,
+      "actor": "neighbor",
+      "behavior": "dirty_microwave",
+      "attributes": {
+        "object": "kit/microwavedirty",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_piano\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "toi/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_piano\\trigger.xml",
+      "line": 20,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "kit/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_piano\\trigger.xml",
+      "line": 24,
+      "actor": "neighbor",
+      "behavior": "phone",
+      "attributes": {
+        "object": "anc/phoneringing",
+        "position": "house",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pie\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "mum_smeared",
+      "attributes": {
+        "object": "anc/mum_smeared",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pie\\trigger.xml",
+      "line": 13,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "toi/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pie\\trigger.xml",
+      "line": 17,
+      "actor": "neighbor",
+      "behavior": "soap_on_floor",
+      "attributes": {
+        "object": "kit/groundsoap",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pie\\trigger.xml",
+      "line": 21,
+      "actor": "neighbor",
+      "behavior": "stuffed_toilet",
+      "attributes": {
+        "object": "toi/toiletstuffed",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pig\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "wakeup",
+      "attributes": {
+        "noise": "1",
+        "position": "room",
+        "type": "always"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pig\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "kit/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pig\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "anc/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pig\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "lir/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_pig\\trigger.xml",
+      "line": 23,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bed/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_sofa\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "dirty_microwave",
+      "attributes": {
+        "object": "kit/microwavedirty",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 7,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "kit/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 11,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "toi/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 15,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "anc/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bed/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 23,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "lir/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_suntan\\trigger.xml",
+      "line": 27,
+      "actor": "neighbor",
+      "behavior": "banana_on_floor",
+      "attributes": {
+        "object": "bal/groundbanana",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 6,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "kit/sign",
+        "position": "nearobj",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 9,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "lir/kit",
+        "position": "room",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 12,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "lir/sign",
+        "position": "nearobj",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 15,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "anc/lir",
+        "position": "room",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 18,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "anc/sign",
+        "position": "nearobj",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_1\\trigger.xml",
+      "line": 21,
+      "actor": "HAL",
+      "behavior": "target",
+      "attributes": {
+        "object": "fro/anc",
+        "position": "room",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\trigger.xml",
+      "line": 7,
+      "actor": "HAL",
+      "behavior": "anc",
+      "attributes": {
+        "object": "anc/ark",
+        "position": "room",
+        "type": "always",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\trigger.xml",
+      "line": 10,
+      "actor": "HAL",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "mum_smeared",
+      "attributes": {
+        "object": "lir/mum_smeared",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\trigger.xml",
+      "line": 19,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\trigger.xml",
+      "line": 7,
+      "actor": "HAL",
+      "behavior": "anc",
+      "attributes": {
+        "object": "anc/ark",
+        "position": "room",
+        "type": "always",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\trigger.xml",
+      "line": 10,
+      "actor": "HAL",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once",
+        "actor": "woody"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\trigger.xml",
+      "line": 16,
+      "actor": "neighbor",
+      "behavior": "marbles",
+      "attributes": {
+        "object": "kit/marbles",
+        "position": "nearobj",
+        "type": "once"
+      }
+    }
+  ],
+  "action_events": [
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 375,
+      "attributes": {
+        "name": "use",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "change_outlet",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 388,
+      "attributes": {
+        "name": "use",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "heater_on",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 390,
+      "attributes": {
+        "name": "switch_on",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "heater_on",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 394,
+      "attributes": {
+        "name": "switch_off",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "heater_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 414,
+      "attributes": {
+        "name": "use",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "heater_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 416,
+      "attributes": {
+        "name": "switch_off",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "heater_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 429,
+      "attributes": {
+        "name": "use",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "water_on",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 431,
+      "attributes": {
+        "name": "switch_on",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "water_on",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 435,
+      "attributes": {
+        "name": "switch_off",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "water_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 455,
+      "attributes": {
+        "name": "use",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "water_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 457,
+      "attributes": {
+        "name": "switch_off",
+        "actor": "neighbor",
+        "actoranim": "take_short",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "water_off",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_DIY\\objects.xml",
+      "line": 468,
+      "attributes": {
+        "name": "cable",
+        "actor": "woody",
+        "actoranim": "use_low",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "made_electrotrap",
+        "behavioractor": "aux",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\objects.xml",
+      "line": 110,
+      "attributes": {
+        "name": "dogwhistle",
+        "actor": "woody",
+        "actoranim": "whistle",
+        "actornextanim": "smile",
+        "time": "auto",
+        "noise": "1",
+        "behavior": "whistle",
+        "behavioractor": "dog"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\level_hunter\\objects.xml",
+      "line": 113,
+      "attributes": {
+        "name": "inv_dogwhistle",
+        "actor": "woody",
+        "actoranim": "inv",
+        "time": "auto",
+        "noise": "1",
+        "behavior": "whistle",
+        "behavioractor": "dog"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\objects.xml",
+      "line": 32,
+      "attributes": {
+        "name": "lookat",
+        "actor": "woody",
+        "actoranim": "ms2",
+        "time": "60",
+        "behavior": "lookat",
+        "behavioractor": "HAL",
+        "always": "true"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\objects.xml",
+      "line": 58,
+      "attributes": {
+        "name": "take",
+        "actor": "woody",
+        "actoranim": "take0",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "take",
+        "behavioractor": "HAL",
+        "always": "true"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_2\\objects.xml",
+      "line": 78,
+      "attributes": {
+        "name": "marker",
+        "actor": "woody",
+        "actoranim": "use_mid",
+        "objanim": "ms",
+        "actornextanim": "smile",
+        "time": "23",
+        "noise": "0",
+        "behavior": "marker",
+        "behavioractor": "HAL",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\objects.xml",
+      "line": 27,
+      "attributes": {
+        "name": "lookat",
+        "actor": "woody",
+        "actoranim": "ms2",
+        "time": "60",
+        "behavior": "lookat",
+        "behavioractor": "HAL",
+        "always": "true"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\objects.xml",
+      "line": 41,
+      "attributes": {
+        "name": "enter",
+        "actor": "woody",
+        "actoranim": "inv",
+        "objanim": "woody_enter",
+        "objnextanim": "ms",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "hide",
+        "behavioractor": "HAL",
+        "always": "false"
+      }
+    },
+    {
+      "file": "C:\\Users\\belig\\.codex\\.chatgpt-projects\\g-p-6ac9742d1ec0819199412d5d3e21c612\\analysis\\gamedata\\tutorial_3\\objects.xml",
+      "line": 59,
+      "attributes": {
+        "name": "take",
+        "actor": "woody",
+        "actoranim": "take0",
+        "actornextanim": "ms0",
+        "time": "auto",
+        "noise": "0",
+        "behavior": "take",
+        "behavioractor": "HAL",
+        "always": "true"
+      }
+    }
+  ]
+}

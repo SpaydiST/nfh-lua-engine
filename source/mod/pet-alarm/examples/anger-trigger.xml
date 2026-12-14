@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- Merge this actor/behavior into the level's trigger.xml in gamedata.bnd.
+     The object enables anger; the actor keeps its routine and catches Woody on encounter. -->
+<triggers>
+  <actor name="neighbor2">
+    <behavior name="anger">
+      <trigger object="anc/mum_smeared" position="room" type="once" time="240"/>
+    </behavior>
+  </actor>
+</triggers>

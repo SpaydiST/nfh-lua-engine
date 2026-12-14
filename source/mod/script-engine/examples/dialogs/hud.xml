@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+
+<!-- Пример страницы поверх уровня. Открывается из скрипта уровня по событию level_screen. -->
+<dialog gfx="gui/ingame/messagebox_low2.tga" offset="170/60">
+	<!-- Зелёная: Вуди сам идёт к дивану. -->
+	<button name="go" offset="13/18">
+		<image name="std" gfx="gui/ingame/messagebox_ok_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_ok_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_ok_pressed.tga"/>
+		<sfx name="down" file="sfx/but2.wav"/>
+	</button>
+	<!-- Красная: убрать панель. -->
+	<button name="hide" offset="375/18">
+		<image name="std" gfx="gui/ingame/messagebox_cancel_std.tga"/>
+		<image name="hover" gfx="gui/ingame/messagebox_cancel_hover.tga"/>
+		<image name="down" gfx="gui/ingame/messagebox_cancel_pressed.tga"/>
+		<sfx name="down" file="sfx/but1.wav"/>
+	</button>
+</dialog>

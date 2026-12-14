@@ -1,0 +1,54 @@
+{
+  "native_message_names": [
+    "alarm",
+    "banana_on_floor",
+    "dirty_microwave",
+    "dirtycarpet",
+    "electrotrap",
+    "ironing",
+    "marbles",
+    "mum_smeared",
+    "phone",
+    "skate",
+    "soap_on_floor",
+    "stuffed_toilet",
+    "wakeup",
+    "start",
+    "startle_woody",
+    "whistle",
+    "pause",
+    "resume",
+    "target",
+    "anc",
+    "take",
+    "marker",
+    "hide",
+    "heater_on",
+    "heater_off",
+    "water_on",
+    "water_off",
+    "change_outlet",
+    "made_electrotrap"
+  ],
+  "native_count": 29,
+  "xml_name_without_confirmed_HAL_consumer": [
+    "lookat"
+  ],
+  "mod_public_names": [
+    "investigate",
+    "danger",
+    "anger"
+  ],
+  "native_trigger_attributes": [
+    "object",
+    "noise",
+    "actor",
+    "position",
+    "type"
+  ],
+  "petalarm_trigger_additions": [
+    "time",
+    "destroy"
+  ],
+  "petalarm_extended_attribute": "type"
+}

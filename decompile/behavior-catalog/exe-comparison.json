@@ -1,0 +1,17 @@
+[
+  {
+    "file": "C:\\Program Files (x86)\\StopWoody\\bin\\game.exe",
+    "callback_instruction_sites": 6709,
+    "sha256_of_16_bytes_at_each_site": "70aa65ed54153edcd9b8c546fbf249c2356853fcd904f90a79c6cbd3513a9db8"
+  },
+  {
+    "file": "C:\\Users\\belig\\Documents\\JoWooD\\bin\\game.exe",
+    "callback_instruction_sites": 6709,
+    "sha256_of_16_bytes_at_each_site": "70aa65ed54153edcd9b8c546fbf249c2356853fcd904f90a79c6cbd3513a9db8"
+  },
+  {
+    "file": "C:\\Users\\belig\\Documents\\NFHTEST\\bin\\game.exe",
+    "callback_instruction_sites": 6709,
+    "sha256_of_16_bytes_at_each_site": "70aa65ed54153edcd9b8c546fbf249c2356853fcd904f90a79c6cbd3513a9db8"
+  }
+]

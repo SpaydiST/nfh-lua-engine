@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- "Mash the space bar" mini-game (scripts/showcase_fx.lua): a title and a text bar over the level. -->
+<dialog gfx="gui/showcase/mash.tga" offset="150/50">
+	<text name="title" offset="0/0" size="500/50" valign="center" halign="center" color="255/255/255">
+		<font name="ingame_menu_medium"/>
+	</text>
+	<text name="bar" offset="0/50" size="500/50" valign="center" halign="center" color="255/220/60">
+		<font name="ingame_menu_medium"/>
+	</text>
+</dialog>

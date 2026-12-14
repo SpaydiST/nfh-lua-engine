@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<!-- Under the start scene: the main menu's own dark background, so the splash never shows while the scene leaves. -->
+<dialog gfx="gui/main/mainmenu.tga" offset="0/0">
+</dialog>

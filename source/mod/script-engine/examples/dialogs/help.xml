@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+
+<!-- A page with a Markdown file and a vector picture (scripts/help.lua). menu.open lays out <markdown> and <vector>
+     itself; the game ignores these tags. -->
+<dialog gfx="gui/ingame/messagebox_low2.tga" offset="20/20">
+	<markdown file="docs/help.md" x="24" y="24" w="260" size="14"/>
+	<vector file="docs/logo.svg" x="300" y="24" w="110"/>
+</dialog>

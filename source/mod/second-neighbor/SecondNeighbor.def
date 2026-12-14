@@ -1,0 +1,5 @@
+LIBRARY SecondNeighbormod
+EXPORTS
+    ModInit
+    SecondNeighborXmlStage
+    SecondNeighborScript

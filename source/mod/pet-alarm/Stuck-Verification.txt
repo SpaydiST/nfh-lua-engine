@@ -1,0 +1,24 @@
+Stuck implementation and verification — 2026-10-29
+
+Cause of native fixture failure:
+The headless fixture does not load animation duration data. SecondNeighbor created the neighbor2 description after the fixture substituted finite action durations, leaving a newly injected time="auto" action. Loader rejected that action with HandledErrorException. The fixture now expands actor descriptions before injecting actions and substituting a three-tick duration. Production actions retain native time="auto".
+The fixture also incorrectly treated Woody's normal idle job as an unfinished stuck action. It now tracks the exact native action job. Stuck scenarios run after existing quota scenarios so their persistent trigger rules cannot interfere with those scenarios.
+
+Production fixes:
+Generic actor event delivery handles stuck for woody, neighbor, neighbor2 and other actors.
+Native action jobs are protected from interruption and use the actor's own animation.
+A protected existing door/use action postpones delivery via native42fa30.
+Shared native-job ownership is transferred before shared_ptr construction, preventing double release on allocation failure.
+Near-object rearming uses the native actor-specific hotspot and strict horizontal distance <15, with room equality and live-target checks.
+Actions are derived from trigger.xml in gamedata.bnd before objects load; both standalone PetAlarm and the SecondNeighbor XML pipeline inject them.
+
+Evidence:
+MSVC x86 available. PetAlarm build.cmd: exit 0. SecondNeighbor build.cmd: exit 0.
+PetAlarm test.cmd: 59 XML checks and 1830 native alarm checks across three EXEs, exit 0.
+SecondNeighbor test.cmd: 400 JSON-generation checks, 42 XML, 114 reader, 211 schedule assertions, exit 0.
+SecondNeighbor native fixture (debug_stuck.cmd, /Od): 7391 native checks for each of StopWoody, JoWooD and NFHTEST; each exit 0; allocations=1202647, frees=1202647.
+Stuck checks include native EventManager delivery to Woody and neighbor2, protected jobs, completion, no repeated animation while staying inside, same-room nearobj exit/reentry, room exit/reentry, ordinary neighbor delivery and once quota.
+Independent Sol review found protected-action preemption and allocation-failure double release; both fixed. No remaining material findings reported. Execution agents became unavailable due account usage limits; root completed diagnosis and verification.
+The actual game was not launched. Native fixture uses finite action timing; visual playback and automatic animation duration were not exercised in a full game session.
+
+Deployment: paired PetAlarmFixmod.dll and SecondNeighbormod.dll updated in all three bin directories. Previous DLLs retained under PetAlarmFix/reports/before-stuck. XML archives and user level files were not changed.

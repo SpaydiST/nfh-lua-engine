@@ -1,0 +1,121 @@
+<?xml version="1.0"?>
+
+<level name="level13" size="3526/736" angrytime="280">
+
+    <object name="house" layer="0"/>
+    <object name="shadow" layer="5" position="0/1"/>
+    <object name="light1" layer="6"/>
+    <object name="light2" layer="7"/>
+
+    <!-- Eingang -->
+    <room name="fro" offset="1306/910" path1="49/218" path2="1840/218">
+    	<floor offset="19/-2" size="905/260" wall="true" />
+
+        <!-- The actors starting in the room -->
+
+    </room>
+    
+    <!-- Vorraum -->
+    <room name="ancy" offset="333/228" path1="100/420" path2="840/420">
+	<!-- The rectangle for the floor -->
+    	<floor offset="19/200" size="905/160" wall="true" />
+    	<floor offset="37/360" size="283/100" hotspot="230/420"/>
+    	<floor offset="320/360" size="283/100" hotspot="400/420"/>
+    	<floor offset="603/360" size="283/100" hotspot="620/420"/>
+
+        
+        <!-- The objects in the room -->
+		<actor name="neighbor2" layer="4" position="500/420"/>
+        <object name="anc/ark" layer="1" position="-518/-8"/>
+        
+        <!-- The doors in the room -->
+        <door name="anc/lir" layer="1" position="-207/6"/>
+	<door name="anc/fro" layer="2" position="273/4"/>
+		
+	<!-- Reachable rooms... -->
+	<neighbor name="kit" costs="1000" doorin="anc/kit" doorout="kit/anc"/>
+	<neighbor name="lir" costs="1000" doorin="anc/lir" doorout="lir/anc"/>
+    	<neighbor name="room4" costs="1000" doorin="anc/fro" doorout="fro/anc"/>
+        <object name="room4/stuk_point" layer="1" position="118/-8"/>
+    	<object name="demon" layer="1" position="339/-32"/>
+	</room>
+
+    <!-- Kitchen -->
+    <room name="kit" offset="624/-40" path1="276/420" path2="880/420">
+	<!-- The rectangle for the floor -->
+  	<floor offset="226/200" size="710/185" wall="true"/>
+    	<floor offset="266/385" size="623/66" hotspot="347/410"/>
+        
+        <!-- The objects in the room -->
+	<object name="kit/microwave" layer="1" position="365/1"/>
+	<object name="kit/window" layer="2" position="192/0"/>
+		
+        <!-- The doors in the room -->
+        <door name="kit/lir" layer="2" position="-121/0"/>
+  	<door name="kit/room1" layer="2" position="317/-11"/>
+
+	<!-- The neighbor´s data for this room -->
+	<neighbor name="ancy" costs="1000" doorin="kit/anc" doorout="anc/kit"/>
+	<neighbor name="lir" costs="1000" doorin="kit/lir" doorout="lir/kit"/>
+  	<neighbor name="room1" costs="1000" doorin="kit/room1" doorout="room1/kit"/>
+    </room>
+
+    <!-- Livingroom -->
+    <room name="lir" offset="3/-45" path1="184/420" path2="770/420">
+    	<!-- The rectangle for the floor -->
+    	<floor offset="110/200" size="720/169" wall="true"/>
+    	<floor offset="140/369" size="670/83"/>
+        
+	<!-- The actors starting in the room -->
+	<actor name="neighbor" layer="4" position="167/429" sight="cone" sight_range="400" sight_angle="50"/>
+
+	<!-- The objects in the room -->
+	<object name="lir/sofa" layer="2" position="330/-47"/>
+	<object name="lir/tv" layer="1" position="522/-65"/>		
+	
+        <!-- The doors in the room -->
+        <door name="lir/kit" layer="2" position="211/0"/>
+        <door name="lir/anc" layer="1" position="-1/-6"/>
+	
+	<!-- The neighbor´s data for this room -->
+	<neighbor name="kit" costs="1000" doorin="lir/kit" doorout="kit/lir"/>
+	<neighbor name="ancy" costs="1000" doorin="lir/anc" doorout="anc/lir"/>
+    </room>
+ 
+    <room name="room1" offset="1343/-40" path1="276/420" path2="1570/420">
+    	<floor offset="226/200" size="1400/185" wall="true"/>
+    	<floor offset="266/385" size="1313/66" hotspot="347/410"/>
+    	<door name="room1/kit" layer="2" position="-113/-4"/>
+    	<door name="room1/room2" layer="2" position="1018/-5"/>
+    	<door name="room1/room4" layer="1" position="461/-7"/>
+    	<neighbor name="kit" costs="1000" doorin="room1/kit" doorout="kit/room1"/>
+    	<neighbor name="room2" costs="1000" doorin="room1/room2" doorout="room2/room1"/>
+    	<neighbor name="room4" costs="1000" doorin="room1/room4" doorout="room4/room1"/>
+    	<object name="kit/binoculars" layer="2" position="837/-50"/>
+    </room>
+    <room name="room2" offset="2752/-40" path1="276/420" path2="530/420">
+    	<floor offset="226/200" size="360/185" wall="true"/>
+    	<floor offset="266/385" size="273/66" hotspot="347/410"/>
+    	<door name="room2/room1" layer="2" position="-110/-1"/>
+    	<door name="room2/room3" layer="2" position="-34/0"/>
+    	<object name="room2/6cc79edfcdccb61c78965abe7e6f16324ce04eb1" layer="1" position="167/77"/>
+    	<neighbor name="room1" costs="1000" doorin="room2/room1" doorout="room1/room2"/>
+    	<neighbor name="room3" costs="1000" doorin="room2/room3" doorout="room3/room2"/>
+    </room>
+    <room name="room3" offset="3121/-40" path1="276/420" path2="530/420">
+    	<floor offset="226/200" size="360/185" wall="true"/>
+    	<floor offset="266/385" size="273/66" hotspot="347/410"/>
+    	<door name="room3/room2" layer="2" position="-118/-7"/>
+    	<actor name="woody" layer="4" position="364/375"/>
+    	<neighbor name="room2" costs="1000" doorin="room3/room2" doorout="room2/room3"/>
+    </room>
+    <room name="room4" offset="1033/239" path1="276/420" path2="1570/420">
+    	<floor offset="226/200" size="1400/185" wall="true"/>
+    	<floor offset="266/385" size="1313/66" hotspot="347/410"/>
+    	<door name="room4/room1" layer="1" position="754/0"/>
+    	<neighbor name="room1" costs="1000" doorin="room4/room1" doorout="room1/room4"/>
+    	<neighbor name="ancy" costs="1000" doorin="fro/anc" doorout="anc/fro"/>
+    	<door name="fro/anc" layer="2" position="-110/-7"/>
+    </room>    
+</level>
+ 

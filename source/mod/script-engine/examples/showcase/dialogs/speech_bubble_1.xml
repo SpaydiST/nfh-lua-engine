@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+
+<!-- Speech bubble (scripts/speech.lua), made by make_speech_art.py. -->
+<dialog gfx="gui/speech/bubble_1.tga" offset="-3000/-3000"/>

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Intro, screen 1: black, "pls press ENTER", a hand-drawn ring turning in the corner. -->
+<dialog gfx="gui/intro/black.tga" offset="0/0">
+	<frame name="press" offset="232/474">
+		<image gfx="gui/intro/press_enter.tga"/>
+	</frame>
+	<animation name="ring" offset="634/518" time="110">
+		<image gfx="gui/intro/ring1.tga"/>
+		<image gfx="gui/intro/ring2.tga"/>
+		<image gfx="gui/intro/ring3.tga"/>
+		<image gfx="gui/intro/ring4.tga"/>
+		<image gfx="gui/intro/ring5.tga"/>
+		<image gfx="gui/intro/ring6.tga"/>
+		<image gfx="gui/intro/ring7.tga"/>
+		<image gfx="gui/intro/ring8.tga"/>
+	</animation>
+</dialog>

@@ -1,0 +1,8 @@
+Ресурсы уровней находятся внутри ZIP-архива data/modloader.bnd. Путь с modloader.bnd/ обозначает запись внутри архива. Перед редактированием закрой игру. Настройки INI, журнал, кэш и бэкапы находятся в Документы/<appdata path>/<appdata folder>/modloader; оба имени читаются из data/game.xml. Подробная схема: ModStorage-Readme.md.
+
+Loading crash hotfix installed: 2026-10-10T13:00:35.3073760+03:00
+Backup: C:\Program Files (x86)\StopWoody\bin\mod-backups\Layers99-LoadingFix-20261010-130010
+User XML left untouched; changed externally from layer 5 to layer 4 before verification.
+Installed and built Layers99mod.dll hashes match.
+game.exe, GFXEngine.dll, ModLoader.dll, WoodyWASDmod.dll unchanged.
+WindowAlphaFixmod.dll unchanged by this hotfix.

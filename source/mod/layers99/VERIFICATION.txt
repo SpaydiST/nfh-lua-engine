@@ -1,0 +1,56 @@
+Layers99 loading-crash hotfix — 2026-10-10
+
+Status: installed and tested. The original crash was reproduced in an
+explicitly authorized debugger launch, then startup was verified with the fix.
+User XML was not overwritten. Initial crash: layer 5 multiply opacity 0.6; the user changed it to layer 4 before the successful verification launch.
+
+Cause and fix:
+The context begin/end methods are reused by loading and text/clip operations.
+The mod mistakenly replayed engine layer lists for those internal calls.
+Layer rendering now occurs only at the verified native frame begin caller
+GFXEngine+0x2517a; list restoration only at its end caller +0x252e8.
+Other begin/end calls forward unchanged. Native ObjectDraw ABI is unchanged.
+
+Validation commands and outcomes (workspace-relative):
+- analysis/blend-crash/debug.cmd, BEFORE: helper exit 0; game reproduced
+  unhandled C++ exception 0xe06d7363 (core::InvalidArgumentException),
+  debuggee exit 3765269347. Saved log: reproduced-crash.log.
+- analysis/blend-crash/red-test.cmd: expected exit 1. A scratch copy with
+  the old unconditional begin behavior fails the new regression assertion
+  'non-frame begin does not render engine layers'. No production changes.
+- mod/layers99/test.cmd: exit 0. Native suite 39,429 checks (including
+  37,577 relocation checks); math/config passed; renderer 261 checks passed.
+  New checks cover loading begin/end and nested same-target clip calls.
+- mod/layers99/build.cmd: exit 0, x86 MSVC /W4 /WX /O2 /MT.
+- analysis/blend-crash/debug.cmd, AFTER: exit 0; 45-second owned diagnostic
+  session completed without a second-chance exception or process exit.
+  lastet.log records level_peep and subsequent Woody states/movement.
+  Diagnostic helper closed its own game process when time expired.
+  No automated mouse or keyboard input was sent.
+- Installed DLL and update-package SHA256 comparison: identical.
+
+Review/tool evidence:
+Sol 6.1 independent read-only review: no further material finding in this
+crash fix. Luna independently verified frame/internal call sites and native
+exception type. Root owns final source changes, tests, install and packaging.
+Doctor exit 0: Codex, OpenCode CLI and Antigravity CLI available; MSVC and
+Python available. OpenCode/Antigravity were not run for this narrow native
+hotfix; native debugging and the Sol review were used. Previous OpenCode
+attempt did not complete, as recorded in previous-VERIFICATION.txt.
+
+Limits:
+Live startup stability is verified for this installed build/configuration;
+all 27 modes have math coverage but were not visually compared with Photoshop.
+Software 32-bit bitmap painters are supported. Color/text painters at game
++0x81e30 bypass the 87 bitmap hooks: opacity and relative ordering for those
+primitives remain a known separate limitation, documented in README.txt.
+There is no new text-painter hook in this crash fix.
+
+Files/evidence:
+analysis/blend-crash/reproduced-crash.log — original failing debugger run.
+analysis/blend-crash/debug.log — fixed debugger run.
+analysis/blend-crash/tests.log and red-test.log — passing/failing regression.
+analysis/blend-crash/fix.diff — source patch; no Git repository exists here.
+SHA256SUMS.txt — current build/source hashes.
+INSTALLATION.txt — installation, preserved configuration and backup.
+
