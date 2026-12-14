@@ -101,11 +101,188 @@ jobs:
           if __name__ == "__main__":
               main()
           PY_STAGE
-      - name: Store media briefly in this private repository
+      - name: Split the media bundle into transfer-sized segments
+        run: |
+          tar -cf - -C probe data | split -b 24M -d -a 2 - media-part-
+          last=$(find . -maxdepth 1 -name 'media-part-*' -printf '%f\n' | sort | tail -1)
+          [[ "$last" < "media-part-20" ]]
+      - name: Store private media segment 00
+        if: hashFiles('media-part-00') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: nfh84-media-validation
-          path: probe/data/*.bnd
+          name: nfh84-media-00
+          path: media-part-00
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 01
+        if: hashFiles('media-part-01') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-01
+          path: media-part-01
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 02
+        if: hashFiles('media-part-02') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-02
+          path: media-part-02
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 03
+        if: hashFiles('media-part-03') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-03
+          path: media-part-03
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 04
+        if: hashFiles('media-part-04') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-04
+          path: media-part-04
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 05
+        if: hashFiles('media-part-05') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-05
+          path: media-part-05
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 06
+        if: hashFiles('media-part-06') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-06
+          path: media-part-06
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 07
+        if: hashFiles('media-part-07') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-07
+          path: media-part-07
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 08
+        if: hashFiles('media-part-08') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-08
+          path: media-part-08
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 09
+        if: hashFiles('media-part-09') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-09
+          path: media-part-09
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 10
+        if: hashFiles('media-part-10') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-10
+          path: media-part-10
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 11
+        if: hashFiles('media-part-11') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-11
+          path: media-part-11
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 12
+        if: hashFiles('media-part-12') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-12
+          path: media-part-12
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 13
+        if: hashFiles('media-part-13') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-13
+          path: media-part-13
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 14
+        if: hashFiles('media-part-14') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-14
+          path: media-part-14
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 15
+        if: hashFiles('media-part-15') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-15
+          path: media-part-15
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 16
+        if: hashFiles('media-part-16') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-16
+          path: media-part-16
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 17
+        if: hashFiles('media-part-17') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-17
+          path: media-part-17
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 18
+        if: hashFiles('media-part-18') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-18
+          path: media-part-18
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Store private media segment 19
+        if: hashFiles('media-part-19') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nfh84-media-19
+          path: media-part-19
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
