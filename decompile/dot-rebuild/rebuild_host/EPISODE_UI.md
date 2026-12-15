@@ -16,11 +16,13 @@ launch of the original executable.
   green arrow, or use arrows and Enter. Esc / the cross returns to the
   main menu. A dialog
   tile by itself never adds a level to the game catalog.
-* Play: left-click an object or floor. With empty hands, right-click a
-  floor in Woody's room to sneak. This uses the pack's own `sn0..3` speeds
-  and noise, not a slow-motion effect. F8 still offers named actions; in
-  diagnostics and for unsupported right-clicks (objects or a selected item)
-  the context menu remains a host fallback.
+* Play: left-click a visible object, floor or room region. Right-click
+  to approach on tiptoe, including supported object and use-with actions.
+  The original `sn0..3` speeds and noise rules are used. F8 opens the
+  named actions menu; normal right-click does not. See
+  [cross-room routing](WORLD_POINTER_B84.md) and [cursor states](CURSOR_B84.md).
+  The selection clears on an accepted world release; a rejected action
+  does not spend the item. Unknown combinations are not inferred.
 * Click an inventory icon to select it, again to clear it. Tab cycles items
   and empty hands. A five-slot strip scrolls for additional items.
 * In play, ordinary left releases inside the world are filtered by the

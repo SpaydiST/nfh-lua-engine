@@ -53,7 +53,7 @@ inline std::string timer(std::uint32_t elapsed,std::uint32_t limit) {
 enum class Page { splash, title, credits, selection, play, pause, result, options, loading, episodeIntro };
 enum class Command { none, stage, start, quit, pause, resume, restart, episodes, prev, next, item, world,
                      options, toggleMute, toggleTime, acceptOptions, cancelOptions,
-                     confirmYes, confirmNo, home, credits };
+                     confirmYes, confirmNo, home, credits, neighborPortrait };
 struct Target {
     Command command=Command::none;
     std::string name{};
@@ -696,8 +696,7 @@ class Screen {
         zone({0,0,width,worldHeight},{Command::world,run.stage});
         background("menu_bubble");
         const auto& left=background("menuleft");
-        const auto& head=child(left,"button","head_01");
-        stamp(attr(child(head,"image","std"),"gfx"),origin(left,head));
+        button(left,s,"head_01",{Command::neighborPortrait});
         background("menuleft_bar");
         background("menucentertop");
         const auto& main=background("menu");

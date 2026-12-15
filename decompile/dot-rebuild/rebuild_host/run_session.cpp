@@ -1,4 +1,5 @@
 #include "run_session.hpp"
+#include "diagnostic_actions.hpp"
 #include "../rebuild_pie/pie_stock.hpp"
 #include "../rebuild_peep/recipe_fingerprint.hpp"
 #include "../rebuild_start/peep_startup.hpp"
@@ -316,7 +317,9 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     const auto result=pieRecords?host_.openResources(id):host_.openStage(id);
     if(result!=OpenStage::opened)return result;
     ++sceneSerial_;
+    pointerRoute_.reset();
     pendingIntro_=gate==IntroGate::waitForPresentation;
+    interactionSneak_=false;
     introPacer_.reset();
     walkWorld_=wt::WorldTick{};walker_.reset();pieStock_.reset();pieRecords_=std::move(pieRecords);stock_.reset();mailStock_.reset();sofaStock_.reset();classicIntro_.reset();classicPoses_={};lastWalk_.reset();
     caught_.reset();
@@ -681,12 +684,12 @@ bool RunSession::walkToInteraction(std::string_view object) {
     return true;
 }
 bool RunSession::useNamedDoor(std::string_view departure){return scheduleDoor(departure,false);}
-bool RunSession::routeToAdjacentRoom(std::string_view target){
+bool RunSession::routeToAdjacentRoom(std::string_view target,FloorPace pace){
     const auto* room=host_.observedRoom();
     if(!room || !actor_ || actor_->room()!=room->name || room->name==target)return false;
     const nfh84::config::Edge* link=nullptr;
     for(const auto& edge:room->edges)if(edge.target==target){if(link)return false;link=&edge;}
-    return link && scheduleDoor(link->doorIn,true);
+    return link && scheduleDoor(link->doorIn,true,pace);
 }
 std::optional<RunSession::DoorState> RunSession::validatedDoor(std::string_view departure,bool roomRoute) const{
     const auto* room=host_.observedRoom();
@@ -721,7 +724,8 @@ std::optional<RunSession::DoorState> RunSession::validatedDoor(std::string_view 
         return DoorState{*found.leg,std::move(*bound),std::move(post),{},false};
     } catch (const std::exception&) { return std::nullopt; }
 }
-bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute){
+bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace){
+    if(pace==FloorPace::sneak && (!actor_ || !actor_->canSneak()))return false;
     auto prepared=validatedDoor(departure,roomRoute);
     if(!prepared)return false;
     try {
@@ -766,12 +770,41 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute){
         const auto& from=prepared->leg.departure;
         if(!actor_->walkToContact({from.name,from.room,from.anchor,std::nullopt,from.approach}))return false;
         door_.emplace(std::move(*prepared));
+        interactionSneak_=pace==FloorPace::sneak;
         walker_->jobs.push(std::move(continuation));
         walker_->jobs.push(std::move(walk));
         append(TraceKind::path_request,actor_->target());
         return true;
     } catch (const std::exception&) { return false; }
 }
+// A committed door updates both actor_ and the observed room. Resume only
+// after the outgoing lease, timings and continuations have all retired.
+void RunSession::continuePointerRoute(){
+    auto route=std::move(*pointerRoute_);
+    pointerRoute_.reset();
+    if(!actor_ || !actor_->actor() || route.next>=route.rooms.size() ||
+       actor_->room()!=route.rooms[route.next] || commandPending())return;
+    if(++route.next<route.rooms.size()){
+        if(routeToAdjacentRoom(route.rooms[route.next],route.pace))pointerRoute_.emplace(std::move(route));
+        return;
+    }
+    if(!route.object.empty()){
+        // An installation/repair since the click invalidates the target,
+        // even if an object with the same spelling is visible again.
+        const auto records=drawRecords();
+        const auto found=std::find_if(records.begin(),records.end(),[&](const auto& r){
+            return r.active && r.name==route.object && r.room==route.rooms.back() &&
+                   r.incarnation==route.incarnation;
+        });
+        if(found==records.end())return;
+        if(const auto row=diagnosticClickAction(*this,route.object,route.item))
+            (void)dispatchDiagnosticAction(*this,*row,route.pace);
+    }else if(route.floor){
+        (void)clickWalk(*route.floor,route.pace);
+    }
+    // A wall click ends at the last door's authored exit, with no floor leg.
+}
+
 bool RunSession::useNamedArk(){
     if(classicIntro_)return useClassicContainer("anc/ark");
     const auto* room=host_.observedRoom();
@@ -1195,7 +1228,16 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
           pieRecords_?&*pieRecords_:nullptr,pieStock_.get());
     if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
         hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
+    // 43f93c / 440392 / 440667 all pass the release bit to 472dc0.
+    // 472ec0 sets mode on the first job tick, not on mouse release.
+    if(interactionSneak_ && actor_)actor_->interactionSneak(true);
     walkWorld_.advance(hooks);
+    // 473007 / 473078 -> 472cb0 reset on finish or cancellation.
+    if(interactionSneak_ && (terminalReport() || !walker_ ||
+                            (walker_->jobs.size()==0 && !pointerRoute_))){
+        if(actor_)actor_->interactionSneak(false);
+        interactionSneak_=false;
+    }
     if(const auto* report=terminalReport()){
         if(report->notice.mode==nfh84::rules::Mode::caught && !startup_pending_ && host_.active()){
             try {
@@ -1216,6 +1258,22 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
     if(startup_pending_ && walker_->jobs.size()==0) finishVerifiedIntro();
+    if(terminalReport())pointerRoute_.reset();
+    else if(pointerRoute_ && !door_){
+        // GoToPos retains its movement mode while traversing its room
+        // list. This host rebuilds Woody at each door, so copy the mode
+        // onto the replacement actor before this frame's music poll.
+        const bool continuingSneak=interactionSneak_;
+        const bool finalFloor=pointerRoute_->floor && pointerRoute_->next+1>=pointerRoute_->rooms.size();
+        continuePointerRoute();
+        if(continuingSneak){
+            const bool moved=walker_ && walker_->jobs.size()!=0;
+            // A plain floor step now owns its own pace. A later left click
+            // can replace it without inheriting the old room-route mode.
+            interactionSneak_=moved && !finalFloor;
+            if(actor_)actor_->interactionSneak(moved);
+        }
+    }
     if(terminalReport() && actor_)actor_->cancelFloorSneak();
     auto result=lastWalk_;
     if(result) {

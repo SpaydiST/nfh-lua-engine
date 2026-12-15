@@ -15,6 +15,16 @@ public:
                                      std::size_t index) const;
     // Honor the actual <inventar>/<image> rows, not a filename inferred from a key.
     std::optional<std::string> inventoryImage(std::string_view item,nfh84::assets::State state) const;
+    // Scoped to the live scene; never infer flags from a graphics key.
+    const nfh84::assets::Object* cursorObject(std::string_view name) const noexcept {
+        const nfh84::assets::Object* out=nullptr;
+        for(const auto& index:definitions_)if(const auto* def=index.object(name)){
+            if(out && (out->kind!=def->kind || out->flags!=def->flags ||
+                        out->defaultActions!=def->defaultActions))return nullptr;
+            out=def;
+        }
+        return out;
+    }
 private:
     std::vector<nfh84::assets::ObjectIndex> definitions_;
     std::vector<nfh84::assets::AnimationIndex> animations_;

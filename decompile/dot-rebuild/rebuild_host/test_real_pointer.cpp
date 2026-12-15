@@ -70,9 +70,9 @@ void floorSneak(const std::filesystem::path& data){
     const auto live=[&]()->const auto&{return *s.actor()->actor();};
     assert(right({530,420})==Result::unavailable);
     tick(s,33);
-    assert(right({530,420},"egg")==Result::fallback);
-    assert(right({250,330})==Result::fallback && !s.doorCommandPending()); // no accidental door use
-    assert(right({450,380})==Result::fallback); // wall
+    assert(right({530,420},"egg")==Result::no_action);
+    assert(right({250,330},"egg")==Result::no_action && !s.doorCommandPending());
+    assert(right({450,380})==Result::no_action); // empty hand on this room's wall
     assert(!s.actor()->target() && live().mode==Pace::normal);
     assert(right({530,407})==Result::walk);
     assert((s.actor()->target()==nfh::b84::routing::Point{530,420}));
@@ -128,6 +128,76 @@ void floorSneak(const std::filesystem::path& data){
     std::cout<<"FLOOR_SNEAK_OK sn2,sn1,sn3,ms1,mg1 release,noise,retarget,restart,terminal="<<s.sceneFrame()<<'\n';
 }
 
+void rightActions(const std::filesystem::path& data){
+    using Result=DiagnosticPointerResult;
+    using Pace=nfh::b84::motion::MoveMode;
+    RunSession s(data,true);
+    assert(s.openStage("level_peep")==OpenStage::opened);
+    auto media=HostMedia::bind(s,data);assert(media);
+    tick(s,33);
+    const auto right=[&](PointI p,std::string& slot){
+        const auto item=takeWorldSelection(s,slot);
+        assert(slot.empty());
+        return dispatchDiagnosticPointer(s,*media,p,item,WorldButton::right).result;
+    };
+    std::string slot;
+    const auto live=[&]()->const auto&{return *s.actor()->actor();};
+    assert(right({250,330},slot)==Result::action && s.doorCommandPending());
+    assert(!s.playerSneaking());
+    auto first=s.advanceScene();
+    assert(first && !first->noise && live().mode==Pace::sneak && s.playerSneaking());
+    bool withinDoor=false;
+    for(unsigned n=0;n<150 && s.doorCommandPending();++n){
+        if(s.inDoorPair()){
+            withinDoor=true;
+            assert(!s.actor() && s.playerSneaking());
+        }
+        const auto step=s.advanceScene();
+        assert(!step || !step->noise);
+    }
+    assert(withinDoor && !s.doorCommandPending() && s.actor()->room()=="room2" && !s.playerSneaking());
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    media=HostMedia::bind(s,data);assert(media);
+    tick(s,56);
+    // Remote preflight never binds or commands the actor.
+    assert(!diagnosticRemoteClickAction(s,"kit","kit/microwave","egg"));
+    assert(!diagnosticRemoteClickAction(s,"fake","anc/ark") && s.actor()->room()=="anc");
+    assert(right({660,340},slot)==Result::action && s.arkCommandPending() && !s.playerSneaking());
+    assert(!s.heldItem("mousetrap"));
+    bool child=false;
+    for(unsigned n=0;n<120 && s.arkCommandPending();++n){
+        auto move=s.advanceScene();
+        assert(!move || !move->noise);
+        if(s.arkCommandPending()){
+            assert(s.playerSneaking());
+            if(!s.actor()->target())child=true;
+        }
+    }
+    assert(child && s.heldItem("mousetrap")==1 && !s.playerSneaking());
+    slot="mousetrap";
+    assert(right({-1,-1},slot)==Result::no_action && slot.empty() && s.heldItem("mousetrap")==1);
+    assert(!s.combineCommandPending() && !s.actor()->target() && !s.playerSneaking());
+    slot="mousetrap";
+    assert(right({880,330},slot)==Result::action && s.combineCommandPending());
+    assert(slot.empty() && s.heldItem("mousetrap")==1 && !s.playerSneaking());
+    first=s.advanceScene();
+    assert(first && !first->noise && s.playerSneaking());
+    drain(s);
+    assert(!s.heldItem("mousetrap") && !s.playerSneaking() && !s.activeMailObject("anc/mailbox").value());
+    slot="mousetrap";
+    assert(takeWorldSelection(s,slot).empty() && slot.empty());
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    media=HostMedia::bind(s,data);assert(media);
+    tick(s,56);
+    assert(right({660,340},slot)==Result::action);
+    s.advanceScene();
+    assert(s.playerSneaking());
+    assert(s.openStage("level_mail")==OpenStage::opened && !s.playerSneaking());
+    tick(s,56);
+    assert(live().mode==Pace::normal && !s.actor()->target() && !s.heldItem("mousetrap"));
+    std::cout<<"RIGHT_ACTIONS_OK door, take, invalid slot clear, owned-item combine, normal restoration, restart\n";
+}
+
 }
 
 int main(int argc,char** argv){
@@ -135,6 +205,7 @@ int main(int argc,char** argv){
     const std::filesystem::path data(argv[1]);
     releaseGate();
     floorSneak(data);
+    rightActions(data);
     RunSession s(data,true);
     assert(s.openStage("level_peep")==OpenStage::opened);
     auto peep=HostMedia::bind(s,data);
@@ -179,8 +250,8 @@ int main(int argc,char** argv){
     // Take and exact use-with routed through the same coordinate/action path as Win32.
     click(s,*mail,{660,340},"anc/ark",DiagnosticActionKind::take);
     assert(s.heldItem("mousetrap")==1);
-    assert(dispatchDiagnosticPointer(s,*mail,{880,330},"mousetrap",WorldButton::right).result
-           ==DiagnosticPointerResult::fallback);
+    assert(dispatchDiagnosticPointer(s,*mail,{880,330},"marker",WorldButton::right).result
+           ==DiagnosticPointerResult::no_action);
     assert(!s.combineCommandPending() && s.heldItem("mousetrap")==1);
     assert(!diagnosticClickAction(s,"anc/mailbox"));
     assert(!diagnosticClickAction(s,"anc/mailbox","marker"));

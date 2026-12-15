@@ -31,7 +31,17 @@ constexpr FloorMove floorMove(scene_media::PointI local,WorldButton button) noex
     return {{local.x,0},button==WorldButton::right?FloorPace::sneak:FloorPace::walk};
 }
 
-enum class DiagnosticPointerResult { unavailable, ambiguous, no_action, walk, action, fallback };
+// 4077cc..4077e6: get then clear the HUD slot even if validation fails.
+// This consumes no stock. Run only on a world release accepted by the UI,
+// camera and debounce gates; never let a string_view dangle after clearing.
+inline std::string takeWorldSelection(const RunSession& s,std::string& slot) {
+    std::string held;
+    held.swap(slot);
+    if(!held.empty() && s.heldItem(held)<=0)held.clear();
+    return held;
+}
+
+enum class DiagnosticPointerResult { unavailable, ambiguous, no_action, walk, action, illegal };
 struct DiagnosticPointerDispatch {
     DiagnosticPointerResult result;
     std::string label;
@@ -46,16 +56,12 @@ inline DiagnosticPointerDispatch dispatchDiagnosticPointer(RunSession& s,const H
     if(!media.boundTo(s) || !actor || !actor->actor() || !room || actor->room()!=room->name ||
        s.startupPending() || s.terminalReport())return {Result::unavailable,{}};
     const auto h=media.pointerTarget(local);
-    // Unsupported right-clicks must never become ordinary use/combine actions.
-    // The host can still offer its diagnostic menu on these targets.
-    if(button==WorldButton::right && (h.status!=Status::floor || !selectedItem.empty()))
-        return {Result::fallback,{}};
     switch(h.status) {
     case Status::unavailable:return {Result::unavailable,{}};
     case Status::ambiguous:return {Result::ambiguous,{}};
     case Status::object: {
         const auto row=diagnosticClickAction(s,h.object,selectedItem);
-        if(row && dispatchDiagnosticAction(s,*row))return {Result::action,row->label};
+        if(row && dispatchDiagnosticAction(s,*row,button==WorldButton::right?FloorPace::sneak:FloorPace::walk))return {Result::action,row->label};
         break;
     }
     case Status::floor:

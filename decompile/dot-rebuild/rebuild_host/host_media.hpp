@@ -23,6 +23,16 @@ public:
     };
     bool boundTo(const RunSession& run) const noexcept {return &run==&run_ && run.sceneSerial()==scene_;}
     PointerTarget pointerTarget(scene_media::PointI roomLocal) const;
+    struct WorldTarget {
+        enum class Status { unavailable, none, ambiguous, object, floor, roomGoto, illegal };
+        Status status=Status::unavailable;
+        std::string room{},object{};
+        scene_media::PointI local{};
+        scene_media::PointI hotspot{}; // Floor metadata, never the projected mouse x.
+        std::uint64_t incarnation=0;
+    };
+    // Input +24 uses a WORLD point, not the current room as a pick mask.
+    WorldTarget worldPointerTarget(scene_media::PointI world,bool hasHeld=false) const;
     bool hasGraphicsArchive() const noexcept {return graphics_.get()!=nullptr;}
     bool hasSoundArchive() const noexcept {return sound_.get()!=nullptr;}
     // This cache belongs to one scene and mounted graphics source. A valid
@@ -41,6 +51,8 @@ private:
     scene_media::MediaPlayback playback_;
     std::size_t next_=0;
     bnd::MediaSource graphics_,sound_;
+    nfh84::assets::ArchiveNames doors_;
+    WorldTarget pickObject(scene_media::PointI point,const nfh84::config::Room* restrictRoom) const;
     void bindHouse(const nfh84::config::Layout&);
     scene_media::SceneTexture house_{{},scene_media::MediaError::no_metadata};
     std::string houseMember_;

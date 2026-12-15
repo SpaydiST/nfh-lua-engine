@@ -61,6 +61,17 @@ void journal_test(const Archive& game, const Archive& sound) {
     Journal absent{{1,{},"music/jingle_not_here.mp3"}};
     CHECK(audio.drain(13,absent,game,&sound,true).at(0).error==MediaError::member_missing);
     CHECK(audio.drain(14,pair,sound,&sound,true).at(0).error==MediaError::no_metadata);
+
+    Journal pointer{{105,{},"sfx/illegal.wav"},{105,{},"sfx/levelstart.wav"}};
+    const auto rejected=audio.drain(15,pointer,game,&sound,true);
+    CHECK(rejected.size()==2 && rejected[0].member=="sfx/illegal.wav");
+    CHECK(rejected[0].logicFrame==105 && rejected[0].pcm && !rejected[0].music &&
+          rejected[0].pcm->bytes==sound.read(sound.media_member("sfx/illegal.wav")));
+    CHECK(rejected[1].error==MediaError::invalid_reference && !rejected[1].pcm);
+    CHECK(audio.drain(15,pointer,game,&sound,true).empty());
+    pointer.push_back({106,{},"sfx/illegal.wav"});
+    CHECK(audio.drain(15,pointer,game,&sound,false).empty());
+    CHECK(audio.drain(15,pointer,game,&sound,true).empty());
 }
 
 void music_test(const Archive& game, const Archive& sound) {

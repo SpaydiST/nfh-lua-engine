@@ -23,6 +23,7 @@ CASES = {
     "mail": "rebuild_host/test_real_mail_behaviors.cpp",
     "sofa": "rebuild_host/test_real_sofa_session.cpp",
     "actions": "rebuild_host/test_real_diagnostic_actions.cpp",
+    "world_pointer": "rebuild_host/test_real_world_pointer.cpp",
     "pointer": "rebuild_host/test_real_pointer.cpp",
     "engine_lifecycle": "rebuild_host/test_real_engine_lifecycle.cpp",
     "engine_ui": "rebuild_host/test_episode_ui.cpp",
@@ -45,7 +46,7 @@ CASES = {
     "classic_order": "rebuild_host/test_classic_gfx_order.cpp",
 }
 
-EXPLICIT_MEDIA_CASES = {"pie", "pie_glue", "pie_new_tricks", "engine_event_bridge", "engine_caught"}
+EXPLICIT_MEDIA_CASES = {"pie", "pie_glue", "pie_new_tricks", "engine_event_bridge", "engine_caught", "world_pointer"}
 
 
 def house_variants(directory):

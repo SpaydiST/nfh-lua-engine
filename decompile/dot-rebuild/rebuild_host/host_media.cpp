@@ -1,6 +1,7 @@
 #include "host_media.hpp"
 #include "diagnostic_pick_order.hpp"
 #include <algorithm>
+#include <limits>
 
 namespace nfh::rebuild {
 namespace {
@@ -31,6 +32,13 @@ std::unique_ptr<HostMedia> HostMedia::bind(const RunSession& run,const std::file
         const auto extra=scene_media::parse_sound_filenames(bytes(arc,scope+"sfxdata.xml"));
         names.insert(extra.begin(),extra.end());
         auto host=std::unique_ptr<HostMedia>(new HostMedia(run,std::move(catalog),std::move(names)));
+        // Loader.dll 10009c6e/1000a355: bit 2 is a logical door,
+        // not an animation name or a guessed object-name prefix.
+        for(const auto* scopeXml:{&a,&d}){
+            const auto objects=nfh84::assets::parseObjectsXml(*scopeXml);
+            for(const auto& [key,def]:objects.objects)
+                if(def.kind==nfh84::assets::DefKind::door)host->doors_.insert(key);
+        }
         host->graphics_=bnd::open_media(bnd::MediaRole::graphics,data,graphicsOverride);
         host->sound_=bnd::open_media(bnd::MediaRole::sound,data,soundOverride);
         host->bindHouse(run.data().active()->layout);
@@ -98,47 +106,110 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     return applied;
 }
 
-HostMedia::PointerTarget HostMedia::pointerTarget(scene_media::PointI roomLocal) const {
-    using Status=PointerTarget::Status;
-    if(run_.sceneSerial()!=scene_)return {Status::unavailable,{}};
-    const auto* room=run_.data().observedRoom();
-    if(!room)return {Status::unavailable,{}};
-    PointerTarget best{Status::none,{}};
+namespace {
+using Room=nfh84::config::Room;
+using Floor=nfh84::config::Floor;
+using Point=scene_media::PointI;
+std::optional<Point> roomLocalPoint(const Room& room,Point world) noexcept {
+    const auto x=std::int64_t{world.x}-room.offset.x;
+    const auto y=std::int64_t{world.y}-room.offset.y;
+    using Range=std::numeric_limits<std::int32_t>;
+    if(x<(Range::min)() || x>(Range::max)() || y<(Range::min)() || y>(Range::max)())return {};
+    return Point{static_cast<std::int32_t>(x),static_cast<std::int32_t>(y)};
+}
+const Floor* regionAt(const Room& room,Point local) noexcept {
+    for(const auto& floor:room.floors)
+        if(local.x>=floor.offset.x && local.y>=floor.offset.y &&
+           local.x<=std::int64_t{floor.offset.x}+floor.size.x &&
+           local.y<=std::int64_t{floor.offset.y}+floor.size.y)return &floor;
+    return nullptr;
+}
+}
+
+HostMedia::WorldTarget HostMedia::pickObject(Point point,const Room* restrictRoom) const {
+    // GFX 10025910: one registration order across the whole scene.
+    // Only the diagnostic picker supplies an isolated room and a local point.
+    using Status=WorldTarget::Status;
+    const auto& rooms=run_.data().active()->layout.rooms;
+    WorldTarget best{Status::none};
     std::int32_t layer=0;
     std::optional<std::uint64_t> first;
-    for(const auto& record:run_.drawRecords()) {
-        if(record.room!=room->name || !record.point || !record.animation || !record.layer || *record.layer<layer)
-            continue;
+    for(const auto& record:run_.drawRecords()){
+        if(!record.active || !record.room || !record.point || !record.animation ||
+           !record.layer || *record.layer<layer)continue;
+        Point local=point;
+        if(restrictRoom){
+            if(*record.room!=restrictRoom->name)continue;
+        }else{
+            const auto it=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return *record.room==r.name;});
+            if(it==rooms.end())continue;
+            const auto p=roomLocalPoint(*it,point);
+            if(!p)continue;
+            local=*p;
+        }
         const auto clip=ascii(*record.animation);
         if(!clip)continue;
-        const scene_media::DrawSubject subject{record.name,record.active,scene_media::Residence::room,
-            room->name,scene_media::PointI{record.point->x,record.point->y},record.layer};
-        if(!playback_.catalog().hit_region(subject,*clip,roomLocal))continue;
+        const scene_media::DrawSubject subject{record.name,true,scene_media::Residence::room,
+            *record.room,Point{record.point->x,record.point->y},record.layer};
+        if(!playback_.catalog().hit_region(subject,*clip,local))continue;
         const auto rank=record.gfxOrder;
         if(*record.layer==layer){
-            // An unproven same-layer registration or a duplicate rank cannot
-            // be resolved using the registry's by-name order.
-            if(!first || !rank || *first==*rank) {
+            if(!first || !rank || *first==*rank){
                 first.reset();
-                best={Status::ambiguous,{}};
-            } else if(*rank<*first) {
-                first=rank;
-                best={Status::object,record.name};
+                best={Status::ambiguous};
+                continue;
             }
-        } else {
-            layer=*record.layer;
-            first=rank;
-            best={Status::object,record.name};
+            if(*rank>*first)continue;
         }
-    }
-    if(best.status==Status::none)for(const auto& floor:room->floors) {
-        if(roomLocal.x<floor.offset.x || roomLocal.y<floor.offset.y ||
-           roomLocal.x>std::int64_t{floor.offset.x}+floor.size.x ||
-           roomLocal.y>std::int64_t{floor.offset.y}+floor.size.y)continue;
-        if(!floor.wall.value_or(false))return {Status::floor,{}};
-        break; // First inclusive region wins; a wall is not a floor walk.
+        layer=*record.layer;
+        first=rank;
+        best={Status::object,*record.room,record.name,local,{},record.incarnation};
     }
     return best;
+}
+
+HostMedia::WorldTarget HostMedia::worldPointerTarget(Point world,bool hasHeld) const {
+    using Status=WorldTarget::Status;
+    const auto* stage=run_.data().active();
+    const auto* actor=run_.actor();
+    if(!boundTo(run_) || !stage || !actor || !actor->actor() || run_.startupPending() ||
+       run_.terminalReport() || run_.episodeIntroPending())return {};
+    if(world.x<0 || world.y<0 || world.x>=stage->layout.size.x || world.y>=stage->layout.size.y)
+        return {Status::none};
+    auto hit=pickObject(world,nullptr);
+    if(hit.status==Status::ambiguous)return hit;
+    // 4070a2..40719a: a remote door does not dispatch its use without
+    // an item. Keep its parent room even if another region lies below it.
+    if(hit.status==Status::object &&
+       (hit.room==actor->room() || hasHeld || !doors_.count(hit.object)))return hit;
+    for(const auto& room:stage->layout.rooms){
+        const auto local=roomLocalPoint(room,world);
+        if(!local)continue;
+        const auto* region=regionAt(room,*local);
+        if(!region)continue;
+        // GFX 10025890: first inclusive region wins across room boundaries.
+        const bool parent=hit.status==Status::object;
+        WorldTarget out{Status::none,parent?hit.room:room.name,{},parent?hit.local:*local};
+        if(!region->wall.value_or(false)){
+            out.status=Status::floor;
+            if(region->hotspot)out.hotspot={region->hotspot->x,region->hotspot->y};
+        }else if(hasHeld)out.status=Status::illegal;
+        else if(out.room!=actor->room())out.status=Status::roomGoto;
+        return out;
+    }
+    return {Status::none};
+}
+
+HostMedia::PointerTarget HostMedia::pointerTarget(Point roomLocal) const {
+    using Status=PointerTarget::Status;
+    const auto* room=run_.data().observedRoom();
+    if(!boundTo(run_) || !run_.data().active() || !room)return {Status::unavailable,{}};
+    const auto hit=pickObject(roomLocal,room);
+    if(hit.status==WorldTarget::Status::object)return {Status::object,hit.object};
+    if(hit.status==WorldTarget::Status::ambiguous)return {Status::ambiguous,{}};
+    const auto* region=regionAt(*room,roomLocal);
+    if(region && !region->wall.value_or(false))return {Status::floor,{}};
+    return {Status::none,{}};
 }
 
 std::optional<scene_media::PlaybackPass> HostMedia::draw(const scene_media::PlaybackDraw& request){

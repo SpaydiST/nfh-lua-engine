@@ -24,7 +24,7 @@ program, preferred-image addresses, message slots and call sites.
   generic/strings.xml and titles from dialogs/briefing/<active-key>.xml.
   The 800×600 layer uses opacity 0x80 and color bytes 22 23 21 (GFX globals
   100c65f0/100c6614); the current stage projection supplies its backdrop.
-- Skip: a fresh non-modifier key or left release; ignore Tab, the modifier/
+- Skip: release of a non-modifier key or left mouse button; ignore Tab, the modifier/
   lock keys listed at GFX 10011f51 and clicks on the progress screen. The
   same input is consumed rather than passed through to the HUD or actors.
   Timeout is strict unsigned now > start + 8000, not >=.

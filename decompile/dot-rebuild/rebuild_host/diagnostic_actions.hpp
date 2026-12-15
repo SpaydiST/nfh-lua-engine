@@ -44,7 +44,7 @@ inline std::string diagnosticInventory(const RunSession& s) {
 }
 
 struct DiagnosticActionQuery {
-    static std::vector<DiagnosticAction> collect(const RunSession& s) {
+    static std::vector<DiagnosticAction> collect(const RunSession& s,std::string_view candidateRoom={}) {
         namespace cc=nfh84::classic_container;
         using Kind=DiagnosticActionKind;
         using Phase=b84::motion::HidePhase;
@@ -54,6 +54,17 @@ struct DiagnosticActionQuery {
         if(!room || !actor || !actor->actor() || room->name!=actor->room() || actor->target() ||
            !s.walker_ || s.walker_->jobs.size()!=0 || s.startupPending() || s.terminalReport() ||
            s.hideCommandPending() || (!s.stock_ && !s.mailStock_ && !s.sofaStock_ && !s.isPieDiagnostic()))return actions;
+        if(!candidateRoom.empty()){
+            // Remote preflight only. Never change which room the host
+            // observes; dispatch will independently re-resolve on arrival.
+            if(!s.data().active() || s.hidePhase()!=Phase::free)return actions;
+            room=nullptr;
+            for(const auto& r:s.data().active()->layout.rooms)if(r.name==candidateRoom){
+                if(room)return {};
+                room=&r;
+            }
+            if(!room)return actions;
+        }
         const auto add=[&](Kind kind,std::string_view target,std::string label,
                            std::string_view item={},std::string_view destination={}) {
             actions.push_back({kind,s.sceneSerial(),s.sceneFrame(),s.data().activeId(),room->name,
@@ -117,6 +128,7 @@ struct DiagnosticActionQuery {
         }
         if(wardrobe)add(Kind::hide,s.hideBinding_->approach().object,"Hide in wardrobe");
 
+        if(!candidateRoom.empty())return actions;
         // A directed room route need not be the door's default object use.
         // The same preflight as scheduleDoor checks both active endpoints,
         // geometry, timing, actor placement and the arrival pose.
@@ -130,6 +142,7 @@ struct DiagnosticActionQuery {
         }
         return actions;
     }
+    static bool submit(RunSession& s,const DiagnosticAction& chosen,FloorPace pace);
 };
 
 inline std::vector<DiagnosticAction> diagnosticActions(const RunSession& s) {
@@ -138,10 +151,10 @@ inline std::vector<DiagnosticAction> diagnosticActions(const RunSession& s) {
 
 // Direct pointer controls use exact action names already checked by the
 // portable runtime. A held item is never inferred from the target.
-inline std::optional<DiagnosticAction> diagnosticClickAction(const RunSession& s,
-        std::string_view target,std::string_view selectedItem={}) {
+inline std::optional<DiagnosticAction> matchClickAction(std::vector<DiagnosticAction> rows,
+        std::string_view target,std::string_view selectedItem) {
     std::optional<DiagnosticAction> result;
-    for(auto& row:diagnosticActions(s)) {
+    for(auto& row:rows) {
         if(row.target!=target)continue;
         if(selectedItem.empty()) {
             if(row.kind==DiagnosticActionKind::combine || row.kind==DiagnosticActionKind::approach)continue;
@@ -152,24 +165,42 @@ inline std::optional<DiagnosticAction> diagnosticClickAction(const RunSession& s
     return result;
 }
 
+inline std::optional<DiagnosticAction> diagnosticClickAction(const RunSession& s,
+        std::string_view target,std::string_view selectedItem={}) {
+    return matchClickAction(diagnosticActions(s),target,selectedItem);
+}
+inline std::optional<DiagnosticAction> diagnosticRemoteClickAction(const RunSession& s,
+        std::string_view room,std::string_view target,std::string_view selectedItem={}) {
+    if(room.empty() || (!selectedItem.empty() && s.heldItem(selectedItem)<=0))return {};
+    return matchClickAction(DiagnosticActionQuery::collect(s,room),target,selectedItem);
+}
+
 // Re-resolve the exact row. A stale selection must never turn into the same
 // numbered option in another room, tick, or incarnation of the same episode.
-inline bool dispatchDiagnosticAction(RunSession& s,const DiagnosticAction& chosen) {
+inline bool DiagnosticActionQuery::submit(RunSession& s,const DiagnosticAction& chosen,FloorPace pace) {
     using Kind=DiagnosticActionKind;
     if(chosen.scene!=s.sceneSerial() || chosen.frame!=s.sceneFrame() || chosen.stage!=s.data().activeId())
         return false;
     for(const auto& a:diagnosticActions(s)) {
         if(chosen.kind!=a.kind || chosen.room!=a.room || chosen.target!=a.target ||
            chosen.item!=a.item || chosen.destination!=a.destination || chosen.label!=a.label)continue;
+        if(a.kind==Kind::route)return s.routeToAdjacentRoom(a.destination,pace);
+        if(pace==FloorPace::sneak && (!s.actor_ || !s.actor_->canSneak()))return false;
+        bool started=false;
         switch(a.kind) {
-        case Kind::route:return s.routeToAdjacentRoom(a.destination);
-        case Kind::approach:return s.walkToInteraction(a.target);
-        case Kind::take:return a.target=="anc/ark"?s.useNamedArk():s.useClassicContainer(a.target);
-        case Kind::hide:case Kind::leave:return s.useNamedHideout();
-        case Kind::combine:return s.combineNamed(a.target,a.item);
-        case Kind::antenna:return s.useNamedAntenna();
+        case Kind::approach:started=s.walkToInteraction(a.target);break;
+        case Kind::take:started=a.target=="anc/ark"?s.useNamedArk():s.useClassicContainer(a.target);break;
+        case Kind::hide:case Kind::leave:started=s.useNamedHideout();break;
+        case Kind::combine:started=s.combineNamed(a.target,a.item);break;
+        case Kind::antenna:started=s.useNamedAntenna();break;
+        case Kind::route:break;
         }
+        if(started)s.interactionSneak_=pace==FloorPace::sneak;
+        return started;
     }
     return false;
+}
+inline bool dispatchDiagnosticAction(RunSession& s,const DiagnosticAction& chosen,FloorPace pace=FloorPace::walk) {
+    return DiagnosticActionQuery::submit(s,chosen,pace);
 }
 } // namespace nfh::rebuild

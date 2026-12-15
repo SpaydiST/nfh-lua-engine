@@ -8,9 +8,7 @@ namespace nfh::rebuild {
 inline std::optional<b84::audio::MusicMessage> worldMusicTick(
         b84::audio::WorldMusic& policy,const RunSession& session) noexcept {
     if(session.isPieDiagnostic() || session.terminalReport())return {};
-    const auto* lab=session.actor();
-    const auto* actor=lab?lab->actor():nullptr;
-    policy.observeSneak(actor && actor->mode==b84::motion::MoveMode::sneak);
+    policy.observeSneak(session.playerSneaking());
     return policy.poll(session.sceneFrame());
 }
 }

@@ -61,6 +61,8 @@ public:
     const std::vector<TraceRow>& trace() const noexcept { return trace_; }
     const std::vector<SceneActivation>& activations() const noexcept {return activations_;}
     const std::vector<SceneSoundRequest>& soundRequests() const noexcept {return audioRequests_;}
+    // Unique to the native nocombine input context, not a generic action failure.
+    void recordPointerRejection() { captureAudio(std::nullopt,"sfx/illegal.wav"); }
     // Frozen logical data; neither composes pixels nor advances a frame clock.
     std::vector<PeepSceneRecords::Record> drawRecords() const;
     // Only the visual host waits for a GUI acknowledgment. Offline callers
@@ -87,7 +89,12 @@ public:
     // Adjacent room-only route, not invoking the object's default click.
     // For Peep, this can traverse the authored anc/fro link even though the
     // same object's ordinary default command is `end`, not `goto`.
-    bool routeToAdjacentRoom(std::string_view room);
+    bool routeToAdjacentRoom(std::string_view room,FloorPace pace=FloorPace::walk);
+    // Door animations may temporarily hide the player's sprite. That does
+    // not end the enclosing interaction or switch off the World's slow bed.
+    bool playerSneaking() const noexcept {
+        return actor_ && actor_->actor() && actor_->actor()->mode==b84::motion::MoveMode::sneak;
+    }
     bool inDoorPair() const noexcept { return door_ && door_->started; }
     bool doorCommandPending() const noexcept { return door_.has_value(); }
     bool doorBusy(std::string_view name) const noexcept { return liveDoors_ && liveDoors_->busy(name); }
@@ -179,6 +186,18 @@ public:
 
 private:
     friend struct DiagnosticActionQuery;
+    friend struct WorldPointer;
+    // Keep only values across room changes: no media, DOM, or stale action pointers.
+    struct PointerRoute {
+        std::vector<std::string> rooms;
+        std::size_t next=1;
+        std::optional<b84::routing::Point> floor;
+        std::string object,item;
+        std::uint64_t incarnation=0;
+        FloorPace pace=FloorPace::walk;
+    };
+    std::optional<PointerRoute> pointerRoute_;
+    void continuePointerRoute();
     struct OpenProbe {};
     // Copy only the loaded archive/catalog/inspection snapshot and settings,
     // never actor queues, leases, mutable ledgers or callbacks from the live run.
@@ -312,7 +331,8 @@ private:
     template<class Ready,class Commit> bool queueBoundInstall(const b84::motion::AuthoredApproach&,
         const door_timing::ResolvedAction&,b84::routing::Point,Ready,Commit);
     std::optional<DoorState> validatedDoor(std::string_view departure,bool roomRoute) const;
-    bool scheduleDoor(std::string_view departure,bool roomRoute);
+    bool scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace=FloorPace::walk);
+    bool interactionSneak_=false;
 
     void queueWalkJob();
 

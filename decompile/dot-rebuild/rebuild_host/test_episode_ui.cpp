@@ -1,10 +1,12 @@
 #include "display_options.hpp"
+#include "native_cursor.hpp"
 #include "episode_snapshot.hpp"
 #include "diagnostic_pointer.hpp"
 #include "../rebuild_scene_render/scene_camera.hpp"
 #include "../rebuild_integration/campaign_catalog.hpp"
 #include <cassert>
 #include <iostream>
+#include "camera_input.hpp"
 
 #ifdef NDEBUG
 #error UI verification requires assertions.
@@ -17,6 +19,52 @@ using ui::Target;
 namespace {
 bool has(const ui::Frame& f,const std::string& value) {
     return std::any_of(f.labels.begin(),f.labels.end(),[&](const auto& row){return row.text==value;});
+}
+void cursorMedia(const nfh::bnd::Archive& data,const SceneAssets& art){
+    using namespace nfh::rebuild::cursor;
+    static_assert(hud(false,false)==Shape::arrow && hud(false,true)==Shape::use &&
+                  hud(true,false)==Shape::noCombine && hud(true,true)==Shape::use);
+    static_assert(entries[0].x==17 && entries[0].y==25 && entries[1].x==3 && entries[1].y==4);
+    static_assert(entries[static_cast<unsigned>(Shape::move)].x==1 &&
+                  entries[static_cast<unsigned>(Shape::noCombine)].x==0);
+    for(const auto& entry:entries){
+        const auto image=read(art,entry);
+        assert(image && entry.x<Pixels::side && entry.y<Pixels::side);
+        bool visible=false,transparent=false;
+        for(std::size_t i=0;i<image->bgra.size();i+=4) {
+            const auto alpha=image->bgra[i+3];
+            visible=visible || alpha!=0;
+            transparent=transparent || alpha==0;
+            for(unsigned c=0;c<3;++c)assert(image->bgra[i+c]<=alpha);
+        }
+        assert(visible && transparent);
+    }
+    assert(!read(art,{"cursor/absent.tga",0,0}));
+    nfh::b84::tga::Image synthetic{32,32,nfh::b84::tga::Bytes(32*32*4,0)};
+    assert(!pixels(synthetic));
+    synthetic.rgba[0]=255;synthetic.rgba[1]=100;synthetic.rgba[2]=50;synthetic.rgba[3]=128;
+    const auto pixel=pixels(synthetic);
+    assert(pixel && pixel->bgra[0]==25 && pixel->bgra[1]==50 && pixel->bgra[2]==128 && pixel->bgra[3]==128);
+    synthetic.rgba.pop_back();assert(!pixels(synthetic));
+    const SceneBindings scope(data,"level_peep");
+    using Hit=HostMedia::WorldTarget;
+    using S=Hit::Status;
+    for(const auto& pair:std::array<std::pair<std::string,Shape>,7>{{
+        {"room3/room2",Shape::doorLeft},{"room2/room3",Shape::doorRight},
+        {"room4/room1",Shape::doorUp},{"room1/room4",Shape::doorDown},
+        {"anc/wardrobe",Shape::hide},{"anc/ark",Shape::use},{"kit/microwave",Shape::look}}}){
+        const Hit target{S::object,{},pair.first};
+        assert(world(&scope,target,false)==pair.second);
+        assert(world(&scope,target,true)==Shape::useWith);
+    }
+    assert(world(&scope,Hit{S::floor,{}},false)==Shape::move);
+    assert(world(&scope,Hit{S::floor,{}},true)==Shape::useWith);
+    assert(world(&scope,Hit{S::roomGoto,{}},false)==Shape::move);
+    assert(world(&scope,Hit{S::illegal,{}},true)==Shape::noCombine);
+    assert(world(&scope,Hit{S::ambiguous,{}},false)==Shape::arrow);
+    assert(world(&scope,Hit{S::none,{}},true)==Shape::arrow);
+    assert(world(nullptr,Hit{S::object,{},"room3/room2"},false)==Shape::arrow);
+    std::cout<<"CURSOR_MEDIA_OK 12 native sprites, alpha, HUD, four doors, hide/look/use and held precedence\n";
 }
 void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
     using Intro=ui::EpisodeIntro;
@@ -388,6 +436,26 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
         assert(ui::snapshot(u,s,"").items.empty());
         assert(!s.sceneFrame() && ui::snapshot(u,s,"").time==(u.startedWithLimit?"5:00":"--:--"));
     };
+    // Pan between rooms without moving the client pointer. Hover must be
+    // resolved against the current frame and must not queue movement.
+    open("level_peep");
+    for(int i=0;i<33;++i)s.advanceScene();
+    const auto at=[&](ui::draw::PointI pixel,bool selected){
+        const auto point=camera.worldPoint(pixel);
+        assert(point);
+        return cursor::world(s.bindings(),media->worldPointerTarget(*point,selected),selected);
+    };
+    using Shape=cursor::Shape;
+    camera.inspect({2726,0});
+    assert(at({645,290},false)==Shape::doorLeft);
+    assert(at({645,290},true)==Shape::useWith);
+    camera.inspect({87,200});
+    assert(at({645,290},false)==Shape::move);
+    assert(at({645,290},true)==Shape::noCombine);
+    assert(at({380,350},false)==Shape::use);
+    assert(at({380,350},true)==Shape::useWith);
+    assert(s.sceneFrame()==33 && s.actor()->room()=="room3" && !s.actor()->target());
+    std::cout<<"CURSOR_WORLD_OK same pixel, camera pan, held wall, remote object, no movement\n";
     for(std::size_t n=0;n<catalog.levels.size();++n){
         u.change(Page::selection);
         const ui::Point tile{35+87*static_cast<int>(n),208};
@@ -407,7 +475,39 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
         const auto posted=u.takeOpen(catalog,s.data().activeId(),s.sceneSerial());
         assert(posted && name==*posted && !u.takeOpen(catalog,s.data().activeId(),s.sceneSerial()));
         open(*posted);
+        // Left portrait: distinct controls and pixels, bounded to the real HUD.
+        const auto normal=paint().pixels;
+        const auto head=screen.frame().hit({40,560});
+        assert(head.command==Command::neighborPortrait);
+        assert(screen.frame().hit({0,530})==head && screen.frame().hit({84,599})==head);
+        assert(!(screen.frame().hit({85,557})==head) && !(screen.frame().hit({5,529})==head));
+        u.mouse.hot=head;
+        const auto hover=paint().pixels;
+        assert(hover!=normal);
+        u.mouse.press(head);
+        assert(paint().pixels!=hover);
+        assert(u.mouse.release(paint().hit({500,311})).command==Command::none);
+        assert(u.mouse.release(head).command==Command::none);
+        press({40,560},Command::neighborPortrait);
+        // Native bind snaps to the neighbor. Move away, click, then let just
+        // the graphics clock run. Matching the snap is an independent oracle.
+        const auto original=camera.adjustment();
+        camera.inspect({original.x==0?500:0,original.y==0?300:0});
+        const auto away=camera.adjustment();
+        assert(original.x!=away.x || original.y!=away.y);
+        PortraitCamera portrait;
+        assert(portrait.release(camera,s,1000,500) && camera.targeting());
+        assert(camera.adjustment().x==away.x && camera.adjustment().y==away.y);
+        assert(camera.target().x==original.x && camera.target().y==original.y);
+        for(unsigned i=0;i<100 && camera.targeting();++i)(void)camera.advance(32);
+        assert(!camera.targeting() && s.sceneFrame()==0);
+        assert(camera.adjustment().x==original.x && camera.adjustment().y==original.y);
+        assert(!portrait.release(camera,s,1500,500) && !camera.targeting());
+        assert(portrait.release(camera,s,1501,500));
+        assert(portrait.release(camera,s,0xfffffff0u,500));
+        assert(!portrait.release(camera,s,20,500)); // unsigned system tick rollover
     }
+    std::cout<<"UI_PORTRAIT_OK: three stock scenes, hit, hover, down, drag, smooth center, double click, wrap\n";
     assert(s.data().activeId()=="level_mail");
     const auto until=[&](unsigned frame){
         while(s.sceneFrame()<frame){
@@ -518,6 +618,7 @@ int main(int argc,char** argv){
     const auto data=bnd.read("leveldata.xml");
     auto catalog=readCampaignCatalog({reinterpret_cast<const char*>(data.data()),data.size()});
     const SceneAssets art(dir,argc==3?argv[2]:"");
+    cursorMedia(bnd,art);
     ui::Screen screen(bnd,art);
     launchBoundary(screen,catalog);
     confirmations(screen,catalog);

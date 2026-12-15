@@ -75,16 +75,17 @@ ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
                         std::move(selected->table),std::nullopt});
     status_=ActorBindStatus::ready;
 }
-bool ActorLab::click(std::string_view name,b84::routing::Point roomLocal,FloorPace pace) {
-    if(!live_||name!=live_->room)return false;
-    if(pace==FloorPace::sneak){
-        // Resolve before replacing the old leg; never fake a slow walk or
-        // discard a working destination if this pack lacks sneak speeds.
-        for(const auto* anim:{"sn0","sn1","sn2","sn3"}){
-            const auto speed=live_->speeds.lookup(anim);
-            if(!speed || speed->speed<=0)return false;
-        }
+bool ActorLab::canSneak() const {
+    // Preflight before committing any child, even on an object click.
+    if(!live_)return false;
+    for(const auto* anim:{"sn0","sn1","sn2","sn3"}){
+        const auto speed=live_->speeds.lookup(anim);
+        if(!speed || speed->speed<=0)return false;
     }
+    return true;
+}
+bool ActorLab::click(std::string_view name,b84::routing::Point roomLocal,FloorPace pace) {
+    if(!live_||name!=live_->room || (pace==FloorPace::sneak && !canSneak()))return false;
     cancelFloorSneak();
     live_->pace=pace;
     live_->pending.emplace(b84::motion::WalkStep{b84::motion::projectRoomClick(live_->path,roomLocal)});

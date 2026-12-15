@@ -1,4 +1,4 @@
-#include "camera_focus.hpp"
+#include "../rebuild_host/camera_input.hpp"
 #include "../rebuild_host/diagnostic_pointer.hpp"
 #include "../rebuild_host/episode_ui.hpp"
 
@@ -146,8 +146,10 @@ struct CameraProbe {
         const auto* room=run.data().observedRoom();
         assert(room);
         std::optional<PointI> mappedPoint;
-        // Test a 1:1 client, a wide client, and a tall one.
-        for(auto area:{ui::fit(800,600),ui::fit(1920,1080),ui::fit(1255,1100)}) {
+        // Reproject to actual scaled borderless clients too. Test the first
+        // physical pixel corresponding to the requested moving logical hit.
+        for(auto area:{ui::fit(800,600),ui::fit(1920,1080),ui::fit(1255,1100),
+                      ui::fit(1920,1080,true),ui::fit(1365,767,true),ui::fit(1080,1920,true)}) {
             const int cx=area.left+(pixel.x*(area.right-area.left)+799)/800;
             const int cy=area.top+(pixel.y*(area.bottom-area.top)+599)/600;
             const auto mapped=area.map(cx,cy);
@@ -160,6 +162,36 @@ struct CameraProbe {
         return mappedPoint.value();
     }
 };
+
+void shortcuts(RunSession& s) {
+    assert(s.openStage("level_peep",true,RunSession::IntroGate::waitForPresentation)==OpenStage::opened);
+    SceneCamera camera;
+    CameraFocusPolicy focus;
+    assert(camera.bindScene(view,s.data().active()->layout,*s.data().observedRoom()));
+    const auto key=[&](unsigned code,bool down,bool playing=true){
+        return cameraKey(camera,focus,s,code,down,playing);
+    };
+    assert(key(0x23,false) && key('3',false) && !camera.targeting() && !focus.held());
+    assert(s.acknowledgeEpisodeIntro(s.sceneSerial()) && s.startupPending());
+    assert(!key('2',false) && !key(0x61,false)); // no focus_mother handler, no numpad alias
+    assert(!key(0x23,false,false) && !focus.held());
+    assert(key('1',true) && key('1',true) && !focus.held());
+    assert(key('1',false) && focus.held()==FocusActor::neighbor && !camera.targeting());
+    assert(key(0x23,true) && focus.held());
+    assert(key(0x23,false) && !focus.held());
+    assert(key(0x23,false) && focus.held()==FocusActor::neighbor);
+    assert(key('3',true) && !camera.targeting() && focus.held());
+    assert(key('3',false) && !focus.held() && at(camera.target(),-2726,-29));
+    camera.inspect({300,80});
+    assert(key(0x27,true) && camera.advance(8) && at(camera.adjustment(),-302,-80));
+    assert(key(0x27,false,false) && !camera.advance(8));
+    assert(key(0x25,true) && key(0x28,true) && camera.advance(8) && at(camera.adjustment(),-300,-82));
+    assert(key(0x25,false) && key(0x28,false) && !camera.advance(8));
+    assert(key(0x26,true) && camera.advance(8) && at(camera.adjustment(),-300,-80));
+    assert(key(0x26,false) && !camera.advance(8));
+    assert(!key(0x24,false,false) && !camera.targeting());
+    std::cout<<"CAMERA_KEYS_OK press/repeat, release gates, active entrance, center vs hold, arrow states\n";
+}
 
 void classic(RunSession& s,const std::filesystem::path& data,std::string_view stage) {
     assert(s.openStage(std::string(stage))==OpenStage::opened);
@@ -243,8 +275,8 @@ void peep(RunSession& s,const std::filesystem::path& data) {
     // A redraw after a manual pan must not undo the pan.
     p.update(false);
     assert(!p.camera.advance(16) && at(p.camera.adjustment(),-2626,-58));
-    const auto home=p.policy.center(FocusActor::woody);
-    assert(home.smooth && focusFromRecords(p.camera,*home.smooth,s.data().active()->layout,s.drawRecords()));
+    assert(cameraKey(p.camera,p.policy,s,0x24,true,true) && !p.camera.targeting());
+    assert(cameraKey(p.camera,p.policy,s,0x24,false,true) && p.camera.targeting());
     for(int offset=32;offset<=96;offset+=32) {
         assert(p.camera.advance(16));
         p.redraw();
@@ -279,6 +311,7 @@ int main(int argc,char** argv) {
     math();
     const std::filesystem::path data=argv[1];
     RunSession s(data,true);
+    shortcuts(s);
     classic(s,data,"level_mail");
     classic(s,data,"level_sofa");
     peep(s,data);

@@ -209,7 +209,11 @@ void EventAudio::reset() {
     game_=sound_=nullptr;
 }
 std::string EventAudio::choose(std::optional<std::uint32_t> event,std::string_view music) {
-    if(!event) return jingle_name(music)?std::string(music):std::string{};
+    // Build 84 uses an explicit waveform for an invalid pointer context
+    // (0x407d19), separate from the numbered World sounds. Do not admit
+    // arbitrary path strings through the exact-jingle channel.
+    if(!event) return (music=="sfx/illegal.wav" || jingle_name(music))?
+        std::string(music):std::string{};
     const unsigned count=event_variants(*event);
     if (!music.empty() || !count) return {};
     // World +8c RNG state is not in the host journal. Cycle only inside

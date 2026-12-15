@@ -27,6 +27,7 @@ public:
         return live_->pending->target;
     }
     bool click(std::string_view roomId, b84::routing::Point roomLocal,FloorPace pace=FloorPace::walk);
+    bool canSneak() const;
     void cancelFloorSneak() noexcept;
     // Resolved interaction destinations are not screen clicks: retain X/Y.
     bool walkToContact(const b84::motion::AuthoredApproach&);
@@ -34,6 +35,12 @@ public:
     bool walkToEdge(std::string_view roomId,bool right);
     std::optional<b84::motion::MotionTick> step();
 private:
+    friend class RunSession;
+    // The outer UseObject/Combine job owns the mode until its last child
+    // returns. Arrival at the contact ends only the inner WalkStep.
+    void interactionSneak(bool on) noexcept {
+        if(live_)live_->actor.mode=on?b84::motion::MoveMode::sneak:b84::motion::MoveMode::normal;
+    }
     struct Live {
         b84::motion::Actor actor;
         std::string room;

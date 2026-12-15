@@ -9,6 +9,7 @@
 #include <shlobj.h>
 #include "run_session.hpp"
 #include "scene_assets.hpp"
+#include "win32_cursor.hpp"
 #include "host_media.hpp"
 #include "diagnostic_viewport.hpp"
 #include "frame_cadence.hpp"
@@ -16,10 +17,10 @@
 #include "episode_ui.hpp"
 #include "episode_snapshot.hpp"
 #include <cstring>
-#include "diagnostic_pointer.hpp"
+#include "world_pointer.hpp"
 #include "../rebuild_scene_render/scene_render.hpp"
 #include "../rebuild_scene_render/scene_camera.hpp"
-#include "../rebuild_scene_render/camera_focus.hpp"
+#include "camera_input.hpp"
 #include "../rebuild_audio/event_audio.hpp"
 #include "../rebuild_audio/scene_output.hpp"
 #include "world_music_bridge.hpp"
@@ -150,6 +151,7 @@ using PcmOutput=nfh::b84::audio::SceneOutput<WaveVoice>;
 struct View {
     std::unique_ptr<RunSession> session;
     std::unique_ptr<nfh::rebuild::SceneAssets> art;
+    nfh::rebuild::cursor::Win32Set cursors;
     std::optional<nfh::b84::tga::Image> thumb;
     std::unique_ptr<ui::Screen> screen;
     ui::State ui;
@@ -169,6 +171,7 @@ struct View {
     bool popupOpen=false;
     render::SceneCamera camera;
     render::CameraFocusPolicy cameraFocus;
+    nfh::rebuild::PortraitCamera portraitCamera;
     nfh::b84::audio::EventAudio audioEvents;
     nfh::b84::audio::BackgroundMusic music;
     std::optional<nfh::rebuild::GraphicsCadence> graphicsCadence;
@@ -271,6 +274,7 @@ void bindLiveMedia(View& v) {
     v.decodedCues=0;
     v.camera={};
     v.cameraFocus=render::CameraFocusPolicy{};
+    v.portraitCamera={};
     v.graphicsCadence.reset();
     v.audioEvents.reset();
     v.ui.selectedItem.clear();
@@ -496,6 +500,10 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
         }
         break;
     }
+    case Command::neighborPortrait:
+        if(v.ui.page==Page::play)
+            (void)v.portraitCamera.release(v.camera,*v.session,GetTickCount(),GetDoubleClickTime());
+        break;
     case Command::prev:case Command::next:case Command::item:
         v.ui.inventory(target,nfh::rebuild::diagnosticItems(*v.session));
         v.notice.clear();
@@ -686,6 +694,41 @@ ui::Target underMouse(HWND hwnd,const View& v,LPARAM data){
     const auto p=screenPoint(hwnd,data);
     return p?v.screen->frame().hit(*p):ui::Target{};
 }
+// WM_SETCURSOR handles normal mouse movement. Also reevaluate immediately
+// after presentation so a stationary pointer sees camera pans, inventory
+// changes and replaced objects. This is a read-only hit test, not a release.
+bool updateGameCursor(HWND hwnd,const View& v) {
+    namespace cursor=nfh::rebuild::cursor;
+    using Shape=cursor::Shape;
+    if(!inPresentation(v) || v.popupOpen || GetActiveWindow()!=hwnd || IsIconic(hwnd))return false;
+    POINT position{};
+    if(!GetCursorPos(&position) || WindowFromPoint(position)!=hwnd ||
+       !ScreenToClient(hwnd,&position))return false;
+    RECT rect{};
+    if(!GetClientRect(hwnd,&rect))return false;
+    const auto at=presentationArea(rect,v).map(position.x,position.y);
+    if(!at)return false; // including frame, caption and viewport bars
+    Shape shape=Shape::arrow;
+    try {
+        if(v.ui.page==ui::Page::loading)shape=Shape::wait;
+        else if(v.ui.page==ui::Page::play && !v.ui.confirmation) {
+            const bool held=!v.ui.selectedItem.empty() && v.session->heldItem(v.ui.selectedItem)>0;
+            const auto zone=v.screen->frame().hit(*at);
+            if(zone.command!=ui::Command::world)shape=cursor::hud(held,zone.command==ui::Command::item);
+            else if(v.cameraFocus.held())shape=Shape::camera;
+            else if(v.scenePixels && !v.session->startupPending() && !v.session->terminalReport() &&
+                    v.media && v.media->boundTo(*v.session)) {
+                if(const auto world=v.camera.worldPoint({at->x,at->y}))
+                    shape=cursor::world(v.session->bindings(),v.media->worldPointerTarget(*world,held),held);
+            }
+        }
+    } catch(const std::exception&) {
+        // A hover allocation/lookup failure must not take down the window.
+        shape=Shape::arrow;
+    }
+    v.cursors.select(shape);
+    return true;
+}
 void paint(HWND hwnd,View& v) {
     PAINTSTRUCT p{};
     HDC dc=BeginPaint(hwnd,&p);
@@ -696,6 +739,7 @@ void paint(HWND hwnd,View& v) {
         try {
             paintScreen(dc,rect,v);
             EndPaint(hwnd,&p);
+            updateGameCursor(hwnd,v);
             return;
         }catch(const std::exception& e){
             v.diagnostics=true;
@@ -823,16 +867,6 @@ POINT defaultMenuPosition(HWND hwnd){
     ClientToScreen(hwnd,&screen);
     return screen;
 }
-bool scrollKey(render::SceneCamera& camera,WPARAM key,bool pressed) {
-    using Arrow=render::SceneCamera::Arrow;
-    switch(key) {
-        case VK_LEFT: camera.arrow(Arrow::left,pressed);return true;
-        case VK_RIGHT: camera.arrow(Arrow::right,pressed);return true;
-        case VK_UP: camera.arrow(Arrow::up,pressed);return true;
-        case VK_DOWN: camera.arrow(Arrow::down,pressed);return true;
-        default:return false;
-    }
-}
 LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     if(message==WM_NCCREATE) {
         auto* create=reinterpret_cast<CREATESTRUCTW*>(data);
@@ -842,6 +876,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     if(message==WM_DESTROY){PostQuitMessage(0);return 0;}
     auto* v=reinterpret_cast<View*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));
     if(!v)return DefWindowProcW(hwnd,message,key,data);
+    if(message==WM_SETCURSOR && LOWORD(data)==HTCLIENT && updateGameCursor(hwnd,*v))return TRUE;
     if(message==WM_TIMER && key==theaterTimer){
         if(!inPresentation(*v) || (v->ui.page!=ui::Page::splash && v->ui.page!=ui::Page::credits))
             KillTimer(hwnd,theaterTimer);
@@ -871,8 +906,10 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
         // Consume the release or key here. In particular Escape must not
         // also open pause, and a skip click must never enqueue a world job.
         const bool showing=v->ui.page==ui::Page::episodeIntro;
-        if(message==WM_KEYDOWN){
-            if(showing && !(data & (LPARAM{1}<<30)) && ui::EpisodeIntro::skipKey(static_cast<std::uint32_t>(key)))
+        // G:10011f3a tests event type 1, the release. Consume that same
+        // release here: End cannot both skip the intro and enable focus.
+        if(message==WM_KEYDOWN || message==WM_KEYUP){
+            if(showing && message==WM_KEYUP && ui::EpisodeIntro::skipKey(static_cast<std::uint32_t>(key)))
                 stepEpisodeIntro(hwnd,*v,true);
             return 0;
         }
@@ -996,24 +1033,38 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 const auto now=GetTickCount();
                 if(!v->leftWorldRelease.accept(v->session->sceneSerial(),now,GetDoubleClickTime()))return 0;
             }
-            const auto* actor=v->session->actor();
-            const auto* room=v->session->data().observedRoom();
-            if(!actor || !actor->actor() || !room || actor->room()!=room->name)return 0;
-            const auto worldLocal=v->camera.roomPoint({local->x,local->y},room->name);
-            if(!v->media || !worldLocal)return 0;
-            if(v->session->heldItem(v->ui.selectedItem)<=0)v->ui.selectedItem.clear();
+            if(!v->media)return 0;
             using Button=nfh::rebuild::WorldButton;
-            const auto sent=nfh::rebuild::dispatchDiagnosticPointer(*v->session,*v->media,*worldLocal,
-                v->ui.selectedItem,right?Button::right:Button::left);
             using Outcome=nfh::rebuild::DiagnosticPointerResult;
+            const auto button=right?Button::right:Button::left;
+            const auto sent=[&]() -> nfh::rebuild::DiagnosticPointerDispatch {
+                const render::PointI pixel{local->x,local->y};
+                if(inPresentation(*v)) {
+                    const auto world=v->camera.worldPoint(pixel);
+                    if(!world)return {Outcome::unavailable,{}};
+                    auto selection=nfh::rebuild::takeWorldSelection(*v->session,v->ui.selectedItem);
+                    return nfh::rebuild::dispatchWorldPointer(*v->session,*v->media,*world,selection,button);
+                }
+                // Named/synthetic targets from the observed room remain
+                // available only in the explicitly selected diagnostic view.
+                const auto* scoped=v->session->data().observedRoom();
+                if(!scoped)return {Outcome::unavailable,{}};
+                const auto point=v->camera.roomPoint(pixel,scoped->name);
+                if(!point)return {Outcome::unavailable,{}};
+                return nfh::rebuild::dispatchDiagnosticPointer(*v->session,*v->media,*point,
+                    v->ui.selectedItem,button);
+            }();
             switch(sent.result){
-            case Outcome::fallback:return DefWindowProcW(hwnd,message,key,data);
             case Outcome::action:
                 v->notice=L"Queued: "+wide(sent.label);
-                v->ui.selectedItem.clear();
+                if(!inPresentation(*v))v->ui.selectedItem.clear();
                 break;
             case Outcome::walk:
                 v->notice=right?L"Sneaking.":L"Walking.";break;
+            case Outcome::illegal:
+                v->session->recordPointerRejection();
+                drainSceneEvents(*v);
+                break;
             case Outcome::ambiguous:v->notice=L"Overlapping objects: use the named actions menu (F8).";break;
             case Outcome::no_action:case Outcome::unavailable:v->notice=L"No verified target here.";break;
             }
@@ -1021,7 +1072,9 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
             return 0;
         }
         case WM_CONTEXTMENU: {
-            if(inPresentation(*v) && v->ui.page!=ui::Page::play)return 0;
+            // Normal play uses the native right-release path above. The
+            // developer action list remains explicitly available via F8.
+            if(inPresentation(*v))return 0;
             if(v->cameraFocus.pointer(2,0).consumesPointer){
                 v->notice.clear();
                 InvalidateRect(hwnd,nullptr,FALSE);
@@ -1035,9 +1088,14 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
         case WM_KILLFOCUS:
             v->camera.clearInput();
             return DefWindowProcW(hwnd,message,key,data);
-        case WM_KEYUP:
-            if(scrollKey(v->camera,key,false))return 0;
+        case WM_KEYUP: {
+            const bool playing=!v->popupOpen && !v->ui.confirmation && v->ui.page==ui::Page::play;
+            if(nfh::rebuild::cameraKey(v->camera,v->cameraFocus,*v->session,key,false,playing)){
+                if(playing)InvalidateRect(hwnd,nullptr,FALSE);
+                return 0;
+            }
             return DefWindowProcW(hwnd,message,key,data);
+        }
         case WM_KEYDOWN: {
             if(v->popupOpen)return 0;
             const auto& levels=v->session->data().catalog().levels;
@@ -1100,7 +1158,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                     }
                     return 0;
                 }
-                if(key==VK_RETURN || scrollKey(v->camera,key,true))return 0;
+                if(key==VK_RETURN || nfh::rebuild::cameraKey(v->camera,v->cameraFocus,*v->session,key,true,true))return 0;
             }
             if(key==VK_ESCAPE){DestroyWindow(hwnd);return 0;}
             if((GetKeyState(VK_CONTROL)&0x8000) &&
@@ -1109,22 +1167,6 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 v->camera.pan({key==VK_LEFT?-160:key==VK_RIGHT?160:0,key==VK_UP?-100:key==VK_DOWN?100:0});
                 refreshLiveMedia(*v,false);
                 InvalidateRect(hwnd,nullptr,FALSE);
-                return 0;
-            }
-            if((key==VK_END || key=='1') && fresh && v->ui.page==ui::Page::play && !v->session->startupPending()){
-                const auto records=v->session->drawRecords();
-                const bool present=std::any_of(records.begin(),records.end(),[](const auto& record){
-                    return record.name=="neighbor" && record.active;
-                });
-                (void)v->cameraFocus.toggleNeighbor(present?std::optional<std::uint32_t>{0x20}:std::nullopt);
-                v->camera.pointer({});
-                return 0;
-            }
-            if((key==VK_HOME || key=='3') && fresh){
-                const auto event=v->cameraFocus.center(render::FocusActor::woody);
-                const auto* stage=v->session->data().active();
-                if(event.smooth && stage)
-                    (void)render::focusFromRecords(v->camera,*event.smooth,stage->layout,v->session->drawRecords());
                 return 0;
             }
             if(key==VK_TAB && !(data & (LPARAM{1}<<30))) {
@@ -1243,6 +1285,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     }
     try { view.art=std::make_unique<nfh::rebuild::SceneAssets>(view.data,view.graphics); } catch(const std::exception&) {}
     if(view.art && !pie) {
+        view.cursors.load(*view.art);
         view.screen=std::make_unique<ui::Screen>(view.session->data().levelData(),*view.art);
         const auto& catalog=view.session->data().catalog();
         for(std::size_t i=0;i<catalog.levels.size();++i)
