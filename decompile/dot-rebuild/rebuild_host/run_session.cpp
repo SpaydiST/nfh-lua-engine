@@ -70,7 +70,6 @@ public:
     void emit_animation(const jt::AnimationActivation& packet) override {if(animation_)animation_(packet);}
     void on_before_input(wt::WorldTick&,std::uint32_t,wt::InputSource) override {
         if(stock_)stock_->pollBehaviors();
-        if(mailStock_)mailStock_->pollBehaviors();
     }
     // World::tick 0x43b238..0x43b259 posts a separate MP3 before frame 0
     // advances. Do not infer this music request from SFX event 5.
@@ -96,17 +95,19 @@ public:
         else if(classicCampaign_)classicCampaign_->onModeChanged(world,mode);
     }
     std::optional<b84::rebuild::GateObject> find_object(const jt::Name& name) const override {
+        if(mailStock_)return mailStock_->scriptObject(name);
         return sofaStock_?sofaStock_->scriptObject(name):std::nullopt;
     }
     std::optional<b84::rebuild::RoomId> find_room(const jt::Name&) const override { return std::nullopt; }
     std::int32_t hotspot_x(const b84::rebuild::GateObject& target,const jt::Name& actor) const override {
-        // Sofa's only nearobj probe is neighbor, with its hotspot pre-resolved.
-        return sofaStock_ && actor==u"neighbor" ? target.x : 0;
+        // Mail and Sofa pre-resolve the live neighbor hotspot for nearobj.
+        return (mailStock_ || sofaStock_) && actor==u"neighbor" ? target.x : 0;
     }
     jt::Point progress_anchor(wt::EntityId) const override { return {}; }
     void emit_progress(const jt::ProgressUpdate&) override {}
     bool route_behavior(wt::WorldTick&,wt::EntityId id,const jt::Name& message,
                         const jt::Name& target,std::uint32_t flags) override {
+        if(mailStock_)return mailStock_->routeBehavior(id,message,target,flags);
         return sofaStock_ && sofaStock_->routeBehavior(id,message,target,flags);
     }
 private:

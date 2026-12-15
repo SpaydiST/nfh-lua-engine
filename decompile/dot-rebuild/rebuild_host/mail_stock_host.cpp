@@ -1,9 +1,12 @@
 #include "mail_stock_host.hpp"
+#include <algorithm>
 
 namespace nfh::rebuild {
 namespace jt=door_timing;
 namespace nm=b84::motion;
 namespace {
+constexpr std::uint32_t nearOnce=0x1002u;
+constexpr mail::SharedTrick localWatches[]={mail::SharedTrick::mum,mail::SharedTrick::microwave};
 std::string text(const bnd::Bytes& bytes){return {bytes.begin(),bytes.end()};}
 class Continuation final:public jt::ActorJob {
 public:
@@ -26,8 +29,17 @@ std::unique_ptr<MailStockHost> MailStockHost::bind(const HostSession& session,Li
         const auto local=nfh84::assets::parseObjectsXml(text(arc.read("level_mail/objects.xml")));
         auto records=ClassicSceneRegistry::build(profile->layout(),generic,local);
         if(!records || !records->find("neighbor") || !records->find("neighbor")->active)return {};
-        return std::unique_ptr<MailStockHost>(new MailStockHost(std::move(*profile),std::move(*mover),std::move(*records),
+        auto host=std::unique_ptr<MailStockHost>(new MailStockHost(std::move(*profile),std::move(*mover),std::move(*records),
             doors,world,std::move(audio),std::move(visuals),campaignScorer));
+        // Profile::bind pins level_mail/trigger.xml. Install the two modeled
+        // nearobj/once rows in XML order (440862 -> 4726c0), not soap/toilet
+        // watches that would consume hits without a proven recipient.
+        for(const auto kind:localWatches){
+            const auto& spec=mail::descriptor(kind);
+            world.scripts().watch_target(PeepSceneRecords::toName(spec.behavior),u"neighbor",u"neighbor",
+                                         PeepSceneRecords::toName(spec.variant),nearOnce);
+        }
+        return host;
     } catch(const std::exception&) {return {};}
 }
 mtick::WorldTick::ActorRef MailStockHost::schedule(){
@@ -117,42 +129,91 @@ bool MailStockHost::arrived(const mail::BehaviorMove& move) const {
     return goal && at.position==goal->contact && at.phase==nm::StockNeighborPhase::arrived &&
            at.failure==nm::StockNeighborFailure::none;
 }
-void MailStockHost::pollBehaviors(){
-    if(!world_.updates_enabled())return;
+std::optional<b84::rebuild::GateObject> MailStockHost::scriptObject(const jt::Name& name) const {
+    // Only the two verified replacements can be nearobj targets here.
+    // motionFor resolves the live neighbor hotspot, not the sprite anchor.
+    b84::rebuild::GateObject result;
+    std::optional<std::string> room;
+    if(name==u"neighbor"){
+        const auto at=actor_.snapshot();
+        result={actorId(),{},0x20u,at.position.x};
+        room=at.room;
+    }else{
+        for(const auto kind:localWatches){
+            const auto& spec=mail::descriptor(kind);
+            if(name!=PeepSceneRecords::toName(spec.variant))continue;
+            const auto record=observe(spec.variant);
+            if(!record || !record->active)return {};
+            const auto motion=motionFor(actorId(),kind,record->identity);
+            if(!motion)return {};
+            result={record->identity.id,{},motion->targetFlag4?0x24u:0x20u,motion->contact.x};
+            room=motion->targetRoom;
+            break;
+        }
+        if(!room)return {};
+    }
+    if(room){
+        const auto& rooms=profile_.layout().rooms;
+        const auto found=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return r.name==*room;});
+        if(found==rooms.end())return {};
+        result.room=static_cast<b84::rebuild::RoomId>(1+(found-rooms.begin()));
+    }
+    return result;
+}
+bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt::Name& targetName,
+                                  std::uint32_t flags){
+    if(!world_.updates_enabled() || recipient!=actorId() || flags!=nearOnce)return false;
+    mail::OnceNear* rule=nullptr;
+    for(const auto kind:localWatches){
+        const auto& spec=mail::descriptor(kind);
+        if(message==PeepSceneRecords::toName(spec.behavior) && targetName==PeepSceneRecords::toName(spec.variant))
+            rule=kind==mail::SharedTrick::mum?&mum_:&microwave_;
+    }
+    if(!rule || rule->status()==mail::TriggerStatus::spent)return false;
+    // 472390 removes a matched once watch before 472620 delivers it.
+    // Never mint a ticket on an out-of-band call or a direct send_behavior.
+    const auto& scripts=world_.scripts();
+    const auto matches=[&](const b84::rebuild::BehaviorRecord& row){
+        return row.message==message && row.route_actor==u"neighbor" && row.probe_actor==u"neighbor" &&
+               row.probe_target==targetName && row.key==-1 && row.flags==nearOnce;
+    };
+    if(std::any_of(scripts.watches().begin(),scripts.watches().end(),matches) ||
+       std::none_of(scripts.pending().begin(),scripts.pending().end(),matches))return false;
+    // Capture identities on first dispatch, even if a prefix blocks it.
+    // On retry prepare() checks those incarnations but never samples dx.
+    if(rule->status()==mail::TriggerStatus::armed && !rule->poll(actorId(),*this))return false;
     const auto actor=world_.find_actor(actorId());
     const auto script=script_.lock();
-    if(!actor || !script || script->fault()!=mail::Fault::none)return;
-    // Spatial hit consumes the once rule before dispatch. A blocked interrupt
-    // is retried as a pending message, without sampling distance a second time.
-    mum_.poll(actorId(),*this);
-    microwave_.poll(actorId(),*this);
-    auto& q=actor->jobs;
-    for(auto* rule:{&mum_,&microwave_}){
-        if(rule->status()!=mail::TriggerStatus::pending)continue;
-        if(used_)return; // preserve the actual mailbox Leave, even after a swap
-        const auto state=script->state();
-        const auto at=actor_.snapshot();
-        const bool bare=q.size()==1 && q.has_interruptible_prefix(script,0);
-        const bool route=((state.resume<=1 && state.state==2) || (state.resume==3 && state.state==4) ||
-                          (state.resume==5 && state.state==6) || (state.resume==7 && state.state==8));
-        // The two identities are the exact guarded Approach and the walk it
-        // submitted, not arbitrary jobs with flag 1. Never drop a door lease,
-        // Enter/Leave, timed use, sequence, or child of another behavior.
-        const bool walking=route && at.phase==nm::StockNeighborPhase::walking &&
-            at.failure==nm::StockNeighborFailure::none &&
-            at.mode==(state.resume==7?nm::MoveMode::mr:nm::MoveMode::normal) &&
-            q.size()==3 && q.head()==walkLeaf_.lock() && q.has_interruptible_prefix(approachOwner_.lock(),1) &&
-            q.has_interruptible_prefix(script,2);
-        if(!bare && !walking)return;
-        auto ready=rule->prepare(actorId(),*this,scorer());
-        if(!ready || (walking && (!actor_.interruptLocalWalk(q.head()) ||
-                                  !q.discard_interruptible_prefix(script,2))))return;
-        auto job=rule->accept(std::move(*ready));
-        if(!job)return;
-        script->resumeForSharedBehavior();
-        q.push(std::move(job));
-        return;
+    // 448199..4481a8 (actor paused) / 447dd1..447e33 (no acceptor):
+    // consume without interrupting or awarding, not a blocking prefix.
+    if(!actor || actor->jobs.paused() || !actor->jobs.contains(script)){
+        rule->consumeUnhandled();
+        return true;
     }
+    if(script->fault()!=mail::Fault::none || used_)return false; // preserve the actual mailbox Leave
+    auto& q=actor->jobs;
+    const auto state=script->state();
+    const auto at=actor_.snapshot();
+    const bool bare=q.size()==1 && q.has_interruptible_prefix(script,0);
+    const bool route=((state.resume<=1 && state.state==2) || (state.resume==3 && state.state==4) ||
+                      (state.resume==5 && state.state==6) || (state.resume==7 && state.state==8));
+    // The two identities are the exact guarded Approach and the walk it
+    // submitted, not arbitrary jobs with flag 1. Never drop a door lease,
+    // Enter/Leave, timed use, sequence, or child of another behavior.
+    const bool walking=route && at.phase==nm::StockNeighborPhase::walking &&
+        at.failure==nm::StockNeighborFailure::none &&
+        at.mode==(state.resume==7?nm::MoveMode::mr:nm::MoveMode::normal) &&
+        q.size()==3 && q.head()==walkLeaf_.lock() && q.has_interruptible_prefix(approachOwner_.lock(),1) &&
+        q.has_interruptible_prefix(script,2);
+    if(!bare && !walking)return false;
+    auto ready=rule->prepare(actorId(),*this,scorer());
+    if(!ready || (walking && (!actor_.interruptLocalWalk(q.head()) ||
+                              !q.discard_interruptible_prefix(script,2))))return false;
+    auto job=rule->accept(std::move(*ready));
+    if(!job)return false;
+    script->resumeForSharedBehavior();
+    q.push(std::move(job));
+    return true;
 }
 std::optional<nm::ClassicStockTarget> MailStockHost::target(const Record& entry){
     if(!entry.room || !entry.point)return std::nullopt;

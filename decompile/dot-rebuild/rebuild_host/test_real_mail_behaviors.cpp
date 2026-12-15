@@ -28,6 +28,21 @@ int main(int argc,char** argv){
     assert(fs::create_directory(dir));
     RunSession s(data,true,dir);
     assert(s.openStage("level_mail")==OpenStage::opened && s.mailNeighbor());
+    const auto watches=[&](bool mum,bool microwave){
+        const auto& scripts=s.scriptQueue();
+        assert(scripts.pending().empty());
+        auto it=scripts.watches().begin();
+        const auto expect=[&](const char16_t* message,const char16_t* target){
+            assert(it!=scripts.watches().end() && it->message==message && it->probe_target==target &&
+                   it->route_actor==u"neighbor" && it->probe_actor==u"neighbor" &&
+                   it->key==-1 && it->flags==0x1002u);
+            ++it;
+        };
+        if(mum)expect(u"mum_smeared",u"anc/mum_smeared");
+        if(microwave)expect(u"dirty_microwave",u"kit/microwavedirty");
+        assert(it==scripts.watches().end());
+    };
+    watches(true,true);
 #ifdef NFH_MAIL_RELEASE_MEDIA
     // Optional real archive rehearsal; the ordinary game-data test never
     // requires installed media. One advancing draw per logic tick here is a
@@ -98,6 +113,8 @@ int main(int argc,char** argv){
         const auto n=s.mailNeighbor();
         assert(s.sceneFrame()==frame+1 && n && n->fault==mail::Fault::none);
         assert(n->actor.failure==m::StockNeighborFailure::none);
+        // Both queue hits in this route are accepted on first delivery.
+        watches(s.sceneFrame()<343,s.sceneFrame()<767);
         if(s.terminalReport())assert(s.terminalReport()->notice.mode==Mode::won);
     };
     const auto until=[&](unsigned frame){
@@ -170,6 +187,8 @@ int main(int argc,char** argv){
     awarded(267,1,20,3);
     until(342);
     restored("anc/mailbox","anc/mailbox_trap");
+    // Live neighbor hotspot (435,390), not ordinary mum or sprite origin.
+    assert(s.mailNeighbor()->actor.room=="anc" && s.mailNeighbor()->actor.position==(Point{442,420}));
     assert(s.mailNeighbor()->state.state==8 && s.mailNeighbor()->actor.phase==m::StockNeighborPhase::walking);
     tick();
     assert(s.mailNeighbor()->state.state==7 && s.mailNeighbor()->actor.phase==m::StockNeighborPhase::idle);
@@ -196,6 +215,8 @@ int main(int argc,char** argv){
 #endif
     travel("lir");
     until(766);
+    // Different Y again: nearobj compares X only against (298,395).
+    assert(s.mailNeighbor()->actor.room=="kit" && s.mailNeighbor()->actor.position==(Point{306,420}));
     assert(s.mailNeighbor()->count==2 && s.mailNeighbor()->state.state==2);
     tick();assert(s.mailNeighbor()->state.state==1 && s.mailNeighbor()->actor.phase==m::StockNeighborPhase::idle);
     pose(770,m::MoveMode::normal,u"doubletake3",{298,420});
@@ -237,6 +258,7 @@ int main(int argc,char** argv){
     // Reopen with a real win in the profile. The same setup without hiding
     // must lose before any award; the successful best is not overwritten.
     assert(s.openStage("level_mail")==OpenStage::opened);
+    watches(true,true);
     drain([&]{return s.startupPending();});
     assert(s.useNamedArk());drain([&]{return s.arkCommandPending();});
     install("anc/mailbox","mousetrap","anc/mailbox_trap");

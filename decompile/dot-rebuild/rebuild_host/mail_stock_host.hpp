@@ -25,7 +25,9 @@ public:
     static std::unique_ptr<MailStockHost> bind(const HostSession&,LiveDoors&,mtick::WorldTick&,Audio={},Animation={},
                                                b84::rebuild::ReactionScorer* campaignScorer=nullptr);
     mtick::WorldTick::ActorRef schedule();
-    void pollBehaviors();
+    std::optional<b84::rebuild::GateObject> scriptObject(const door_timing::Name&) const;
+    bool routeBehavior(Id recipient,const door_timing::Name& message,
+                       const door_timing::Name& target,std::uint32_t flags);
     door_timing::Name name(Id) const;
     door_timing::Name animation(Id) const;
     void setAnimation(Id,const door_timing::Name&);

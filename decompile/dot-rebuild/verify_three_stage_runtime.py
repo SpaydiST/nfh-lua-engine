@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent
 CASES = {
     "peep": "rebuild_host/test_real_peep_win.cpp",
     "mail": "rebuild_host/test_real_mail_behaviors.cpp",
+    "mail_queue": "rebuild_host/test_real_mail_queue.cpp",
     "sofa": "rebuild_host/test_real_sofa_session.cpp",
     "actions": "rebuild_host/test_real_diagnostic_actions.cpp",
     "world_pointer": "rebuild_host/test_real_world_pointer.cpp",

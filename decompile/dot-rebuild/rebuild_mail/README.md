@@ -47,8 +47,8 @@ once-near reactions, separately implemented by `mail_behaviors`.
 | 9 | `0x45ef3a`: context+0x80 receives 1, no fabricated UI behavior. |
 
 `0x45e640` records current and resume, while `0x45e690` restores current
-from resume before the shared dispatcher. Dynamic trigger eligibility and
-interruption execution are not claimed here. The queue retains the stock
+from resume before the shared dispatcher. The host now routes the two
+verified near-object interrupts below through WorldTick. The queue retains the stock
 job and wraps each actual child. The ordinary Approach is direct; the
 other stock batches use non-immediate children. A failed movement, missing
 binding or stale incarnation fails closed rather than changing the scene
@@ -150,6 +150,34 @@ bounded adapter rejects different-room dispatch or a stale incarnation.
 provide successful actual local movement, real Uses and atomic restores.
 Cross-room dispatch parity and unrelated soap/toilet cases are not
 represented by this two-rule port.
+
+### Host queue and regression checks
+
+The host registers these two rows, in XML order, only after the profile's
+exact `level_mail/trigger.xml` check. Both use the tuple
+`(message, neighbor, neighbor, target, -1, 0x1002)`. No new generic noise
+listeners or soap/toilet watches are installed. This is a bounded adapter,
+not a general XML interpreter. There is no longer a separate pre-input
+poll for Mail: WorldTick performs the gate and pending pass before actors
+(`0x43b2ee / 0x43b2f5`). The first delivery locks the observed identities.
+Only the bare script or its own authenticated local walk prefix can yield.
+A blocking prefix defers. Actor pause (`0x448199..0x4481a8`) or absence
+of the accepting stock job (`0x447dd1..0x447e33`) consumes without
+scoring. This actor pause is not the application pause menu. The host
+does not invent a gameplay event that pauses the neighbor.
+
+The unmodified player-input route reaches the portrait gate at
+342→343, (442,420) vs (435,390), then the microwave at 766→767,
+(306,420) vs (298,395). Watch counts drop 2→1→0. Awards are still
+267/362/786/982; win 1079, quota 71, four distinct tricks. The separate
+`mail_queue` harness inserts a blocking job, tests delivery outside the
+original X range, swaps out the accepting script, pauses the actor and
+checks stale replacement rejection. These forced cases are not claimed
+as native gameplay recordings. Run from repository root:
+
+```sh
+python3 verify_three_stage_runtime.py /path/to/data --episodes mail mail_queue engine_negative
+```
 
 ## Reproduce
 

@@ -87,6 +87,10 @@ public:
     std::size_t size() const noexcept { return jobs_.size(); }
     Job head() const noexcept { return jobs_.empty() ? Job{} : jobs_.front(); }
     void set_paused(bool paused) noexcept { paused_ = paused; }
+    bool paused() const noexcept { return paused_; }
+    bool contains(const Job& job) const noexcept {
+        return job && std::find(jobs_.begin(),jobs_.end(),job)!=jobs_.end();
+    }
     // Narrow host operation for a verified cancellation-safe prefix. Native
     // behavior dispatch also runs virtual interruption callbacks; a caller
     // may use this only for the specific ported leaf/continuations for which
