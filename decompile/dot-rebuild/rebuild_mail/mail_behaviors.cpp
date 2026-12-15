@@ -37,14 +37,14 @@ std::optional<int> motionClass(const Motion& motion) noexcept {
     return 1;
 }
 
-bool matches(const Motion& m,jt::EntityId actor,Identity variant,const SharedDescriptor& spec) noexcept {
+bool matches(const Motion& m,jt::EntityId actor,Identity variant) noexcept {
     return m.actor.id==actor && m.variant==variant && !m.targetFlag4 &&
-           m.actorRoom==spec.room && m.targetRoom==spec.room;
+           !m.targetRoom.empty() && m.actorRoom==m.targetRoom;
 }
 struct Flow {
     const Profile& profile;
     SharedTrick kind;
-    const SharedDescriptor& spec;
+    const SharedDescriptor spec;
     BehaviorRuntime& runtime;
     ReactionScorer& scorer;
     Motion pre;
@@ -61,7 +61,7 @@ struct Flow {
         if(!guy || !guy->active || guy->identity!=pre.actor ||
            !replace || !replace->active || replace->identity!=pre.variant ||
            (!spec.normal.empty() && (!base || base->active || base->identity!=ordinary)) ||
-           !now || now->actor!=pre.actor || !matches(*now,actor(),pre.variant,spec) ||
+           !now || now->actor!=pre.actor || !matches(*now,actor(),pre.variant) || now->targetRoom!=pre.targetRoom ||
            !equal(now->contact,pre.contact)) return {};
         return now;
     }
@@ -97,7 +97,7 @@ Job movement(F flow,MoveKind kind) {
         if(!live) {flow->failed=true;return Step::complete;}
         if(!request) {
             const auto goal=kind==MoveKind::objectX ? config::Point{live->contact.x,live->actorPoint.y} : live->contact;
-            request=BehaviorMove{kind,flow->actor(),flow->pre.variant,flow->spec.variant,flow->spec.room,goal};
+            request=BehaviorMove{kind,flow->actor(),flow->pre.variant,flow->spec.variant,flow->pre.targetRoom,goal};
             job=flow->runtime.makeBehaviorMove(*request);
             if(!job) {flow->failed=true;return Step::complete;}
         }
@@ -258,12 +258,12 @@ OnceNear::Prepared::Prepared(std::shared_ptr<State> owner,std::shared_ptr<Permit
 bool OnceNear::poll(jt::EntityId actor,const BehaviorRuntime& rt) {
     auto& s=*state_;
     if(s.status!=TriggerStatus::armed || !actor) return false;
-    const auto& spec=descriptor(s.kind);
+    const auto spec=rt.sharedDescriptor(s.kind);
     const auto guy=rt.observe(neighbor), target=rt.observe(spec.variant);
     if(!guy || !guy->active || guy->identity.id!=actor ||
        !target || !target->active || !target->identity.id || target->identity.id==actor) return false;
     const auto now=rt.motionFor(actor,s.kind,target->identity);
-    if(!now || now->actor!=guy->identity || !matches(*now,actor,target->identity,spec)) return false;
+    if(!now || now->actor!=guy->identity || !matches(*now,actor,target->identity)) return false;
     const auto dx=static_cast<std::int64_t>(now->actorPoint.x)-now->contact.x;
     if(dx<=-15 || dx>=15) return false;
     s.actor=guy->identity;
@@ -275,12 +275,12 @@ bool OnceNear::bindQueuedName(jt::EntityId actor,const BehaviorRuntime& rt) {
     auto& s=*state_;
     if(s.status==TriggerStatus::spent || !actor ||
        (s.kind!=SharedTrick::mum && s.kind!=SharedTrick::microwave))return false;
-    const auto& spec=descriptor(s.kind);
+    const auto spec=rt.sharedDescriptor(s.kind);
     const auto guy=rt.observe(neighbor), target=rt.observe(spec.variant);
     if(!guy || !guy->active || guy->identity.id!=actor ||
        !target || !target->active || !target->identity.id || target->identity.id==actor)return false;
     const auto motion=rt.motionFor(actor,s.kind,target->identity);
-    if(!motion || motion->actor!=guy->identity || !matches(*motion,actor,target->identity,spec))return false;
+    if(!motion || motion->actor!=guy->identity || !matches(*motion,actor,target->identity))return false;
     s.actor=guy->identity;
     s.target=target->identity;
     s.status=TriggerStatus::pending;
@@ -294,10 +294,10 @@ std::optional<OnceNear::Prepared> OnceNear::prepare(jt::EntityId actor,BehaviorR
     auto permit=std::make_shared<Permit>();
     F firstFlow;
     const auto plan=[&](SharedTrick kind,const Record& variant,bool first)->Job {
-        const auto& spec=descriptor(kind);
+        const auto spec=rt.sharedDescriptor(kind);
         if(!variant.active || !variant.identity.id || variant.identity.id==actor)return {};
         const auto now=rt.motionFor(actor,kind,variant.identity);
-        if(!now || now->actor!=s.actor || !matches(*now,actor,variant.identity,spec))return {};
+        if(!now || now->actor!=s.actor || !matches(*now,actor,variant.identity))return {};
         const auto direction=motionClass(*now);
         if(!direction)return {};
         const bool soap=isSoap(kind);
@@ -318,19 +318,27 @@ std::optional<OnceNear::Prepared> OnceNear::prepare(jt::EntityId actor,BehaviorR
         if(first)firstFlow=flow;
         return build(std::move(flow),*opening,clean);
     };
-    const auto initiating=rt.observe(descriptor(s.kind).variant);
+    const auto initiating=rt.observe(rt.sharedDescriptor(s.kind).variant);
     if(!initiating || !initiating->active || initiating->identity!=s.target)return {};
-    const auto soap=rt.observe(descriptor(SharedTrick::toiletSoap).variant);
-    const auto clogged=rt.observe(descriptor(SharedTrick::toilet).variant);
-    if((s.kind==SharedTrick::toiletSoap || s.kind==SharedTrick::toilet) &&
-       soap && soap->active && clogged && clogged->active){
-        // 47e000 builds both children before either runs, always in this
-        // order. The other object need not have crossed its own X gate yet.
-        auto takeSoap=plan(SharedTrick::toiletSoap,*soap,true);
-        auto repairToilet=plan(SharedTrick::toilet,*clogged,false);
-        if(!takeSoap || !repairToilet)return {};
-        return Prepared(state_,std::move(permit),
-                        sequence(std::move(firstFlow),{std::move(takeSoap),std::move(repairToilet)}));
+    if (isSoap(s.kind) || s.kind==SharedTrick::toilet) {
+        const auto clogged=rt.observe(rt.sharedDescriptor(SharedTrick::toilet).variant);
+        const auto nearbyRoom=[&](SharedTrick kind, const Record& target) -> std::string {
+            const auto motion=rt.motionFor(actor,kind,target.identity);
+            return motion && matches(*motion,actor,target.identity) ? motion->targetRoom : std::string{};
+        };
+        const auto toiletRoom=clogged && clogged->active ? nearbyRoom(SharedTrick::toilet,*clogged) : std::string{};
+        for (const auto kind : {SharedTrick::toiletSoap,SharedTrick::kitchenSoap}) {
+            if (toiletRoom.empty() || (isSoap(s.kind) && kind!=s.kind)) continue;
+            const auto soap=rt.observe(rt.sharedDescriptor(kind).variant);
+            if (!soap || !soap->active || nearbyRoom(kind,*soap)!=toiletRoom) continue;
+            // 47e000 builds both children before either runs, always in
+            // this order. A soap in another room is an independent watch.
+            auto takeSoap=plan(kind,*soap,true);
+            auto repairToilet=plan(SharedTrick::toilet,*clogged,false);
+            if(!takeSoap || !repairToilet)return {};
+            return Prepared(state_,std::move(permit),
+                            sequence(std::move(firstFlow),{std::move(takeSoap),std::move(repairToilet)}));
+        }
     }
     auto job=plan(s.kind,*initiating,false);
     if(!job)return {};

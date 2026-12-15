@@ -95,5 +95,10 @@ std::vector<Stage> parseLevelData(std::string_view xml);
 std::vector<StageGroup> parseGroupedLevelData(std::string_view xml);
 Layout parseLayout(std::string_view xml);
 std::vector<Trick> parseTricks(std::string_view xml);
+struct NearObjectOnce {
+    std::string actor, behavior, object;
+};
+// Typed subset used by Mail: preserve the authored order, including repeats.
+std::vector<NearObjectOnce> parseNearObjectOnceTriggers(std::string_view xml);
 
 } // namespace nfh84::config

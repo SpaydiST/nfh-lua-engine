@@ -32,7 +32,8 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
     std::map<std::string,Record,std::less<>> records;
     const Identity neighbor{actorId,0}, base{2,0}, variant{3,1};
     P point{}, contact{};
-    std::string room;
+    std::string room, targetRoom;
+    std::string soapName;
     bool flag4=false, comboWasActive=false, moveFails=false, missingShout=false;
     std::uint32_t mode=0;
     std::map<jt::EntityId,jt::Name> animations;
@@ -43,7 +44,7 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
     int starts=0, ends=0;
 
     explicit TestWorld(SharedTrick k)
-        :kind(k),spec(descriptor(k)),contact(k==SharedTrick::mum ? P{435,390}:P{298,395}),room(spec.room) {
+        :kind(k),spec(descriptor(k)),contact(k==SharedTrick::mum ? P{435,390}:P{298,395}),room(spec.room),targetRoom(spec.room) {
         point=contact;
         records.emplace("neighbor",Record{neighbor,true});
         records.emplace(spec.normal,Record{base,false});
@@ -51,6 +52,17 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
         animations.emplace(actorId,u"mg1");
     }
 
+    SharedDescriptor sharedDescriptor(SharedTrick k) const noexcept override {
+        auto result=descriptor(k);
+        if(k==kind && !soapName.empty())result.variant=soapName;
+        return result;
+    }
+    bool removeSoap(jt::EntityId actor,SharedTrick k,Identity v) override {
+        auto it=records.find(soapName);
+        if(actor!=actorId || kind!=k || it==records.end() || it->second.identity!=v || room!=targetRoom)return false;
+        it->second.active=false;
+        return true;
+    }
     std::optional<Record> observe(std::string_view s) const override {
         const auto i=records.find(s);
         return i==records.end() ? std::nullopt : std::optional{i->second};
@@ -62,8 +74,8 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
     bool setMotionMode(jt::EntityId,std::uint32_t) override {assert(false);return false;}
     std::optional<Combo> combo() const override {return Combo{comboWasActive,180};}
     std::optional<Motion> motionFor(jt::EntityId actor,SharedTrick k,Identity v) const override {
-        if(actor!=actorId || k!=kind || observe(spec.variant)->identity!=v) return {};
-        return Motion{neighbor,v,room,std::string(spec.room),point,contact,flag4,mode,*animation(actorId)};
+        if(actor!=actorId || k!=kind || observe(sharedDescriptor(k).variant)->identity!=v) return {};
+        return Motion{neighbor,v,room,targetRoom,point,contact,flag4,mode,*animation(actorId)};
     }
     Job makeBehaviorMove(const BehaviorMove& m) override {
         assert(m.actor==actorId && m.target==observe(spec.variant)->identity && m.targetName==spec.variant && m.room==room);
@@ -139,7 +151,7 @@ void drive(TestWorld& world,jt::ActorJobQueue& queue) {
 }
 
 int main(int argc,char** argv) {
-    if(argc!=2) return 2;
+    if(argc!=2 && argc!=3) return 2;
     const auto p=Profile::bind(nfh::bnd::Archive::open(argv[1]));
     assert(p);
     {
@@ -244,6 +256,41 @@ int main(int argc,char** argv) {
         }
         assert(q.size()==0 && scorer.distinctCount()==0 && !scorer.score().dirty &&
                w.restores.empty() && !w.at(K::award));
+    }
+    {
+        const auto synthetic=R"(<triggers><actor name="neighbor">
+            <behavior name="soap_on_floor"><trigger object="anc/groundsoap" position="nearobj" type="once"/></behavior>
+            </actor></triggers>)";
+        std::string xml=synthetic;
+        if(argc==3){
+            const auto mod=nfh::bnd::Archive::open(argv[2]);
+            const auto bytes=mod.read("level_mail/trigger.xml");
+            xml.assign(bytes.begin(),bytes.end());
+        }
+        const auto rows=nfh84::config::parseNearObjectOnceTriggers(xml);
+        const auto rule=std::find_if(rows.begin(),rows.end(),[](const auto& r){
+            return r.actor=="neighbor" && r.behavior=="soap_on_floor" && r.object=="anc/groundsoap";
+        });
+        assert(rule!=rows.end());
+        TestWorld w(SharedTrick::toiletSoap);
+        w.soapName=rule->object;
+        w.records.erase(std::string(w.spec.variant));
+        w.records.emplace(w.soapName,Record{w.variant,true});
+        w.targetRoom="anc";
+        OnceNear near(*p,w.kind);
+        ReactionScorer scorer({nfh84::config::Trick{w.soapName,{10,0,0,0},{}}});
+        assert(!near.poll(actorId,w)); // same x, old room: must not fire
+        w.room=w.targetRoom;
+        assert(near.poll(actorId,w));
+        auto candidate=near.prepare(actorId,w,scorer);
+        assert(candidate && !w.at(K::award));
+        jt::ActorJobQueue q;
+        q.push(near.accept(std::move(*candidate)));
+        drive(w,q);
+        assert(scorer.distinctCount()==1 && scorer.score().progress==10 &&
+               !w.observe(w.soapName)->active && w.at(K::award,w.soapName));
+        assert(!near.poll(actorId,w));
+        std::cout << "MAIL_RELOCATED_SOAP_OK old_room_ignored=1 new_room_awarded_once=1\n";
     }
     std::cout << "MAIL_SHARED_OK mum=10 microwave_combo=13 strict_near=1 actual_doubletake=1 clean_restore=1 stale_denied=1\n";
 }

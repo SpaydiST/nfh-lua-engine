@@ -33,13 +33,30 @@ std::unique_ptr<MailStockHost> MailStockHost::bind(const HostSession& session,Li
         if(!records || !records->find("neighbor") || !records->find("neighbor")->active)return {};
         auto host=std::unique_ptr<MailStockHost>(new MailStockHost(std::move(*profile),std::move(*mover),std::move(*records),
             doors,world,std::move(audio),std::move(visuals),campaignScorer));
-        if(!b84::rebuild::attachGenericNoiseWatches(world.scripts(),text(arc.read("generic/trigger.xml"))))
+        const auto rules=nfh84::config::parseNearObjectOnceTriggers(text(arc.read("level_mail/trigger.xml")));
+        std::vector<std::size_t> order;
+        for(const auto& row:rules){
+            if(row.actor!="neighbor")return {};
+            std::size_t slot=0;
+            for(;slot<std::size(localWatches);++slot){
+                if(!host->watches_[slot] && row.behavior==mail::descriptor(localWatches[slot]).behavior)break;
+            }
+            if(slot==std::size(localWatches) ||
+               (!mail::isSoap(localWatches[slot]) && row.object!=mail::descriptor(localWatches[slot]).variant) ||
+               !host->records_.find(row.object))return {};
+            for(const auto& previous:host->watches_)
+                if(previous && previous->behavior==row.behavior && previous->object==row.object)return {};
+            host->watches_[slot]=row;
+            order.push_back(slot);
+        }
+        if(order.size()!=std::size(localWatches) ||
+           !b84::rebuild::attachGenericNoiseWatches(world.scripts(),text(arc.read("generic/trigger.xml"))))
             return {};
-        // Loader reads the generic rules before the five pinned local rows.
-        for(const auto kind:localWatches){
-            const auto& spec=mail::descriptor(kind);
-            world.scripts().watch_target(PeepSceneRecords::toName(spec.behavior),u"neighbor",u"neighbor",
-                                         PeepSceneRecords::toName(spec.variant),nearOnce);
+        // Loader reads generic rules first, then appends local XML rows in order.
+        for(const auto slot:order){
+            const auto& row=*host->watches_[slot];
+            world.scripts().watch_target(PeepSceneRecords::toName(row.behavior),PeepSceneRecords::toName(row.actor),
+                                         PeepSceneRecords::toName(row.actor),PeepSceneRecords::toName(row.object),nearOnce);
         }
         return host;
     } catch(const std::exception&) {return {};}
@@ -87,12 +104,21 @@ const PeepSceneRecords::Record* MailStockHost::live(mail::Identity identity,bool
 std::optional<mail::Record> MailStockHost::observe(std::string_view key) const {
     const auto* e=records_.find(key);return e?std::optional{mail::Record{{e->id,e->incarnation},e->active}}:std::nullopt;
 }
+mail::SharedDescriptor MailStockHost::sharedDescriptor(mail::SharedTrick kind) const noexcept {
+    auto spec=mail::descriptor(kind);
+    for(std::size_t i=0;i<std::size(localWatches);++i)
+        if(localWatches[i]==kind && watches_[i]){
+            spec.variant=watches_[i]->object;
+            break;
+        }
+    return spec;
+}
 std::optional<mail::Motion> MailStockHost::motionFor(Id actor,mail::SharedTrick kind,mail::Identity variant) const {
-    const auto& spec=mail::descriptor(kind);
+    const auto spec=sharedDescriptor(kind);
     const auto person=observe("neighbor");
     const auto* object=live(variant,true);
     if(actor!=actorId() || !person || !person->active || !object || object->name!=spec.variant ||
-       object->room!=spec.room || !object->incarnation)return {};
+       !object->room || !object->incarnation)return {};
     const auto at=actor_.snapshot();
     const auto item=target(*object);
     const auto reach=item?actor_.liveContact(*item):std::nullopt;
@@ -107,9 +133,9 @@ std::optional<mail::Motion> MailStockHost::motionFor(Id actor,mail::SharedTrick 
 std::optional<nm::StockNeighborGoal> MailStockHost::behaviorGoal(const mail::BehaviorMove& move) const {
     const auto* object=live(move.target,true);
     if(used_ || move.actor!=actorId() || !object || object->name!=move.targetName ||
-       (object->name!=mail::descriptor(mail::SharedTrick::mum).variant &&
-        object->name!=mail::descriptor(mail::SharedTrick::microwave).variant &&
-        object->name!=mail::descriptor(mail::SharedTrick::toilet).variant) ||
+       (object->name!=sharedDescriptor(mail::SharedTrick::mum).variant &&
+        object->name!=sharedDescriptor(mail::SharedTrick::microwave).variant &&
+        object->name!=sharedDescriptor(mail::SharedTrick::toilet).variant) ||
        object->room!=move.room || actor_.snapshot().room!=move.room)return {};
     const auto item=target(*object);
     if(!item)return {};
@@ -143,7 +169,7 @@ std::optional<b84::rebuild::GateObject> MailStockHost::scriptObject(const jt::Na
         room=at.room;
     }else{
         for(const auto kind:localWatches){
-            const auto& spec=mail::descriptor(kind);
+            const auto spec=sharedDescriptor(kind);
             if(name!=PeepSceneRecords::toName(spec.variant))continue;
             const auto record=observe(spec.variant);
             if(!record || !record->active)return {};
@@ -169,7 +195,7 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
     mail::OnceNear* rule=nullptr;
     auto activeKind=mail::SharedTrick::mum;
     for(const auto kind:localWatches){
-        const auto& spec=mail::descriptor(kind);
+        const auto spec=sharedDescriptor(kind);
         if(message!=PeepSceneRecords::toName(spec.behavior) || targetName!=PeepSceneRecords::toName(spec.variant))continue;
         activeKind=kind;
         switch(kind){
@@ -191,11 +217,10 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
     if(std::any_of(scripts.watches().begin(),scripts.watches().end(),matches) ||
        std::none_of(scripts.pending().begin(),scripts.pending().end(),matches))return false;
     if(rule->status()==mail::TriggerStatus::spent)return true;
-    // The pair is one accepted job, but the other independent XML watch
-    // can already be pending. Once it is removed/cleaned, 47d410 rejects
-    // toiletSoap/stuffed_toilet, and 447d90 treats no acceptor as consumed.
-    if(activeKind==mail::SharedTrick::toiletSoap || activeKind==mail::SharedTrick::toilet){
-        const auto liveTarget=observe(mail::descriptor(activeKind).variant);
+    // A paired job can remove the other object while its independent XML
+    // watch is already pending. With no live target, consume that delivery.
+    if(mail::isSoap(activeKind) || activeKind==mail::SharedTrick::toilet){
+        const auto liveTarget=observe(sharedDescriptor(activeKind).variant);
         if(!liveTarget || !liveTarget->active){
             rule->consumeUnhandled();
             return true;
@@ -340,10 +365,10 @@ bool MailStockHost::restore(const mail::RestoreRequest& req){
 bool MailStockHost::removeSoap(Id actor,mail::SharedTrick kind,mail::Identity identity){
     if(actor!=actorId() || !mail::isSoap(kind))return false;
     const auto* soap=live(identity,true);
-    const auto& spec=mail::descriptor(kind);
+    const auto spec=sharedDescriptor(kind);
     // Keep the registered logical name and anchor; drop only this GFX placement.
-    return soap && soap->name==spec.variant && soap->room==spec.room &&
-           actor_.snapshot().room==spec.room && records_.remove(identity.id,identity.incarnation);
+    return soap && soap->name==spec.variant && soap->room &&
+           actor_.snapshot().room==soap->room && records_.remove(identity.id,identity.incarnation);
 }
 bool MailStockHost::setMotionMode(Id id,std::uint32_t mode){return id==actorId() && actor_.setNativeMotionMode(mode);}
 bool MailStockHost::setContext80ToOne(Id id){if(id!=actorId())return false;context80_=true;return true;}

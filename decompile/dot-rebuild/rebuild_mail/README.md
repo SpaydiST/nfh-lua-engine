@@ -225,3 +225,15 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -fsanitize=undefined \
 
 The profile test optionally accepts a second archive and expects it to be
 rejected. Tested with the same-length authored microwave-layer change.
+
+### Authored near-object trigger addresses
+
+The Mail host registers the supported local near/once watches from trigger.xml
+in file order. Proximity, movement, and soap removal use the target's live
+room rather than the stock descriptor room; an accepted job pins room and
+object incarnation. The combined soap/clog sequence requires both live
+objects in the same room and does not consume a watch in a different room.
+The behavior unit test can read the trigger file from an alternate BND and
+exercise a renamed, relocated soap target. Stock Mail scene, recipes, and art
+still have independent compatibility checks; this does not enable arbitrary
+mod archives at the presentation or scene entry points.

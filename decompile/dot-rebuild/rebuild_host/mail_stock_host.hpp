@@ -37,6 +37,7 @@ public:
     std::uint64_t generation(std::string_view name) const noexcept;
     const mail::Profile& profile() const noexcept {return profile_;}
 
+    mail::SharedDescriptor sharedDescriptor(mail::SharedTrick) const noexcept override;
     std::optional<mail::Record> observe(std::string_view) const override;
     std::optional<mail::Motion> motionFor(Id,mail::SharedTrick,mail::Identity) const override;
     Job makeBehaviorMove(const mail::BehaviorMove&) override;
@@ -81,6 +82,7 @@ private:
     b84::rebuild::ReactionScorer* campaignScorer_;
     Audio audio_;
     Animation visuals_;
+    std::array<std::optional<nfh84::config::NearObjectOnce>,5> watches_;
     std::string topic_;
     std::weak_ptr<mail::StockScript> script_;
     mail::OnceNear mum_{profile_,mail::SharedTrick::mum};

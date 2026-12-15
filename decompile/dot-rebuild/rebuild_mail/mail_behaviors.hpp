@@ -32,6 +32,9 @@ struct BehaviorMove {
 };
 class BehaviorRuntime : public Runtime {
 public:
+    // The episode adapter can bind target names from trigger.xml. The
+    // descriptor defaults only describe the verified stock assets.
+    virtual SharedDescriptor sharedDescriptor(SharedTrick kind) const noexcept {return descriptor(kind);}
     virtual std::optional<Motion> motionFor(jt::EntityId actor,SharedTrick,Identity variant) const = 0;
     virtual jt::ActorJobQueue::Job makeBehaviorMove(const BehaviorMove&) = 0;
     virtual bool arrived(const BehaviorMove&) const = 0;

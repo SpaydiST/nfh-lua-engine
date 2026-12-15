@@ -418,4 +418,22 @@ std::vector<Trick> parseTricks(std::string_view xml) {
     }
     return out;
 }
+std::vector<NearObjectOnce> parseNearObjectOnceTriggers(std::string_view xml) {
+    const auto root = Reader(xml).document("triggers");
+    std::vector<NearObjectOnce> out;
+    for (const auto& actor : root.children) {
+        if (actor.tag != "actor") continue;
+        for (const auto& behavior : actor.children) {
+            if (behavior.tag != "behavior") continue;
+            for (const auto& trigger : behavior.children) {
+                if (trigger.tag != "trigger") continue;
+                const auto* position = attr(trigger, "position");
+                const auto* type = attr(trigger, "type");
+                if (!position || *position != "nearobj" || !type || *type != "once") continue;
+                out.push_back({required(actor, "name"), required(behavior, "name"), required(trigger, "object")});
+            }
+        }
+    }
+    return out;
+}
 } // namespace nfh84::config
