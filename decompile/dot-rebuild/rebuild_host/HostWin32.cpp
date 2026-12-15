@@ -641,6 +641,7 @@ void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) 
     const auto align=l.align==ui::Label::wrapCenter?DT_WORDBREAK|DT_CENTER:
         l.align==ui::Label::wrap?DT_WORDBREAK|DT_LEFT:
         l.align==ui::Label::bottomLeft?DT_SINGLELINE|DT_BOTTOM|DT_LEFT:
+        l.align==ui::Label::bottomRight?DT_SINGLELINE|DT_BOTTOM|DT_RIGHT:
         l.align==ui::Label::topLeft?DT_SINGLELINE|DT_TOP|DT_LEFT:
         l.align==ui::Label::topRight?DT_SINGLELINE|DT_TOP|DT_RIGHT:
         l.align==ui::Label::topCenter?DT_SINGLELINE|DT_TOP|DT_CENTER:

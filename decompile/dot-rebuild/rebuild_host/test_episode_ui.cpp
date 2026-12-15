@@ -495,6 +495,7 @@ void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
         assert(title.labels.size()==11 && has(title,row.second) && has(title,"in"));
         assert(title.labels[1].text=="0" && title.labels[1].rgb==0x536947);
         assert(title.labels[2].text=="%" && title.labels[2].rgb==0x536947);
+        assert(title.labels[1].align==ui::Label::bottomRight && title.labels[2].align==ui::Label::bottomRight);
         assert(title.labels[3].text=="0/4" && title.labels[3].rgb==0x898911);
         assert(title.pixels!=firstPixels && title.labels[8].bounds.x==0 && title.labels[8].bounds.y==350);
         assert(title.labels[7].bounds.x==4 && title.labels[7].bounds.y==356);
@@ -1213,6 +1214,20 @@ int main(int argc,char** argv){
     assert(hud.hit({165,540}).name=="mousetrap" && hud.hit({315,540}).name=="egg");
     assert(hud.hit({260,524}).command==Command::none && hud.hit({220,598}).command==Command::none);
     assert(has(hud,"3:53")&&has(hud,"42")&&has(hud,"2"));
+    const auto checkHudFields=[](const ui::Frame& frame){
+        const auto check=[&](const char* value,int x,int y,const char* face,int size,ui::Label::Align align){
+            const auto it=std::find_if(frame.labels.begin(),frame.labels.end(),[&](const auto& line){
+                return line.bounds.x==x && line.bounds.y==y;
+            });
+            assert(it!=frame.labels.end() && it->text==value && it->family==face);
+            assert(it->size==size && it->bold && !it->italic && it->align==align);
+        };
+        check("3:53",665,491,"Blue Highway Condensed",38,ui::Label::center);
+        check("42",646,556,"Blue Highway Condensed",38,ui::Label::bottomRight);
+        check("%",699,556,"Blue Highway",26,ui::Label::bottomRight);
+        check("2",744,533,"Blue Highway Condensed",22,ui::Label::center);
+    };
+    checkHudFields(hud);
     using Tip=HostMedia::WorldTarget::Status;
     run.status="No verified target here."; // Deliberately inject a developer notice.
     assert(!has(paint(),run.status));
@@ -1253,6 +1268,7 @@ int main(int argc,char** argv){
     state.change(Page::result);run.outcome="timeover";const auto& end=paint();
     assert(std::equal(occupied.begin()+470*ui::width*4,occupied.end(),end.pixels.begin()+470*ui::width*4));
     assert(has(end,"3:53") && end.hit({165,540}).command==Command::none);
+    checkHudFields(end);
     assert(has(end,"TIME'S UP!") && has(end,"42") && end.hit({764,500}).command==Command::none);
     assert(end.hit({355,395}).command==Command::restart && end.hit({487,398}).command==Command::episodes);
     bool rejected=false;

@@ -54,6 +54,21 @@ claim that the reconstruction's Win32 label painter already uses this
 existing painter is still used after the fonts load. No Windows GUI run
 or actual private registration with the missing original fonts was done.
 
+## Gameplay HUD fields
+
+The right HUD updates the text of existing authored fields rather than
+creating new system-font labels. GFXEngine `0x10006a3f` stores the text;
+`0x10006c52–0x10006cc6` binds the nested font role and
+`0x10006add/0x10006b39/0x10006b6b` handle alignment. Updates use named
+`menuright` fields (`0x10014bc1/0x10014e4a/0x10014eb0/0x10015a3c`).
+The host now resolves the same layout roles for time, rating, percent
+and trick count both during the intro and in gameplay, including
+bottom-right alignment for rating/percent. Rendering the result overlay
+retains these style choices. Counter semantics are unchanged.
+The portable test checks font, nominal size, weight, alignment and
+retention under the overlay using the supplied game data. It does not
+prove the installed Windows face or exact glyph rasterization.
+
 ## Checks
 
 From the engine directory:

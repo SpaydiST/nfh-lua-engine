@@ -67,7 +67,7 @@ struct Label {
     std::string text;
     int size;
     unsigned rgb;
-    enum Align {left,center,right,wrap,wrapCenter,bottomLeft,topLeft,topCenter,topRight} align;
+    enum Align {left,center,right,wrap,wrapCenter,bottomLeft,topLeft,topCenter,topRight,bottomRight} align;
     std::string family{};
     bool italic=false;
     bool bold=false;
@@ -1041,6 +1041,25 @@ class Screen {
         background("menuleft_bar");
         const auto& right=background("menuright");
         const auto& main=background("menu");
+        // G:10006a3f/10006cc6 bind the font to the text field; the live
+        // counter updates look it up by name, not as a new system label.
+        const auto rightText=[&](const char* name,std::string value,unsigned color,int fallback){
+            const auto& n=child(right,"text",name);
+            const auto at=origin(right,n),size=position(n,"size");
+            const Box box{at.x,at.y,size.x,size.y};
+            if(value.empty())value=text(attr(child(n,"caption"),"text"),"generic/strings.xml");
+            if(value.empty())return;
+            try {
+                authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),color);
+            } catch(const std::runtime_error&) {
+                // A stripped mod can omit fonts.xml or this role.
+                label(box,value,fallback,color);
+            }
+            const auto h=attr(n,"halign");
+            frame_.labels.back().align=h=="right"?
+                (attr(n,"valign")=="bottom"?Label::bottomRight:Label::right):
+                h=="left"?Label::left:Label::center;
+        };
         if(intro){
             // SetLevelSizeMsg (E:4409f0) posts the initial, zero-delta
             // score. No elapsed/limit message until updates are enabled
@@ -1048,24 +1067,16 @@ class Screen {
             button(right,s,"info",{Command::pause});
             const auto stage=std::find_if(intro->levels.begin(),intro->levels.end(),
                 [&](const auto& level){return level.name==run.stage;});
-            const auto initial=[&](const char* name,std::string value,unsigned color){
-                const auto& field=child(right,"text",name);
-                const auto at=origin(right,field),size=position(field,"size");
-                const auto font=attr(child(field,"font"),"name");
-                if(value.empty())value=text(attr(child(field,"caption"),"text"),"generic/strings.xml");
-                authoredLabel({at.x,at.y,size.x,size.y},value,font.c_str(),color);
-                if(attr(field,"halign")=="right")frame_.labels.back().align=Label::right;
-            };
-            initial("time",{},0x7ab6b6);
+            rightText("time",{},0x7ab6b6,21);
             const auto quota=s.intro.score.phase==IntroScore::Phase::visible;
             // G:10014e26..48 chooses a muted green below the goal; the
             // literal % is already present in XML before the score visit.
             const auto color=quota && stage!=intro->levels.end() && stage->minquota>0?0x85b06eu:0xffffffu;
-            if(quota)initial("quota","0",color);
-            initial("percent",{},color);
+            if(quota)rightText("quota","0",color,26);
+            rightText("percent",{},color,16);
             if(s.intro.score.showTricks && stage!=intro->levels.end())
-                initial("trickcount","0/"+std::to_string(stage->reachable),0xf0f000); // G:10015a20
-            initial("bonuscount","0",0xffa000); // G:1000f7be -> 10015c20
+                rightText("trickcount","0/"+std::to_string(stage->reachable),0xf0f000,19); // G:10015a20
+            rightText("bonuscount","0",0xffa000,19); // G:1000f7be -> 10015c20
             frame_.controls.clear();
             return;
         }
@@ -1087,10 +1098,10 @@ class Screen {
             }
         }
         button(right,s,"info",{Command::pause});
-        field(right,"time",run.time,21,0x7ab6b6);
-        field(right,"quota",std::to_string(run.points),26,0xffffff);
-        field(right,"percent","%",16,0xffffff);
-        field(right,"trickcount",std::to_string(run.tricks),19,0xf0f000);
+        rightText("time",run.time,0x7ab6b6,21);
+        rightText("quota",std::to_string(run.points),0xffffff,26);
+        rightText("percent","%",0xffffff,16);
+        rightText("trickcount",std::to_string(run.tricks),0xf0f000,19);
         if(s.page==Page::play && run.outcome.empty()){
             const auto caption=hudCaption(s,run);
             if(!caption.empty()){
