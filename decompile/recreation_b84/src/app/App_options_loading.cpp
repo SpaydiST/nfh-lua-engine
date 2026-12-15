@@ -4,6 +4,23 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
+// B84 static: см. ../../EPISODE_INTRO_B84.md и ../../tools/verify_episode_intro_b84.py.
+// 409110, 4091cc, 4092a3, 40935e — части одного пути с EDI=view, общим EBP
+// и EH-блоками; не вызывать их как четыре самостоятельные C++ функции.
+// Успешный путь без ref/EH (v — виртуальный вызов, смещения в hex):
+//   q = createMsgList(); strings = v(view[08],44)(); v(strings,18)()
+//   load(path) = v(strings,14)(v(404d40(...),14)(path))
+//   load("generic\\strings.xml")
+//   key = 413940(view[4c], buffer=ebp-234h, limit=100h)
+//   load(format("%s\\strings.xml", key))
+//   load(format("dialogs\\briefing\\%s.xml", key))   // 4092a3, та же строка key
+//   v(view[04][18],18)(v(strings,0c)("loading","analyse"))
+//   v(view[2c],08)(q, view[4c])                     // 409437: GameLoader
+//   for dst in {view[10],view[14],view[1c]}: v(q,18)(dst)
+//   sink = 409c20(&view[20]); while !v(q,10)(): v(v(q,0c)(),08)(sink)
+// Не смешивать с очередью view[18]: она позднее принимает из World 4e09a4
+// для отдельной анимации GFX:10011ff0, где 10012249 ищет briefing/title.
+//
 // ===== 0x409110  Loading::loadGenericStrings  (166 байт)  [high: src/app/App_options_loading.cpp:7 — 0x409560 и 0x409660 → generic\strings.xml → 0x4091cc]
 void Loading::loadGenericStrings(int param_1)
 
@@ -175,10 +192,10 @@ undefined * Catch_00409346(void)
   return &DAT_40935b;
 }
 
-// ===== 0x40935e  App::handleShortcut  (510 байт)  [medium: содержит строки fill_inventory/toggle_ui/toggle_applause/analyse]
+// ===== 0x40935e  Loading::dispatchInitialEpisodeMessagesPart  (510 байт)  [high: 409344 → 40935e; общий кадр 409110, подпись loading/analyse и GameLoader+08 → три очереди]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void App::handleShortcut(void)
+void Loading::dispatchInitialEpisodeMessagesPart(void)
 
 {
   int iVar1;

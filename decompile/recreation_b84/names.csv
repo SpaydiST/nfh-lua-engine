@@ -42,7 +42,7 @@ address,name,confidence,evidence
 0x409110,Loading::loadGenericStrings,high,src/app/App_options_loading.cpp:7 — 0x409560 и 0x409660 → generic\strings.xml → 0x4091cc
 0x4091cc,Loading::loadLevelStringsPart,high,src/app/App_options_loading.cpp:72 — Продолжение 0x409110: путь %s\strings.xml из поля +0x4c и вызов 0x4092a3
 0x4092a3,Loading::loadBriefingPart,high,src/app/App_options_loading.cpp:127 — Продолжение 0x4091cc: формат dialogs\briefing\%s.xml и передача результата через слот +0x14
-0x40935e,App::handleShortcut,medium,содержит строки fill_inventory/toggle_ui/toggle_applause/analyse
+0x40935e,Loading::dispatchInitialEpisodeMessagesPart,high,App_options_loading.cpp: 0x409344 jumps into 0x40935e in the same 0x409110 frame; loader status text and queued episode messages.
 0x409760,MessageFactory::makeCombineMsg,high,"0x40977c: vtable 0x4e7a14, ECX — результат, размер 0x20; через 0x405e70 к 0x43df20."
 0x4097a0,MessageFactory::makeUseObjectMsg,high,"0x4097b9: vtable 0x4e77e4, размер 0x14, через 0x405dd0 к 0x43e070, не 0x43e160."
 0x4097e0,MessageFactory::makeGoToPosMsg,high,"0x4097f9: vtable 0x4e79fc, размер 0x1c, через 0x405e20 к 0x43e250."

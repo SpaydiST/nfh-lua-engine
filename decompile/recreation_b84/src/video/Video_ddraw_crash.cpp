@@ -1,5 +1,5 @@
 // DirectDraw, форматы поверхностей, отчёт о падении, информация о системе
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x419490–0x41cfe0, функций: 100.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x419490–0x41cfe0, функций: 101.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
@@ -956,6 +956,24 @@ LAB_0041a656:
 LAB_0041a7ab:
   DirectDraw1Context::releaseDisplayResources((int)this);
   return 0;
+}
+
+// ===== 0x41a800  DirectDraw1Context::pumpPresent  (163 байта)  [high: context+0x3c, 0x4dcc74; пропуск Ghidra]
+// Lifted from x86 0x41a800..0x41a8a2. Ref32 and the helpers describe
+// interface inputs, not an assertion of original C++ class types.
+void __thiscall DirectDraw1Context::pumpPresent(void *self)
+{
+    POINT cursor;
+    GetCursorPos(&cursor);
+    MapWindowPoints(nullptr, readWindow(self, 0x3c), &cursor, 1);
+    updateCursor_00428d70(self, &cursor);
+    const auto surface = refAt(self, 0x4a0);
+    if (const auto bmp = refAt(self, 0x4c0))
+        BmpCapture::queueScreenshot(bmp, surface);
+    if (const auto avi = refAt(self, 0x4c4))
+        CAVIFile::captureIfDue(avi, retainIfNonNull(surface));
+    if (const auto present = nativeFunctionAt(self, 0x4b4))
+        callWithECX(present, self);
 }
 
 // ===== 0x41a8b0  DirectDraw1Context::releaseAviRecorder  (36 байт)  [high: Video_ddraw_crash.cpp:961. Release и очистка +4c4; 0x41a990 создаёт и запускает в этом поле запись AVI]

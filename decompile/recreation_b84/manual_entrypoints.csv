@@ -1,4 +1,5 @@
 address,name,confidence,evidence
 0x402c80,MenuMessageSink::onSplashAdvance,high,"App_menu_userdata.cpp; vtable 0x4e8ca0 +0x10; ESI=menu, EDX=1 → 0x401ac0; omitted by original export."
 0x406f80,Input::onWindowActivation,high,App_input_commands.cpp; both Input vtables +0x18; activation edge writes +0x53. Omitted by original export.
+0x41a800,DirectDraw1Context::pumpPresent,high,Video_ddraw_crash.cpp; vtable +0x3c at 0x4dcc74; cursor mapping and optional capture then Present at context+0x4b4. Omitted by original export.
 0x436b20,World::setMusicRequest,high,Level_data_loading.cpp; World vtables +0x20; retains name and replaces base +0x3c or override +0x40. Omitted by original export.

@@ -9,7 +9,7 @@
 | app | `App_main_loop_window.cpp` | Главный цикл, скорости, титры, окно, shortcuts (unlockall, screenshot) | 149 | 0x40e0a3–0x412f00 |
 | base | `Base_errors_strings.cpp` | Сообщения об ошибках, wstring, контейнеры | 124 | 0x413070–0x416f40 |
 | base | `Base_xml_writer.cpp` | XML Writer (лог игры) | 49 | 0x4170b0–0x418f60 |
-| video | `Video_ddraw_crash.cpp` | DirectDraw, форматы поверхностей, отчёт о падении, информация о системе | 100 | 0x419490–0x41cfe0 |
+| video | `Video_ddraw_crash.cpp` | DirectDraw, форматы поверхностей, отчёт о падении, информация о системе | 101 | 0x419490–0x41cfe0 |
 | base | `Base_zlib_inflate.cpp` | zlib: распаковка | 68 | 0x41d0e0–0x41ffa0 |
 | base | `Base_xml_parser_log.cpp` | XML-разбор, Call.log | 59 | 0x420030–0x422fb0 |
 | video | `Video_DirectDraw1Context.cpp` | DirectDraw1Context: present*, paint server | 116 | 0x423080–0x429c10 |
@@ -40,7 +40,11 @@
 | crt | `CRT_msvc_runtime.cpp` | Runtime MSVC (start-up, malloc, printf, float) | 209 | 0x481280–0x48888e |
 | crt | `SEH_unwind_funclets.cpp` | Заглушки очистки при исключениях (сгенерированы компилятором MSVC; вызывают деструкторы локальных объектов) | 4723 | 0x488888–0x4973f6 |
 
-Первоначальный машинный экспорт: 7118 функций. Три пропущенные точки
+Первоначальный машинный экспорт: 7118 функций. Пропущенные точки
 входа EXE дополнены вручную (см. [manual_entrypoints.csv](manual_entrypoints.csv)).
 Адреса DLL и разобранная цепочка World → GFX → SFX описаны отдельно:
 [WORLD_MUSIC_B84.md](WORLD_MUSIC_B84.md).
+Отдельные проверки подсистем: [такт мира и отрисовка](RENDER_CADENCE_B84.md),
+[фокус и ручная прокрутка камеры](CAMERA_RELEASE_B84.md),
+[заставка эпизода](EPISODE_INTRO_B84.md) и [поимка](CAUGHT_B84.md).
+Сводные границы для последующего переноса: [ENGINE_SEQUENCE_ACCEPTANCE_B84.md](ENGINE_SEQUENCE_ACCEPTANCE_B84.md).
