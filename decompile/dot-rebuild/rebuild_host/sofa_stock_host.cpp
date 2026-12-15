@@ -121,6 +121,10 @@ std::unique_ptr<SofaStockHost> SofaStockHost::bind(const HostSession& session,Li
         auto host=std::unique_ptr<SofaStockHost>(new SofaStockHost(std::make_shared<const shs::Profile>(std::move(*data)),
             std::move(*mover),std::move(*records),doors,world,std::move(audio),std::move(visuals),campaignScorer));
         if(!shs::attachNoiseWatches(world.scripts(),member(arc,"generic/trigger.xml")))return {};
+        // Loader 1000492e/46: generic, then level. bindProvidedProfile pins
+        // level_sofa/trigger.xml to this one rule (nearobj 2 | once 1000).
+        world.scripts().watch_target(u"dirty_microwave",u"neighbor",u"neighbor",
+                                     u"kit/microwavedirty",0x1002u);
         return host;
     }catch(const std::exception&){return {};}
 }
@@ -404,10 +408,9 @@ bool SofaStockHost::restore(std::string_view variant,const shs::LiveObject& exac
     if(visuals_)visuals_({PeepSceneRecords::toName(base),u"ms",0});
     return true;
 }
-std::optional<b84::rebuild::GateObject> SofaStockHost::noiseObject(const jt::Name& name)const{
-    // Only the four bindings consulted by the three pinned noise watches.
-    // The local nearobj rule remains owned by pollBehaviors().
-    if(name!=u"dog" && name!=u"chili" && name!=u"neighbor" && name!=u"lir/sofa")return {};
+std::optional<b84::rebuild::GateObject> SofaStockHost::scriptObject(const jt::Name& name)const{
+    const bool dirty=name==u"kit/microwavedirty";
+    if(!dirty && name!=u"dog" && name!=u"chili" && name!=u"neighbor" && name!=u"lir/sofa")return {};
     const auto* row=records_.find(std::string(name->begin(),name->end()));
     if(!row)return {};
     auto room=row->room;
@@ -416,6 +419,14 @@ std::optional<b84::rebuild::GateObject> SofaStockHost::noiseObject(const jt::Nam
         const auto now=actor_.snapshot();
         room=now.room;
         x=now.position.x;
+    }else if(dirty){
+        // The only nearobj target in this profile. Its gate X is the live
+        // neighbor hotspot, not the sprite anchor. No flag-4 action here.
+        if(!row->active || !row->incarnation)return {};
+        const auto dst=target(*row);
+        const auto contact=dst?actor_.liveContact(*dst):std::nullopt;
+        if(!contact || room!=contact->room)return {};
+        x=contact->contact.x;
     }
     b84::rebuild::GateObject result{row->id,{},row->active?0x20u:0u,x};
     if(room){
@@ -469,36 +480,26 @@ bool SofaStockHost::install(const shs::Recipe& r,std::string_view room){
     if(visuals_)visuals_({PeepSceneRecords::toName(r.result),u"ms",0});
     return true;
 }
-void SofaStockHost::pollBehaviors(){
-    // level_sofa/trigger.xml is authenticated by bindProvidedProfile:
-    // neighbor, dirty_microwave, once near kit/microwavedirty. In this
-    // profile the replacement has no 0x4 flag or flag-changing action.
-    if(!world_.updates_enabled() || microwave_==Once::spent || !fault_.empty())return;
+bool SofaStockHost::routeBehavior(Id recipient,const jt::Name& message,
+                                  const jt::Name& targetName,std::uint32_t flags){
+    // 472620 -> 448180 -> 447d90. Only dispatch a genuine pending message
+    // from this world's authenticated once watch, not a direct UI request.
+    if(!world_.updates_enabled() || recipient!=actorId() || message!=u"dirty_microwave" ||
+       targetName!=u"kit/microwavedirty" || flags!=0x1002u || !fault_.empty() ||
+       microwave_==Once::spent || !world_.scripts().contains_pending(
+            {message,u"neighbor",u"neighbor",targetName,-1,flags}))return false;
+    // The watch was removed before this delivery. If a prefix blocks us,
+    // retry the same occurrence without re-testing distance or relatching.
+    const auto dirty=object(pmw::dirtyObject);
+    if(!dirty || !dirty->active || !dirty->incarnation)return false;
     if(microwave_==Once::armed){
-        const auto dirty=object(pmw::dirtyObject);
-        if(!dirty || !dirty->active || dirty->incarnation==0)return;
-        const auto* record=live(*dirty,true);
-        const auto dst=record?target(*record):std::nullopt;
-        const auto contact=dst?actor_.liveContact(*dst):std::nullopt;
-        const auto at=actor_.snapshot();
-        if(!contact || at.room!=contact->room)return;
-        // 0x471df1: strictly within 15 on X; Y is deliberately not a gate.
-        const auto distance=std::int64_t(contact->contact.x)-at.position.x;
-        if(distance<=-15 || distance>=15)return;
         latchedMicrowave_=dirty;
         microwave_=Once::pending;
     }
-    // A once rule latches before message dispatch. Preserve it across an
-    // uninterruptible prefix, never transferring it to a new incarnation.
-    if(latchedMicrowave_ && object(pmw::dirtyObject)==latchedMicrowave_)
-        (void)acceptMicrowave(true);
-}
-
-bool SofaStockHost::dispatchAcceptedMicrowave(){return acceptMicrowave(false);}
-bool SofaStockHost::acceptMicrowave(bool interruptBeer){
+    if(!(latchedMicrowave_==dirty))return false;
     const auto actor=scheduled_.lock();
     const auto script=script_.lock();
-    if(!actor || !script || !fault_.empty() || used_ || microwave_==Once::spent)return false;
+    if(!actor || !script || used_)return false;
     auto& q=actor->jobs;
     const auto at=actor_.snapshot();
     if(at.room!="kit" || at.failure!=nm::StockNeighborFailure::none)return false;
@@ -506,7 +507,7 @@ bool SofaStockHost::acceptMicrowave(bool interruptBeer){
                     (!pending_ || pending_->status==RuntimeStatus::completed);
     // Only the verified case-2 Approach and its own immediate walking child
     // may be retired. Never interrupt paired doors, an Enter/Use or a repair.
-    const bool walking=interruptBeer && state_.state==3 && state_.resume==2 &&
+    const bool walking=state_.state==3 && state_.resume==2 &&
         at.mode==nm::MoveMode::normal && at.phase==nm::StockNeighborPhase::walking &&
         pending_ && pending_->status==RuntimeStatus::running &&
         q.size()==3 && q.head()==beerWalk_.lock() && q.has_interruptible_prefix(beerApproach_.lock(),1) &&

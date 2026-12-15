@@ -158,8 +158,23 @@ test below uses the integrated microwave detector and player commands.
 `ScriptQueue`. Loader 0x1000bc2e…0x1000bd24 reads the threshold and
 defaults an omitted probe to the actor. Room, house and always are
 0x1, 0x4, 0x2000 at 0x1000bd99, 0x1000bdc9 and 0x1000be5c. Receiver
-0x440890 → 0x4727d0 registers a rule with no target. The level-local
-`dirty_microwave` rule remains a separate object trigger.
+0x440890 → 0x4727d0 registers a rule with no target.
+
+Loader 0x1000492e / 0x10004946 reads the generic triggers before the level
+file. The fourth watch is Sofa's sole authenticated local object trigger:
+`neighbor / dirty_microwave / kit/microwavedirty`, nearobj + once
+(0x1000bdf9, 0x1000be2a; 0x440862 → 0x4726c0). It uses the real World
+ScriptQueue, not a separate pre-input poll. The neighbor hotspot is
+resolved against the live replacement. At frame 276 the actor is at
+(295,420), versus the target (298,395): the next update consumes the
+watch despite the different Y. Delivery can retire only the verified
+beer-walk prefix or use the bare script, and never transfers to another
+incarnation on retry. The native Sofa vtable 0x4e4f90 routes acceptance
+through 0x46f450 → 0x47d410 and delivery through 0x46f2d0 → 0x47e120
+→ 0x47d780. This does not generalize to other stages or other messages.
+The session regression verifies the fourth rule before tick 277, only
+the original three afterwards, +10 at 297, repair at 381, no duplicate
+through 900 and re-registration on restart.
 
 Only the pinned Woody `lir/sofa:saw` accepts a positive use key here.
 UseJob 0x4772f0 inserts (lir/sofa, 1, 0) on begin, then removes the first

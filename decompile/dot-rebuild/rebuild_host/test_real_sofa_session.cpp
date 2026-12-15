@@ -113,21 +113,39 @@ struct Run {
     }
 };
 
+void expectMicrowaveWatch(const ScriptQueue& queue,bool armed){
+    assert(queue.watches().size()==(armed?4u:3u) && queue.pending().empty());
+    const auto& last=queue.watches().back();
+    if(armed){
+        assert(last.message==u"dirty_microwave" && last.route_actor==u"neighbor" &&
+               last.probe_actor==u"neighbor" && last.probe_target==u"kit/microwavedirty" &&
+               last.key==-1 && last.flags==0x1002u);
+    }else{
+        assert(last.message==u"wakeup" && last.route_actor==u"chili" && !last.probe_target);
+    }
+}
+
 void microwave(const fs::path& data){
     Run run(data);
     auto& s=run.scene;
+    expectMicrowaveWatch(s.scriptQueue(),true);
     run.room("kit");
     assert(!s.combineNamed("kit/microwave","egg"));
     run.take("kit/fridge","egg");
     assert(!s.combineNamed("kit/beer","egg") && s.heldItem("egg")==1);
     run.combine("kit/microwave","egg","kit/microwavedirty");
     assert(s.sceneFrame()==196 && !s.sofaNeighbor()->points);
+    expectMicrowaveWatch(s.scriptQueue(),true);
     run.room("anc");
     run.until(276);
     const auto at=s.sofaNeighbor();
     assert(at->actor.room=="kit" && at->actor.position==(nfh::b84::routing::Point{295,420}) &&
            at->state.state==3 && at->state.resume==2 && !at->points);
+    // First same-room hit: actor (295,420), neighbor hotspot (298,395).
+    // No earlier delivery against an inactive object, sprite anchor or other room.
+    expectMicrowaveWatch(s.scriptQueue(),true);
     run.until(277);
+    expectMicrowaveWatch(s.scriptQueue(),false);
     assert(s.sofaNeighbor()->state.state==2 && !s.sofaNeighbor()->points);
     run.until(296);
     assert(!s.sofaNeighbor()->points);
@@ -140,6 +158,9 @@ void microwave(const fs::path& data){
     }));
     run.until(900);
     assert(s.sofaNeighbor()->count==1 && s.sofaNeighbor()->state.intactVisits>=2);
+    expectMicrowaveWatch(s.scriptQueue(),false);
+    assert(s.openStage("level_sofa")==OpenStage::opened);
+    expectMicrowaveWatch(s.scriptQueue(),true);
     std::cout<<"SOFA_MICROWAVE_OK egg -> nearobj -> reaction 297 -> restore 381 -> resumes beer route\n";
 }
 
@@ -147,7 +168,8 @@ void sawAndRepair(const fs::path& data){
     Run run(data);
     auto& s=run.scene;
     const auto& scripts=s.scriptQueue();
-    assert(scripts.sorted().empty() && scripts.watches().size()==3);
+    assert(scripts.sorted().empty());
+    expectMicrowaveWatch(scripts,true);
     auto watch=scripts.watches().begin();
     assert(watch->message==u"alarm" && watch->route_actor==u"neighbor" && watch->probe_actor==u"neighbor" &&
            !watch->probe_target && watch->key==2 && watch->flags==0x2004u);
@@ -256,7 +278,8 @@ void caughtBeforeSawCommit(const fs::path& data){
     // Restart during the ending: no stale action, noise or end job survives.
     assert(s.openStage("level_sofa")==OpenStage::opened && s.sofaNeighbor() && !s.terminalReport());
     assert(s.scriptQueue().sorted().empty() && s.scriptQueue().pending().empty() &&
-           s.scriptQueue().watches().size()==3 && !s.combineCommandPending() && !s.heldItem("saw"));
+           !s.combineCommandPending() && !s.heldItem("saw"));
+    expectMicrowaveWatch(s.scriptQueue(),true);
 }
 
 void winAndSave(const fs::path& data,const fs::path& profile){

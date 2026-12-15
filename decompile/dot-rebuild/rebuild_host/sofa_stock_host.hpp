@@ -31,7 +31,10 @@ public:
     static std::unique_ptr<SofaStockHost> bind(const HostSession&,LiveDoors&,shtick::WorldTick&,Audio={},Animation={},
                                                b84::rebuild::ReactionScorer* campaignScorer=nullptr);
     shtick::WorldTick::ActorRef schedule();
-    void pollBehaviors();
+    // ScriptQueue gate + recipient for the authenticated Sofa rules only.
+    std::optional<b84::rebuild::GateObject> scriptObject(const door_timing::Name&)const;
+    bool routeBehavior(Id recipient,const door_timing::Name& message,
+                       const door_timing::Name& target,std::uint32_t flags);
     door_timing::Name name(Id) const;
     door_timing::Name animation(Id) const;
     void setAnimation(Id,const door_timing::Name&);
@@ -46,13 +49,8 @@ public:
     // Exact catalog recipe only, after independently verified Woody use and
     // inventory policy. These calls affect registry records, never scoring.
     std::optional<door_timing::ResolvedAction> bindInstall(const shs::Recipe&,Id objectId)const;
-    std::optional<b84::rebuild::GateObject> noiseObject(const door_timing::Name&)const;
     bool canInstall(const shs::Recipe&,std::string_view room)const noexcept;
     bool install(const shs::Recipe&,std::string_view room);
-    // Only for a native nearobj trigger already accepted by the owning host.
-    // Narrow safe boundary: no non-stock job is interrupted here.
-    bool dispatchAcceptedMicrowave();
-
     std::optional<shs::LiveObject> object(std::string_view name)const override;
     std::optional<shs::Position> position(Id actor)const override;
     std::optional<shs::Engagement> engagement(Id actor)const override;
@@ -94,7 +92,6 @@ private:
     enum class Once { armed, pending, spent };
     Once microwave_=Once::armed;
     std::optional<shs::LiveObject> latchedMicrowave_;
-    bool acceptMicrowave(bool interruptBeer);
     std::weak_ptr<shtick::TickActor> scheduled_;
     std::optional<shs::LiveObject> used_{};
     shs::episodes::Sofa state_{};
