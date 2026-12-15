@@ -25,9 +25,16 @@ int main(int argc, char** argv) {
         const auto level = archive.read("level_peep/level.xml");
         if (recognizeProvidedRecipeSet(view(combine), view(objects), view(tricks), view(level))
               != RecipeSet::providedArchive) return 1;
+        using nfh84::peep::providedRecipeMismatch;
+        if(!providedRecipeMismatch(view(combine),view(objects),view(tricks),view(level)).empty())return 1;
         objects[0] ^= 1u; // Same-size mutation in a temporary in-memory copy.
         if (recognizeProvidedRecipeSet(view(combine), view(objects), view(tricks), view(level))
-              != RecipeSet::none) return 1;
+              != RecipeSet::none ||
+            providedRecipeMismatch(view(combine),view(objects),view(tricks),view(level))!="level_peep/objects.xml")return 1;
+        objects[0] ^= 1u;
+        if(providedRecipeMismatch({},view(objects),view(tricks),view(level))!="level_peep/combine.xml" ||
+           providedRecipeMismatch(view(combine),view(objects),{},view(level))!="level_peep/tricks.xml" ||
+           providedRecipeMismatch(view(combine),view(objects),view(tricks),{})!="level_peep/level.xml")return 1;
         std::cout << "provided archive recognized; changed member rejected\n";
     } catch (const std::exception& e) {
         std::cerr << e.what() << '\n';

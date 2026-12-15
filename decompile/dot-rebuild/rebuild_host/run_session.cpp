@@ -19,17 +19,24 @@ constexpr wt::EntityId debugActorId=1;
 constexpr wt::EntityId debugDepartureId=2,debugArrivalId=3;
 jt::Name actorName(std::string_view name){ return std::u16string(name.begin(),name.end()); }
 std::string bytesText(const bnd::Bytes& data){return {data.begin(),data.end()};}
-nfh84::peep::RecipeSet verifiedPeepRecipes(const bnd::Archive& archive){
+nfh84::peep::RecipeSet verifiedPeepRecipes(const bnd::Archive& archive,std::string& issue){
     using nfh84::peep::RecipeSet;
+    const char* member="level_peep/combine.xml";
     try {
-        return nfh84::peep::recognizeProvidedRecipeSet(
-            bytesText(archive.read("level_peep/combine.xml")),
-            bytesText(archive.read("level_peep/objects.xml")),
-            bytesText(archive.read("level_peep/tricks.xml")),
-            bytesText(archive.read("level_peep/level.xml")));
+        const auto combine=bytesText(archive.read(member));
+        member="level_peep/objects.xml";
+        const auto objects=bytesText(archive.read(member));
+        member="level_peep/tricks.xml";
+        const auto tricks=bytesText(archive.read(member));
+        member="level_peep/level.xml";
+        const auto level=bytesText(archive.read(member));
+        const auto mismatch=nfh84::peep::providedRecipeMismatch(combine,objects,tricks,level);
+        if(mismatch.empty())return RecipeSet::providedArchive;
+        issue=std::string(mismatch)+": differs from supported Build 84 data";
     } catch (const std::exception&) {
-        return RecipeSet::none;
+        issue=std::string(member)+": cannot read from gamedata.bnd";
     }
+    return RecipeSet::none;
 }
 
 // Named-command world adapter. The stock and player simulation share the
@@ -373,7 +380,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     combineJob_.reset();classicInstall_.reset();installed_.reset();
     liveDoors_=LiveDoors::load(host_.active()->layout);
     if(host_.activeId()=="level_peep") {
-        const auto recipe=verifiedPeepRecipes(host_.levelData());
+        const auto recipe=verifiedPeepRecipes(host_.levelData(),host_.last_error_);
         peep_.emplace(nfh84::episodes::Peep{},recipe);
         ark_.emplace(recipe);
         if(recipe==nfh84::peep::RecipeSet::providedArchive) try {
@@ -384,7 +391,9 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 local,bytesText(data.read("level_peep/anims.xml")));
             const auto objects=nfh84::assets::parseObjectsXml(local);
             if(const auto* chest=objects.object("anc/ark"))ledger_=ArkLedger::bind(*chest);
-        } catch(const std::exception&) {}
+        } catch(const std::exception& e) {
+            host_.last_error_=std::string("Peep action data: ")+e.what();
+        }
     }
     if(liveDoors_ && liveTimings_ && peepRecipeSet()==nfh84::peep::RecipeSet::providedArchive) {
         stock_=PeepStockHost::bind(host_,*liveDoors_,walkWorld_,*liveTimings_,std::move(peepProfile),
@@ -399,8 +408,15 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
             captureAnimation({actorName(p.name),actorName(pose.animation),0});
         }
     }
-    if(host_.activeId()=="level_peep" && enforceTerminal_ && !stock_)
+    if(host_.activeId()=="level_peep" && enforceTerminal_ && !stock_){
+        if(host_.last_error_.empty()){
+            if(!liveDoors_)host_.last_error_="Peep: invalid door links in level.xml";
+            else if(!liveTimings_)host_.last_error_="Peep: unsupported action timings (objects.xml / anims.xml)";
+            else host_.last_error_="Peep: scene or Neighbor data does not match the supported profile";
+        }
         return OpenStage::invalid_resources;
+    }
+    host_.last_error_.clear();
     try {
         actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,"woody");
     } catch (const std::exception&) {

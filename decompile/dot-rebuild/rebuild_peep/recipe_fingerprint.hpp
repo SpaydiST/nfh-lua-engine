@@ -63,19 +63,26 @@ inline std::array<U32, 8> sha256(std::string_view bytes) noexcept {
 }
 } // namespace fingerprint_detail
 
-// Pass exact raw member bytes, as read from the archive without an encoding
-// transformation. A path/size/level ID alone cannot enable the recipe profile.
-inline RecipeSet recognizeProvidedRecipeSet(std::string_view combine, std::string_view objects,
-                                            std::string_view tricks, std::string_view level) noexcept {
+// Compare exact archive bytes without an encoding transformation. The named
+// mismatch is also used for diagnostics, without changing profile eligibility.
+inline std::string_view providedRecipeMismatch(std::string_view combine, std::string_view objects,
+                                               std::string_view tricks, std::string_view level) noexcept {
     using fingerprint_detail::sha256;
     using Sha = std::array<std::uint32_t, 8>;
-    if (combine.size() != 913 || objects.size() != 29075 || tricks.size() != 446 || level.size() != 5606)
-        return RecipeSet::none;
-    if (sha256(combine) != Sha{{0x863ef1fe,0x5498fa97,0xe29692a0,0x47cba5f7,0xf387f049,0x5526fa7c,0xb8533181,0xbaede979}} ||
-        sha256(objects) != Sha{{0xd3d1decf,0x2e43a454,0xa4743696,0x9b101686,0xd48dbaf8,0x248ae1d4,0x0378c5ce,0x0d553352}} ||
-        sha256(tricks) != Sha{{0xbd52d4ef,0xddfce99f,0x87b97414,0xb6df73f2,0x8fab0f76,0x8f67854b,0x239437e6,0xc4984923}} ||
-        sha256(level) != Sha{{0xf8a40611,0x31b0ab43,0x7416d324,0x8726c3ac,0x841ae453,0x4e06b28f,0x13fc0317,0x4c33796b}})
-        return RecipeSet::none;
-    return RecipeSet::providedArchive;
+    if (combine.size() != 913 || sha256(combine) != Sha{{0x863ef1fe,0x5498fa97,0xe29692a0,0x47cba5f7,0xf387f049,0x5526fa7c,0xb8533181,0xbaede979}})
+        return "level_peep/combine.xml";
+    if (objects.size() != 29075 || sha256(objects) != Sha{{0xd3d1decf,0x2e43a454,0xa4743696,0x9b101686,0xd48dbaf8,0x248ae1d4,0x0378c5ce,0x0d553352}})
+        return "level_peep/objects.xml";
+    if (tricks.size() != 446 || sha256(tricks) != Sha{{0xbd52d4ef,0xddfce99f,0x87b97414,0xb6df73f2,0x8fab0f76,0x8f67854b,0x239437e6,0xc4984923}})
+        return "level_peep/tricks.xml";
+    if (level.size() != 5606 || sha256(level) != Sha{{0xf8a40611,0x31b0ab43,0x7416d324,0x8726c3ac,0x841ae453,0x4e06b28f,0x13fc0317,0x4c33796b}})
+        return "level_peep/level.xml";
+    return {};
+}
+
+inline RecipeSet recognizeProvidedRecipeSet(std::string_view combine, std::string_view objects,
+                                            std::string_view tricks, std::string_view level) noexcept {
+    return providedRecipeMismatch(combine,objects,tricks,level).empty()?
+        RecipeSet::providedArchive:RecipeSet::none;
 }
 } // namespace nfh84::peep
