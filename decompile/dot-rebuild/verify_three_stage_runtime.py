@@ -92,10 +92,48 @@ def pie_media_repack(data, output, graphics, sound):
     return paths
 
 
+def peep_compatibility_variants(data, root):
+    """Use modified game data, not an altered hash or a graphics-only repack."""
+    source = data / "gamedata.bnd"
+    changed = {"generic/objects.xml", "generic/anims.xml", "generic/trigger.xml",
+               "level_peep/objects.xml", "level_peep/anims.xml", "level_peep/level.xml",
+               "level_peep/combine.xml", "level_peep/tricks.xml", "level_peep/trigger.xml"}
+    for mode in ("edited", "missing-recipe", "optional-triggers"):
+        out = root / mode
+        out.mkdir()
+        with zipfile.ZipFile(source) as incoming, zipfile.ZipFile(out / "gamedata.bnd", "w") as archive:
+            for entry in incoming.infolist():
+                key = entry.filename
+                if mode == "optional-triggers" and key in {"generic/trigger.xml", "level_peep/trigger.xml"}:
+                    continue
+                payload = incoming.read(entry)
+                if key in changed:
+                    # Insert a comment after the declaration (some level documents
+                    # have a legacy comment byte and use the exact declaration).
+                    payload = payload.replace(b'?>', b'?>\n<!-- Modified edition -->', 1)
+                if mode == "edited" and key == "level_peep/objects.xml":
+                    assert b'gui/inv/i_cable_norm.tga' in payload
+                    payload = payload.replace(b'gui/inv/i_cable_norm.tga', b'gui/inv/i_pins_norm.tga', 1)
+                if mode == "missing-recipe" and key == "level_peep/combine.xml":
+                    payload = payload.replace(b'name="superglue"', b'name="invalid_ingredient"', 1)
+                if mode == "optional-triggers" and key == "level_peep/level.xml":
+                    assert b'364/375' in payload
+                    payload = payload.replace(b'364/375', b'374/375', 1)
+                archive.writestr(entry.filename, payload)
+        for name in ("gfxdata.bnd", "sfxdata.bnd", "sfxdatahigh.bnd"):
+            if (data / name).is_file() and mode in {"edited","missing-recipe"}:
+                try:
+                    os.link(data / name, out / name)
+                except OSError:
+                    shutil.copyfile(data / name, out / name)
+        yield mode, out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path, help="directory with the verified game profile and actual media")
     parser.add_argument("--episodes", nargs="+", choices=CASES, default=["peep", "mail", "sofa"])
+    parser.add_argument("--peep-compat", action="store_true", help="exercise compatible and incomplete Peep mod fixtures")
     parser.add_argument("--jobs", type=int, default=4, choices=range(1, 7))
     parser.add_argument("--pie-graphics", type=Path, help="also replay Pie with this explicit graphics pack")
     parser.add_argument("--pie-sound", type=Path, help="also replay Pie with this explicit audio pack")
@@ -105,6 +143,8 @@ def main():
         parser.error("Pass both explicit Pie media paths and include a compatible media case in --episodes")
     if args.pie_repack and not args.pie_graphics:
         parser.error("--pie-repack requires explicit graphics and sound inputs")
+    if args.peep_compat and "peep" not in args.episodes:
+        parser.error("--peep-compat requires the peep case")
     data = args.data.resolve()
     with (data / "gamedata.bnd").open("rb") as file:
         if hashlib.file_digest(file, "sha256").hexdigest() != fixtures.EXPECTED:
@@ -172,6 +212,13 @@ def main():
                 params.append(str(run))
             subprocess.run(params, cwd=run, check=True)
             print(f"PASS portable {episode} episode", flush=True)
+            if episode == "peep" and args.peep_compat:
+                for mode, variant in peep_compatibility_variants(data, scratch):
+                    replay = [str(exe), str(variant)]
+                    if mode != "edited":
+                        replay.append(mode)
+                    subprocess.run(replay, cwd=variant, check=True)
+                    print(f"PASS portable peep compatible data: {mode}", flush=True)
             if episode in {"engine_ui", "engine_neighbor_icons"} and repacked_paths:
                 subprocess.run([str(exe), str(repacked_data), str(repacked_paths[0])],
                                cwd=run, check=True)

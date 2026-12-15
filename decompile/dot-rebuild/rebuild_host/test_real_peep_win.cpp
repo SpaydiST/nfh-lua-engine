@@ -17,7 +17,19 @@ int main(int argc,char** argv){
     using namespace nfh::rebuild;
     using namespace nfh::b84::rebuild;
     using nfh84::rules::Mode;
-    if(argc!=2)return 2;
+    const bool missingRecipe=argc==3 && std::string_view(argv[2])=="missing-recipe";
+    if(argc==3 && std::string_view(argv[2])=="optional-triggers"){
+        RunSession session{fs::path(argv[1]),true};
+        assert(session.openStage("level_peep")==OpenStage::opened);
+        assert(!session.startupPending() && session.actor() && session.stockNeighbor());
+        assert(session.actor()->room()=="room3" && session.actor()->actor()->location.position.x==374);
+        assert(session.edgeWalk(true) && session.actor()->target());
+        const auto goal=*session.actor()->target();
+        for(unsigned i=0;i<100 && session.actor()->target();++i)session.advanceScene();
+        assert(!session.actor()->target() && session.actor()->actor()->location.position==goal && goal.x>374);
+        return 0;
+    }
+    if(argc!=2 && !missingRecipe)return 2;
     // The test runner supplies a fresh working directory, never the source
     // data dir. The original-format sentinel is neither opened nor changed by
     // the rebuilt profile writer.
@@ -89,7 +101,15 @@ int main(int argc,char** argv){
     waitNeighbor("lir");
     assert(s.sceneFrame()==786);
     door("room4/room1");door("room1/kit");combine("kit/microwave","egg");installed("kit/microwavedirty",1);
-    door("kit/room1");combine("kit/binoculars","superglue");installed("kit/binoculars_glue",1);door("room1/room2");
+    door("kit/room1");
+    if(missingRecipe){
+        assert(s.heldItem("superglue")==1 && !s.combineNamed("kit/binoculars","superglue") &&
+               s.heldItem("superglue")==1 && !s.combineCommandPending());
+        door("room1/room2");
+        assert(s.actor()->room()=="room2");
+        return 0;
+    }
+    combine("kit/binoculars","superglue");installed("kit/binoculars_glue",1);door("room1/room2");
     assert(s.sceneFrame()==1087 && s.actor()->room()=="room2");
     assert(s.heldItem("egg")==0 && s.heldItem("fartbag")==0 && s.heldItem("superglue")==0);
     for(unsigned i=0;i<1200 && !s.terminalReport();++i)tick();

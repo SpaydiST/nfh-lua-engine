@@ -2,7 +2,6 @@
 #include "world_pointer.hpp"
 #include "../rebuild_jobs/walk_room_noise.hpp"
 #include "../rebuild_pie/pie_stock.hpp"
-#include "../rebuild_peep/recipe_fingerprint.hpp"
 #include "../rebuild_start/peep_startup.hpp"
 #include <algorithm>
 #include <limits>
@@ -19,26 +18,6 @@ constexpr wt::EntityId debugActorId=1;
 constexpr wt::EntityId debugDepartureId=2,debugArrivalId=3;
 jt::Name actorName(std::string_view name){ return std::u16string(name.begin(),name.end()); }
 std::string bytesText(const bnd::Bytes& data){return {data.begin(),data.end()};}
-nfh84::peep::RecipeSet verifiedPeepRecipes(const bnd::Archive& archive,std::string& issue){
-    using nfh84::peep::RecipeSet;
-    const char* member="level_peep/combine.xml";
-    try {
-        const auto combine=bytesText(archive.read(member));
-        member="level_peep/objects.xml";
-        const auto objects=bytesText(archive.read(member));
-        member="level_peep/tricks.xml";
-        const auto tricks=bytesText(archive.read(member));
-        member="level_peep/level.xml";
-        const auto level=bytesText(archive.read(member));
-        const auto mismatch=nfh84::peep::providedRecipeMismatch(combine,objects,tricks,level);
-        if(mismatch.empty())return RecipeSet::providedArchive;
-        issue=std::string(mismatch)+": differs from supported Build 84 data";
-    } catch (const std::exception&) {
-        issue=std::string(member)+": cannot read from gamedata.bnd";
-    }
-    return RecipeSet::none;
-}
-
 // Named-command world adapter. The stock and player simulation share the
 // actor scheduler. Native hit testing, audio and final renderer are separate.
 class SessionTickHost final : public wt::TickHost {
@@ -380,13 +359,15 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     combineJob_.reset();classicInstall_.reset();installed_.reset();
     liveDoors_=LiveDoors::load(host_.active()->layout);
     if(host_.activeId()=="level_peep") {
-        const auto recipe=verifiedPeepRecipes(host_.levelData(),host_.last_error_);
+        // This selects the implemented Peep operations, not archive
+        // provenance. PeepStockHost binds each recipe to authored data.
+        const auto recipe=nfh84::peep::RecipeSet::providedArchive;
         peep_.emplace(nfh84::episodes::Peep{},recipe);
         ark_.emplace(recipe);
         if(recipe==nfh84::peep::RecipeSet::providedArchive) try {
             const auto& data=host_.levelData();
             const auto local=bytesText(data.read("level_peep/objects.xml"));
-            liveTimings_=b84::rebuild::startup::bind_peep_live_action_timings(
+            liveTimings_=b84::rebuild::startup::bind_peep_runtime_action_timings(
                 bytesText(data.read("generic/objects.xml")),bytesText(data.read("generic/anims.xml")),
                 local,bytesText(data.read("level_peep/anims.xml")));
             const auto objects=nfh84::assets::parseObjectsXml(local);
@@ -425,14 +406,35 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     try {
         bindings_.emplace(host_.levelData(),host_.activeId());
     } catch (const std::exception&) {}
+    if(host_.activeId()=="level_peep" && actor_ && !actor_->actor() && bindings_){
+        startup_pending_=armVerifiedIntro();
+        if(!startup_pending_ && actor_->availability()==ActorBindStatus::no_pose){
+            // A compatible mod can place Woody somewhere the stock script
+            // does not recognize. Start at its actual visible authored pose
+            // instead of replaying the stock entrance at invented coordinates.
+            if(const auto* room=host_.observedRoom())for(const auto& p:room->placements){
+                if(p.name!="woody" || p.kind!=nfh84::config::Placement::Kind::actor || !p.position)continue;
+                const auto spawn=nfh84::config::initializeRoomPlacement(p);
+                if(spawn.visible && bindings_->frame("woody",spawn.animation,0))try {
+                    actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,
+                        "woody",ObservedActorPose{room->name,{spawn.position.x,spawn.position.y},spawn.animation});
+                } catch(const std::exception&) {}
+                break;
+            }
+        }
+    }
     const auto* live=actor_?actor_->actor():nullptr;
+    if(host_.activeId()=="level_peep" && enforceTerminal_ && !live && !startup_pending_){
+        host_.last_error_="Peep: no usable Woody spawn (placement, animation or walk speeds)";
+        return OpenStage::invalid_resources;
+    }
     if(live) {
         walker_=std::make_shared<wt::TickActor>(debugActorId);
         walkWorld_.append_actor(walker_);
         SessionTickHost hooks;
         if(!pendingIntro_)walkWorld_.mark_level_ready(hooks);
-    } else {
-        startup_pending_=armVerifiedIntro() || armClassicIntro();
+    } else if(!startup_pending_) {
+        startup_pending_=armClassicIntro();
     }
     if(pieRecords_){
         if(!startup_pending_ || !classicIntro_ || !liveDoors_)return OpenStage::invalid_resources;
@@ -1478,7 +1480,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
         std::optional<std::int32_t> autoTime;
         if(!use->explicitTicks){
             // Of these exact recipes only the microwave depends on a frame
-            // count: both catalogs are already fingerprinted by liveTimings_.
+            // count: resolve the currently authored animation catalogs.
             if(trap!=Trap::microwave || !normal->gfxKey)return false;
             const auto genericAnimations=nfh84::assets::parseAnimsXml(bytesText(archive.read("generic/anims.xml")));
             const auto episodeAnimations=nfh84::assets::parseAnimsXml(bytesText(archive.read("level_peep/anims.xml")));

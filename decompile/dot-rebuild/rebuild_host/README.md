@@ -5,6 +5,22 @@ media. See [Episode UI](EPISODE_UI.md) for normal controls, input boundaries
 and test scope, and [Media packs](MEDIA_ARCHIVES.md) for archive selection.
 This is not a validated release.
 
+## Compatible Peep data
+
+Peep runtime checks the live layout, actions and animation references, not
+byte identity with the Showcase archive. Supported recipes bind independently
+from combine.xml and the available rewards. A missing/conflicting recipe,
+unsupported TV repair or unavailable replacement disables its own install
+instead of rejecting the whole episode. Optional supported trigger watches
+are registered only if the corresponding rule exists. A nonfunctional scene
+layout or missing core actor/door/animation dependencies still needs a
+compatible implementation; Mail and Sofa retain their profile checks.
+
+Replay the stock and changed-data fixtures with
+`python3 verify_three_stage_runtime.py DATA --episodes peep --peep-compat`.
+The test edits resource XML and an inventory image mapping, removes optional
+trigger files, and tests a broken combination without spending the held item.
+
 ## Earlier diagnostic milestones
 
 The following describes the earlier inspection path retained for debugging.

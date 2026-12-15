@@ -69,31 +69,10 @@ struct PeepLiveActionTimings {
     std::int32_t binoculars_peep=0, binoculars_peep_glue=0;
 };
 
-// The raw contents of the four exact XML records, with no normalizing or
-// re-encoding before hashing. This does not claim that any archive is intact
-// beyond the named records; placement and actor availability are separate.
-inline std::optional<PeepLiveActionTimings> bind_peep_live_action_timings(
+// Resolve only actions and clips the Peep host actually calls.
+inline std::optional<PeepLiveActionTimings> bind_peep_runtime_action_timings(
     std::string_view genericObjects, std::string_view genericAnims,
     std::string_view episodeObjects, std::string_view episodeAnims) {
-    using Digest = std::array<std::uint32_t, 8>;
-    using nfh84::peep::fingerprint_detail::sha256;
-    if (genericObjects.size() != 5808 || genericAnims.size() != 92450 ||
-        episodeObjects.size() != 29075 || episodeAnims.size() != 25313 ||
-        sha256(genericObjects) != Digest{{0x0633da6d,0x81dcebd7,0xe9327a1d,0xc9c33f66,
-            0x583f8102,0x51101f12,0xd9767899,0xde298b23}} ||
-        // The reused SHA helper caps each input at 32768 bytes. Pin all
-        // 92450 bytes as three adjacent exact chunks (no normalization).
-        sha256(genericAnims.substr(0,32000)) != Digest{{0xe8618f31,0xcfb5c871,0x86bb580e,0x1f8176bd,
-            0x8998843b,0x735b30eb,0x93f1cb84,0x2050be02}} ||
-        sha256(genericAnims.substr(32000,32000)) != Digest{{0x4b216c12,0xff08f75c,0x0bf8f824,0x04403755,
-            0x6762f655,0xeed1a45e,0x4ba69fd2,0xf6b04551}} ||
-        sha256(genericAnims.substr(64000,28450)) != Digest{{0x7918be6f,0x065ed345,0xc25b35ad,0x103220d1,
-            0xabf4ac2c,0xe547e05e,0x79e68f96,0x37685e65}} ||
-        sha256(episodeObjects) != Digest{{0xd3d1decf,0x2e43a454,0xa4743696,0x9b101686,
-            0xd48dbaf8,0x248ae1d4,0x0378c5ce,0x0d553352}} ||
-        sha256(episodeAnims) != Digest{{0x039f20e7,0x657e1276,0x345987e5,0x13410475,
-            0x4ba90f3d,0x3e4fbcbb,0x929f209b,0x6252e61a}}) return std::nullopt;
-
     try {
         const auto definitions = asset::parseObjectsXml(genericObjects);
         const auto levelDefinitions = asset::parseObjectsXml(episodeObjects);
@@ -163,6 +142,32 @@ inline std::optional<PeepLiveActionTimings> bind_peep_live_action_timings(
     } catch (const asset::Error&) {
         return std::nullopt;
     }
+}
+
+// Archive provenance API retained for callers that require exact evidence.
+inline std::optional<PeepLiveActionTimings> bind_peep_live_action_timings(
+    std::string_view genericObjects, std::string_view genericAnims,
+    std::string_view episodeObjects, std::string_view episodeAnims) {
+    using Digest = std::array<std::uint32_t, 8>;
+    using nfh84::peep::fingerprint_detail::sha256;
+    if (genericObjects.size() != 5808 || genericAnims.size() != 92450 ||
+        episodeObjects.size() != 29075 || episodeAnims.size() != 25313 ||
+        sha256(genericObjects) != Digest{{0x0633da6d,0x81dcebd7,0xe9327a1d,0xc9c33f66,
+            0x583f8102,0x51101f12,0xd9767899,0xde298b23}} ||
+        // The reused SHA helper caps each input at 32768 bytes. Pin all
+        // 92450 bytes as three adjacent exact chunks (no normalization).
+        sha256(genericAnims.substr(0,32000)) != Digest{{0xe8618f31,0xcfb5c871,0x86bb580e,0x1f8176bd,
+            0x8998843b,0x735b30eb,0x93f1cb84,0x2050be02}} ||
+        sha256(genericAnims.substr(32000,32000)) != Digest{{0x4b216c12,0xff08f75c,0x0bf8f824,0x04403755,
+            0x6762f655,0xeed1a45e,0x4ba69fd2,0xf6b04551}} ||
+        sha256(genericAnims.substr(64000,28450)) != Digest{{0x7918be6f,0x065ed345,0xc25b35ad,0x103220d1,
+            0xabf4ac2c,0xe547e05e,0x79e68f96,0x37685e65}} ||
+        sha256(episodeObjects) != Digest{{0xd3d1decf,0x2e43a454,0xa4743696,0x9b101686,
+            0xd48dbaf8,0x248ae1d4,0x0378c5ce,0x0d553352}} ||
+        sha256(episodeAnims) != Digest{{0x039f20e7,0x657e1276,0x345987e5,0x13410475,
+            0x4ba90f3d,0x3e4fbcbb,0x929f209b,0x6252e61a}}) return std::nullopt;
+
+    return bind_peep_runtime_action_timings(genericObjects,genericAnims,episodeObjects,episodeAnims);
 }
 
 } // namespace nfh::b84::rebuild::startup

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "script_queue.hpp"
+#include "../rebuild_assetmap/asset_map.hpp"
 #include "../rebuild_peep/recipe_fingerprint.hpp"
 
 #include <array>
@@ -25,6 +26,40 @@ inline bool attachGenericNoiseWatches(ScriptQueue& queue,std::string_view xml) {
     checked.watch_sorted(u"alarm",u"neighbor",u"neighbor",2,house|always);
     checked.watch_sorted(u"wakeup",u"dog",u"dog",1,room|always);
     checked.watch_sorted(u"wakeup",u"chili",u"chili",1,room|always);
+    queue=std::move(checked);
+    return true;
+}
+
+// The live host registers the implemented predicates the pack actually
+// declares. Missing/unknown noise rules are not fabricated.
+inline bool attachAuthoredGenericNoiseWatches(ScriptQueue& queue,std::string_view xml) {
+    if(!queue.watches().empty() || !queue.sorted().empty() || !queue.pending().empty())return false;
+    if(xml.empty())return true; // optional file absent
+    using Node=nfh84::assets::AttributeNode;
+    const auto get=[](const Node& n,std::string_view key)->std::string_view {
+        const auto it=n.attrs.find(key);return it==n.attrs.end()?std::string_view{}:it->second;
+    };
+    ScriptQueue checked;
+    try {
+        const auto roots=nfh84::assets::parseAttributeXml(xml);
+        if(roots.size()!=1 || roots.front().tag!="triggers")return false;
+        for(const auto& actor:roots.front().children)if(actor.tag=="actor"){
+            const auto name=get(actor,"name");
+            for(const auto& behavior:actor.children)if(behavior.tag=="behavior"){
+                const auto message=get(behavior,"name");
+                for(const auto& t:behavior.children)if(t.tag=="trigger" && get(t,"type")=="always"){
+                    if(t.attrs.size()!=3 || !t.children.empty())continue;
+                    if(name=="neighbor" && message=="alarm" && get(t,"position")=="house" && get(t,"noise")=="2")
+                        checked.watch_sorted(u"alarm",u"neighbor",u"neighbor",2,0x2004u);
+                    if((name=="dog" || name=="chili") && message=="wakeup" &&
+                       get(t,"position")=="room" && get(t,"noise")=="1"){
+                        auto key=name=="dog"?Name{u"dog"}:Name{u"chili"};
+                        checked.watch_sorted(u"wakeup",key,key,1,0x2001u);
+                    }
+                }
+            }
+        }
+    } catch (const nfh84::assets::Error&) {return false;}
     queue=std::move(checked);
     return true;
 }

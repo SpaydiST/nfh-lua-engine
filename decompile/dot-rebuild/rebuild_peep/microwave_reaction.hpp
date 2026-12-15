@@ -1,6 +1,7 @@
 #pragma once
 
 #include "recipe_fingerprint.hpp"
+#include "../rebuild_assetmap/asset_map.hpp"
 
 #include <array>
 #include <cstddef>
@@ -20,6 +21,24 @@ inline constexpr std::int32_t cleanDuration = 23; // explicit Loader action time
     return recipes == RecipeSet::providedArchive && xml.size() == 711 &&
         fingerprint_detail::sha256(xml) ==
         Sha{{0xef6143fe,0x5cf70d2e,0xe61be736,0x4266b898,0x2c644245,0x1e4e8fcc,0xcb4754bd,0x4ccab77d}};
+}
+
+[[nodiscard]] inline bool hasAuthoredTrigger(std::string_view xml) {
+    using Node=assets::AttributeNode;
+    const auto get=[](const Node& n,std::string_view k)->std::string_view {
+        const auto it=n.attrs.find(k);return it==n.attrs.end()?std::string_view{}:it->second;
+    };
+    unsigned matches=0;
+    try {
+        const auto roots=assets::parseAttributeXml(xml);
+        if(roots.size()!=1 || roots.front().tag!="triggers")return false;
+        for(const auto& a:roots.front().children)if(a.tag=="actor" && get(a,"name")==actor)
+            for(const auto& b:a.children)if(b.tag=="behavior" && get(b,"name")==behavior && get(b,"trick")=="true")
+                for(const auto& t:b.children)if(t.tag=="trigger" && t.attrs.size()==4 && t.children.empty() &&
+                    get(t,"object")==dirtyObject && get(t,"position")=="nearobj" && get(t,"type")=="once" &&
+                    get(t,"reaction")=="dirty_react")++matches;
+    } catch (const assets::Error&) {return false;}
+    return matches==1;
 }
 
 enum class Kind { prelude, moveToObjectX, use, trickReaction, approach, restoreObject };
@@ -55,6 +74,7 @@ struct Dispatch {
 
 class OnceNear {
 public:
+    explicit OnceNear(bool enabled) noexcept : state_(enabled?State::registered:State::disabled) {}
     explicit OnceNear(RecipeSet recipes, std::string_view rawTrigger) noexcept
         : state_(matchesTriggerSource(recipes, rawTrigger) ? State::registered : State::disabled) {}
     // Latches once on a spatial match, before actor dispatch succeeds.

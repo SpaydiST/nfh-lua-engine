@@ -111,6 +111,14 @@ std::optional<Profile> bindProvidedProfile(
     const auto recipes = nfh84::peep::recognizeProvidedRecipeSet(combine,eo,tricks,level);
     const auto times = startup::bind_peep_live_action_timings(go,ga,eo,ea);
     if (recipes != nfh84::peep::RecipeSet::providedArchive || !times) return std::nullopt;
+    return bindRuntimeProfile(go,ga,eo,ea,level);
+}
+
+std::optional<Profile> bindRuntimeProfile(
+    std::string_view go, std::string_view ga, std::string_view eo, std::string_view ea,
+    std::string_view level) {
+    const auto times=startup::bind_peep_runtime_action_timings(go,ga,eo,ea);
+    if(!times)return {};
     try {
         const auto definitions = asset::parseObjectsXml(eo);
         const auto* tv = definitions.object(base);
@@ -124,8 +132,7 @@ std::optional<Profile> bindProvidedProfile(
             !actionMatches(tv->uniqueAction("use","woody"),"use_mid","smile",11) ||
             !actionMatches(product->uniqueAction("repair",neighbor),"use_mid","ms0",23)) return std::nullopt;
         const auto layout = config::parseLayout(level);
-        const auto table = config::parseTricks(tricks);
-        unsigned tvs = 0, products = 0, matchingTricks = 0;
+        unsigned tvs = 0, products = 0;
         for (const auto& room : layout.rooms) for (const auto& p : room.placements) {
             if (p.name == twisted) ++products;
             if (p.name != base) continue;
@@ -135,13 +142,7 @@ std::optional<Profile> bindProvidedProfile(
                 v.layer != 1 || v.animation != "ms" || !v.visible) return std::nullopt;
             ++tvs;
         }
-        for (const auto& trick : table) if (trick.name == twisted) {
-            const auto v = config::initializeTrickValues(trick);
-            if (v.quota != std::array<std::int32_t,4>{20,0,0,0} || v.angryTime != -1) return std::nullopt;
-            ++matchingTricks;
-        }
-        if (tvs != 1 || products != 0 || matchingTricks != 1 ||
-            layout.alias != "level13" || layout.angryTime != 280) return std::nullopt;
+        if (tvs != 1 || products != 0) return std::nullopt;
         Profile out;
         out.discover_ = times->neighbor.at("discover3");
         out.ordinaryShout_ = times->neighbor.at("shout0");
@@ -150,7 +151,7 @@ std::optional<Profile> bindProvidedProfile(
         out.install_ = *tv->uniqueAction("use","woody")->explicitTicks;
         out.defaultCombo_ = layout.angryTime;
         out.restoredLayer_ = 1; // 0x47dd31 → 0x4793bc → 0x43ab40
-        out.installedLayer_ = 12; // combination record pinned by raw recipe digest
+        out.installedLayer_ = 12; // validated authored combination record
         return out;
     } catch (const std::exception&) {
         return std::nullopt;

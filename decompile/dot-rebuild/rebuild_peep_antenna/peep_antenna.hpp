@@ -39,6 +39,9 @@ private:
     friend std::optional<Profile> bindProvidedProfile(
         std::string_view, std::string_view, std::string_view, std::string_view,
         std::string_view, std::string_view, std::string_view);
+    friend std::optional<Profile> bindRuntimeProfile(
+        std::string_view, std::string_view, std::string_view, std::string_view,
+        std::string_view);
     Profile() = default;
     std::int32_t discover_{}, ordinaryShout_{}, comboShout_{}, repair_{}, install_{};
     std::uint32_t defaultCombo_{};
@@ -51,6 +54,11 @@ std::optional<Profile> bindProvidedProfile(
     std::string_view genericObjects, std::string_view genericAnims,
     std::string_view peepObjects, std::string_view peepAnims, std::string_view peepCombine,
     std::string_view peepTricks, std::string_view peepLevel);
+
+std::optional<Profile> bindRuntimeProfile(
+    std::string_view genericObjects, std::string_view genericAnims,
+    std::string_view peepObjects, std::string_view peepAnims,
+    std::string_view peepLevel);
 
 struct Target {
     Id id{};

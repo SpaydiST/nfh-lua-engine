@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 #include "host_session.hpp"
 #include "live_doors.hpp"
 #include "peep_scene_records.hpp"
@@ -50,9 +51,11 @@ public:
     door_timing::Name name(Id) const;
     door_timing::Name animation(Id) const;
     void setAnimation(Id,const door_timing::Name&);
-    bool canInstall(PeepSceneRecords::Trap trap,std::string_view room) const noexcept {return records_.canInstall(trap,room);}
+    bool canInstall(PeepSceneRecords::Trap trap,std::string_view room) const noexcept {
+        return recipes_.find(PeepSceneRecords::variantName(trap))!=recipes_.end() && records_.canInstall(trap,room);
+    }
     bool install(PeepSceneRecords::Trap trap,std::string room,b84::routing::Point point) {
-        if(!records_.placeVariant(trap,std::move(room),point))return false;
+        if(!canInstall(trap,room) || !records_.placeVariant(trap,std::move(room),point))return false;
         if(animation_){
             const auto name=PeepSceneRecords::variantName(trap);
             const auto key=PeepSceneRecords::toName(name);
@@ -129,12 +132,12 @@ private:
     };
     PeepStockHost(PeepSceneRecords records,b84::motion::StockPeepNeighbor actor,Index local,Index generic,
                   const LevelResources& stage,LiveDoors& doors,ptick::WorldTick& world,const Timings& timing,
-                  pat::Profile profile,std::string_view trigger)
+                  std::optional<pat::Profile> profile,bool microwaveTrigger)
         : records_(std::move(records)), actor_(std::move(actor)), local_(std::move(local)),
           generic_(std::move(generic)), doors_(doors), world_(world), timing_(timing),
           scorer_(stage.tricks), defaultCombo_(stage.layout.angryTime), sofa_(actorId(),*this),
           antenna_(*this), antennaProfile_(std::move(profile)), microwave_(*this),
-          nearMicrowave_(nfh84::peep::RecipeSet::providedArchive,trigger) {}
+          nearMicrowave_(microwaveTrigger) {}
     Id actorId() const noexcept {return records_.find("neighbor")->id;}
     psn::StockPeepJob::Observe observations();
     Job resolve(const psn::Request&);
@@ -146,6 +149,7 @@ private:
         if(animation_)animation_({PeepSceneRecords::toName(name),u"ms",0});
     }
 
+    std::set<std::string,std::less<>> recipes_;
     PeepSceneRecords records_;
     b84::motion::StockPeepNeighbor actor_;
     Index local_,generic_;
@@ -156,7 +160,7 @@ private:
     std::uint32_t defaultCombo_;
     psn::SofaUsage sofa_;
     Antenna antenna_;
-    pat::Profile antennaProfile_;
+    std::optional<pat::Profile> antennaProfile_;
     Microwave microwave_;
     pmw::OnceNear nearMicrowave_;
     std::uint32_t microwaveSafeChecks_=0,microwavePlanChecks_=0,microwaveDispatches_=0;

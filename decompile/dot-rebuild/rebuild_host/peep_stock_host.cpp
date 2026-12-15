@@ -1,5 +1,6 @@
 #include "peep_stock_host.hpp"
 #include "../rebuild_jobs/generic_noise.hpp"
+#include "../rebuild_peep/runtime_contract.hpp"
 #include <exception>
 
 namespace nfh::rebuild {
@@ -43,14 +44,30 @@ std::unique_ptr<PeepStockHost> PeepStockHost::bind(const HostSession& session,Li
         auto generic=nfh84::assets::parseObjectsXml(text(archive.read("generic/objects.xml")));
         auto registry=PeepSceneRecords::build(stage.layout,generic,local);
         auto mover=nm::StockPeepNeighbor::bind(stage.layout,generic,local);
-        auto antenna=pat::bindProvidedProfile(text(archive.read("generic/objects.xml")),
+        auto antenna=pat::bindRuntimeProfile(text(archive.read("generic/objects.xml")),
             text(archive.read("generic/anims.xml")),text(archive.read("level_peep/objects.xml")),
-            text(archive.read("level_peep/anims.xml")),text(archive.read("level_peep/combine.xml")),
-            text(archive.read("level_peep/tricks.xml")),text(archive.read("level_peep/level.xml")));
-        if(!registry || !mover || !antenna)return {};
+            text(archive.read("level_peep/anims.xml")),
+            text(archive.read("level_peep/level.xml")));
+        if(!registry || !mover)return {};
+        const auto optionalXml=[&](const char* path){
+            return archive.contains(path)?text(archive.read(path)):std::string{};
+        };
         auto host=std::unique_ptr<PeepStockHost>(new PeepStockHost(std::move(*registry),std::move(*mover),
-            std::move(local),std::move(generic),stage,doors,world,timing,std::move(*antenna),
-            text(archive.read("level_peep/trigger.xml"))));
+            std::move(local),std::move(generic),stage,doors,world,timing,std::move(antenna),
+            pmw::hasAuthoredTrigger(optionalXml("level_peep/trigger.xml"))));
+        host->recipes_=nfh84::peep::runtimeRecipes(optionalXml("level_peep/combine.xml"));
+        if(!host->antennaProfile_)host->recipes_.erase("lir/twistedantenna");
+        for(const std::string_view product:{"kit/microwavedirty","lir/twistedantenna","kit/binoculars_glue","lir/sofa_fartbag"})
+            if(!nfh84::peep::hasRuntimeReward(stage.tricks,product) ||
+               (product=="lir/twistedantenna" &&
+                std::none_of(stage.tricks.begin(),stage.tricks.end(),[](const auto& t){
+                    return t.name=="lir/twistedantenna" &&
+                           nfh84::config::initializeTrickValues(t).quota==std::array<std::int32_t,4>{20,0,0,0} &&
+                           t.angryTime.value_or(-1)==-1;
+                }))){
+                const auto it=host->recipes_.find(product);
+                if(it!=host->recipes_.end())host->recipes_.erase(it);
+            }
         host->audio_=std::move(audio);
         host->animation_=std::move(animation);
         if(checkedProfile){
@@ -61,7 +78,7 @@ std::unique_ptr<PeepStockHost> PeepStockHost::bind(const HostSession& session,Li
             host->terminal_=b84::rebuild::PeepTerminal::begin(world,*level,timeLimitEnabled);
             if(!host->terminal_)return {};
         }
-        if(!b84::rebuild::attachGenericNoiseWatches(world.scripts(),text(archive.read("generic/trigger.xml"))))
+        if(!b84::rebuild::attachAuthoredGenericNoiseWatches(world.scripts(),optionalXml("generic/trigger.xml")))
             return {};
         return host;
     } catch(const std::exception&) { return {}; }
@@ -298,7 +315,7 @@ PeepStockHost::Job PeepStockHost::Antenna::approach(Id id,const pat::Target& tar
 bool PeepStockHost::Antenna::restoreBase(const pat::Target& target,std::int32_t layer){
     const auto* base=host_.records_.find(pat::base);
     const auto identity=activeTwisted();
-    if(!base || !identity || *identity!=target || layer!=host_.antennaProfile_.restoredLayer() ||
+    if(!base || !identity || *identity!=target || !host_.antennaProfile_ || layer!=host_.antennaProfile_->restoredLayer() ||
        !host_.records_.restoreVariant(PeepSceneRecords::Trap::antenna,base->id,base->incarnation,
                                       target.id,target.incarnation,u"ms",layer))return false;
     host_.postRestoredAnimation(pat::base);
@@ -432,7 +449,10 @@ ptick::WorldTick::ActorRef PeepStockHost::schedule(){
         [this]{return psn::buildFartbagReactionBatch(actorId(),*this,sofa_,scorer_);},
         [this]{return activeObject("lir/sofa");},
         [this](unsigned step)->std::optional<psn::StockPeepJob::ResolvedBranch>{
-            auto plan=pat::prepare(step,actorId(),antennaProfile_,antenna_,scorer_);
+            if(!antennaProfile_)
+                return activeObject(pat::base)==true && step==6 ?
+                    std::optional<psn::StockPeepJob::ResolvedBranch>{{1,6,{}, {}}}:std::nullopt;
+            auto plan=pat::prepare(step,actorId(),*antennaProfile_,antenna_,scorer_);
             if(plan.status==pat::Status::blocked)return {};
             return psn::StockPeepJob::ResolvedBranch{plan.next,plan.resume,plan.scriptTopic,std::move(plan.job)};
         });

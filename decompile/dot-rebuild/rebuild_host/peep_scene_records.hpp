@@ -47,7 +47,8 @@ public:
         }
         for(const std::string_view variant:{"kit/binoculars_glue","lir/sofa_fartbag","lir/twistedantenna","kit/microwavedirty","gey","invsg"}) {
             const auto* def=local.object(variant);
-            if(!def || def->kind!=nfh84::assets::DefKind::object || result.find(variant) ||
+            if(!def)continue; // An absent replacement disables its own install.
+            if(def->kind!=nfh84::assets::DefKind::object || result.find(variant) ||
                !result.add(variant,std::nullopt,std::nullopt,std::nullopt,false,std::nullopt))return std::nullopt;
         }
         for(const auto id:{"neighbor","lir/sofa","kit/binoculars","kit/window"})if(!result.find(id))return std::nullopt;
