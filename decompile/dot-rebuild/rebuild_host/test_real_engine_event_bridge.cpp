@@ -1,4 +1,5 @@
 #include "diagnostic_pointer.hpp"
+#include "world_music_bridge.hpp"
 #include "../rebuild_audio/event_audio.hpp"
 
 #include <algorithm>
@@ -30,11 +31,14 @@ int main(int argc,char** argv){
                 return campaign.drain(s.sceneSerial(),s.soundRequests(),s.data().levelData(),
                                       source->soundSource().get(),play);
             };
-            assert(s.sceneFrame()==0 && drain(true).empty());
+            nfh::b84::audio::WorldMusic music;
+            assert(s.sceneFrame()==0 && drain(true).empty() && !worldMusicTick(music,s));
             s.enableWalkPacer(1000);
             assert(!s.pollWalk(1001) && s.sceneFrame()==0 && drain(true).empty());
             (void)s.pollWalk(1084);
             assert(s.sceneFrame()==1 && !s.soundRequests().empty());
+            const auto first=worldMusicTick(music,s);
+            assert(first && first->track==nfh::b84::audio::MusicTrack::normal && first->transitionMs==500);
             const auto& cue=s.soundRequests().front();
             assert(cue.logicFrame==0 && !cue.event && cue.exactMusic=="music/jingle_levelstart.mp3");
             const auto heard=drain(enabled);
@@ -45,7 +49,12 @@ int main(int argc,char** argv){
             assert(drain(true).empty());
             s.disableWalkPacer();
             assert(!s.pollWalk(6500) && s.sceneFrame()==1 && drain(true).empty());
-            for(unsigned i=0;i<60;++i)s.advanceScene();
+            for(unsigned i=0;i<60;++i){
+                s.advanceScene();
+                const auto message=worldMusicTick(music,s);
+                assert(bool(message)==((s.sceneFrame()-1u)%13u==0u));
+                if(message)assert(message->track==nfh::b84::audio::MusicTrack::normal);
+            }
             const auto& journal=s.soundRequests();
             assert(std::count_if(journal.begin(),journal.end(),[](const auto& r){
                 return r.exactMusic=="music/jingle_levelstart.mp3";})==1);
@@ -57,6 +66,40 @@ int main(int argc,char** argv){
         start("level_sofa",false);
         start("level_peep",true);
         std::cout<<"CAMPAIGN_AUDIO_START_OK normal=3 muted=1 duplicate=0 late=0\n";
+    }
+    {
+        nfh::b84::audio::WorldMusic music;
+        assert(s.openStage("level_peep",true,RunSession::IntroGate::waitForPresentation)==OpenStage::opened);
+        const auto serial=s.sceneSerial();
+        for(unsigned n=1;n<=19;++n){
+            assert(s.pollEpisodeIntro(serial,n*100u) && s.sceneFrame()==n);
+            const auto request=worldMusicTick(music,s);
+            assert(bool(request)==(n==1 || n==14));
+            if(request)assert(request->track==nfh::b84::audio::MusicTrack::normal);
+        }
+        assert(s.acknowledgeEpisodeIntro(serial));
+        for(unsigned n=20;n<=27;++n){
+            s.advanceScene();
+            assert(s.sceneFrame()==n && bool(worldMusicTick(music,s))==(n==27));
+        }
+        assert(std::count_if(s.soundRequests().begin(),s.soundRequests().end(),[](const auto& event){
+            return event.exactMusic=="music/jingle_levelstart.mp3";})==1);
+        std::cout<<"INTRO_MUSIC_OK before=1,14 enabled=27 jingle=1\n";
+    }
+    {
+        nfh::b84::audio::WorldMusic music;
+        assert(s.openStage("level_peep")==OpenStage::opened);
+        auto world=HostMedia::bind(s,data,graphics,sound);
+        assert(world);
+        for(unsigned n=1;n<=53;++n){
+            if(n==40)assert(dispatchDiagnosticPointer(s,*world,{530,407},"",WorldButton::right).result==Result::walk);
+            s.advanceScene();
+            const auto request=worldMusicTick(music,s);
+            assert(bool(request)==((n-1)%13==0));
+            using Track=nfh::b84::audio::MusicTrack;
+            if(request)assert(request->transitionMs==500 && request->track==(n==40?Track::slow:Track::normal));
+        }
+        std::cout<<"REAL_POINTER_MUSIC_OK frames=1,14,27:normal 40:slow 53:normal\n";
     }
     assert(s.openDiagnosticPie()==OpenStage::opened);
     auto media=HostMedia::bind(s,data,graphics,sound);
@@ -72,6 +115,8 @@ int main(int argc,char** argv){
     };
     // These are actual simulated commands and event producers, not a supplied fake journal.
     auto intro=advance(56);
+    nfh::b84::audio::WorldMusic diagnostic;
+    assert(!worldMusicTick(diagnostic,s));
     assert(intro.size()==1 && intro.front().member=="sfx/levelstart.wav" && intro.front().pcm);
     assert(drain().empty());
     assert(dispatchDiagnosticPointer(s,*media,{660,340}).result==Result::action);

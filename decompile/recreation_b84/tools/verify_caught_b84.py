@@ -261,6 +261,36 @@ def world(p):
     p.check(0x47829d, "ff 90 fc 00 00 00")
 
 
+def world_random(p):
+    # World+8c constructor, reseed by imported GetTickCount, vtable slots.
+    p.check(0x43bc07, "8d 8e 8c 00 00 00")
+    p.call(0x43bc12, 0x4198d0)
+    p.check(0x4198d3, "c7 06 24 c6 4d 00")
+    p.call(0x43bce0, 0x4170b0)
+    p.check(0x4170b0, "ff 25 70 c0 4d 00")
+    p.word32(0x4dc070, 0xfb2a8)
+    p.check(0x4fb2aa, b"GetTickCount\0")
+    p.check(0x43bce5, "8b f8 8b 86 8c 00 00 00 8d 8e 8c 00 00 00 57 ff 10")
+    for slot, function in enumerate((0x419700, 0x419740, 0x419870)):
+        p.word32(0x4dc624 + 4*slot, function)
+    # 69069 recurrence; wrap after 624 words, lag 397, in-place twist.
+    p.check(0x419722, "69 f6 cd 0d 01 00")
+    p.check(0x419746, "3d 70 02 00 00")
+    p.check(0x41975a, "68 05 11 00 00")
+    p.check(0x41976f, "8b 9c 8a 34 06 00 00")
+    p.check(0x419784, "8b 3c bd cc 14 50 00")
+    p.check(0x5014cc, "00 00 00 00 df b0 08 99")
+    p.check(0x419795, "81 f9 e3 00 00 00")
+    p.check(0x4197ba, "8b 9c 11 74 fc ff ff")
+    p.check(0x4197fb, "8b b9 30 06 00 00")
+    p.check(0x41983a, "c1 ea 0b 33 ca 8b c1 25 ad 58 3a ff c1 e0 07 33 c8 "
+                      "8b d1 81 e2 8c df ff ff c1 e2 0f 33 ca 8b c1 c1 e8 12 33 c1")
+    # World::random(3) returns the unsigned remainder, not a scaled float.
+    p.word32(0x512d9c, 3)
+    p.check(0x47862e, "8b 0d 9c 2d 51 00 51 8b cd")
+    p.check(0x419870, "8b 01 ff 50 04 33 d2 f7 74 24 04 8b c2 c2 04 00")
+
+
 def presentation(p):
     intern(p, 0x100617c0, 0x100a4ce8, 0x100ce4f0, "gameover")
     intern(p, 0x100617e0, 0x100a3db4, 0x100ce4f4, "timeover")
@@ -464,6 +494,7 @@ def main():
     gfx = PE(args.gfx, "d7365ca2fba834a81648b225dc3c78c77ae0cf480204ccb857dd9626b8a7505f")
     loader = PE(args.loader, "14f4a18e498f14ecdcb928b70ac8b58a03e18a32019416155ff1500d4677866f")
     world(exe)
+    world_random(exe)
     presentation(gfx)
     callbacks(exe)
     duration(loader)

@@ -27,6 +27,7 @@ CASES = {
     "engine_lifecycle": "rebuild_host/test_real_engine_lifecycle.cpp",
     "engine_ui": "rebuild_host/test_episode_ui.cpp",
     "engine_time_limit": "rebuild_host/test_real_engine_time_limit.cpp",
+    "engine_caught": "rebuild_host/test_real_caught_presentation.cpp",
     "engine_camera": "rebuild_scene_render/test_scene_camera.cpp",
     "engine_focus": "rebuild_scene_render/test_camera_focus.cpp",
     "engine_audio": "rebuild_audio/test_event_audio.cpp",
@@ -44,7 +45,7 @@ CASES = {
     "classic_order": "rebuild_host/test_classic_gfx_order.cpp",
 }
 
-EXPLICIT_MEDIA_CASES = {"pie", "pie_glue", "pie_new_tricks", "engine_event_bridge"}
+EXPLICIT_MEDIA_CASES = {"pie", "pie_glue", "pie_new_tricks", "engine_event_bridge", "engine_caught"}
 
 
 def house_variants(directory):

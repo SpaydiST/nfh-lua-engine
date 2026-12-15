@@ -20,6 +20,10 @@ int main(int argc,char** argv){
     assert(lab.availability()==nfh::rebuild::ActorBindStatus::ready && lab.room()=="right");
     assert(!lab.click("left",{999,0}) && !lab.target());
     assert(lab.click("right",{999,900}));
+    // This pack defines mg0..3 but no sn*; rejected sneak must leave the
+    // normal destination and speed mode intact, not invent fallback speeds.
+    assert(!lab.click("right",{5,0},nfh::rebuild::FloorPace::sneak));
+    assert(lab.actor()->mode==nfh::b84::motion::MoveMode::normal);
     assert((lab.target()==nfh::b84::routing::Point{30,12}));
     using nfh::b84::motion::StepStatus;
     bool arrived=false;

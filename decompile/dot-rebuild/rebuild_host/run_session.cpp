@@ -224,9 +224,10 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
         if(hideJob_ && hideJob_->started && hideJob_->poses[0])woody.animation=hideJob_->poses[0];
     } else woody.active=false;
     out.push_back(std::move(woody));
+    if(caught_)caught_->project(out);
     return out;
 }
-OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled) {
+OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,IntroGate gate) {
     static constexpr std::array<std::string_view,3> stages{"level_peep","level_mail","level_sofa"};
     const auto stage=std::find(stages.begin(),stages.end(),id);
     if(!enforceTerminal_ || stage==stages.end())return openStageImpl(id,{},{},{},timeLimitEnabled);
@@ -258,9 +259,30 @@ OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled) {
             return result;
         }
     }
-    const auto result=openStageImpl(id,{},{},std::move(peepProfile),timeLimitEnabled);
+    const auto result=openStageImpl(id,{},{},std::move(peepProfile),timeLimitEnabled,gate);
     if(result==OpenStage::opened)verified=true;
     return result;
+}
+// E:43b238 posts the jingle and show event on the first frame; the frame
+// counter advances at logic cadence, but +88 is still clear. Never poll
+// behaviors, advance actors, or evaluate a terminal result from this path.
+bool RunSession::pollEpisodeIntro(std::uint64_t serial,std::uint32_t now) {
+    if(!pendingIntro_ || serial!=sceneSerial_ || walkWorld_.updates_enabled())return false;
+    if(introPacer_ && !introPacer_->advance_if_due(now,true))return false;
+    if(!introPacer_)introPacer_.emplace(now);
+    SessionTickHost hooks;
+    hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
+    walkWorld_.advance(hooks);
+    return true;
+}
+// E:4417a0: acknowledge exactly once. The caller owns removal of the UI.
+bool RunSession::acknowledgeEpisodeIntro(std::uint64_t serial) {
+    if(!pendingIntro_ || serial!=sceneSerial_)return false;
+    SessionTickHost hooks;
+    if(!walkWorld_.mark_level_ready(hooks))return false;
+    pendingIntro_=false;
+    introPacer_.reset();
+    return true;
 }
 OpenStage RunSession::openDiagnosticPie() {
     const std::string id="level_pie";
@@ -283,7 +305,7 @@ OpenStage RunSession::openDiagnosticPie() {
 }
 OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicSceneRegistry> pieRecords,
                                     std::shared_ptr<PieKitchenPrelude> pieStock,
-                                    std::optional<b84::rebuild::UserData> peepProfile,bool timeLimitEnabled) {
+                                    std::optional<b84::rebuild::UserData> peepProfile,bool timeLimitEnabled,IntroGate gate) {
     std::optional<b84::rebuild::ShowcaseCampaign> nextClassic;
     if(enforceTerminal_ && (id=="level_mail" || id=="level_sofa")){
         try {
@@ -294,12 +316,16 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     const auto result=pieRecords?host_.openResources(id):host_.openStage(id);
     if(result!=OpenStage::opened)return result;
     ++sceneSerial_;
+    pendingIntro_=gate==IntroGate::waitForPresentation;
+    introPacer_.reset();
     walkWorld_=wt::WorldTick{};walker_.reset();pieStock_.reset();pieRecords_=std::move(pieRecords);stock_.reset();mailStock_.reset();sofaStock_.reset();classicIntro_.reset();classicPoses_={};lastWalk_.reset();
+    caught_.reset();
     classicCampaign_.reset();
     if(nextClassic){
         classicCampaign_.emplace(std::move(*nextClassic));
         if(!classicCampaign_->begin(walkWorld_,id,timeLimitEnabled))return OpenStage::invalid_resources;
     }
+    introFocusFrame_.reset();
     intro_pose_.reset();startup_pending_=false;startup_context_normal_=false;
     actor_.reset();bindings_.reset();trace_.clear();activations_.clear();audioRequests_.clear();updates_=0;pacer_.reset();peep_.reset();ark_.reset();door_.reset();
     arkJob_.reset();ledger_.reset();liveTimings_.reset();arkPose_.reset();
@@ -349,7 +375,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
         walker_=std::make_shared<wt::TickActor>(debugActorId);
         walkWorld_.append_actor(walker_);
         SessionTickHost hooks;
-        walkWorld_.mark_level_ready(hooks);
+        if(!pendingIntro_)walkWorld_.mark_level_ready(hooks);
     } else {
         startup_pending_=armVerifiedIntro() || armClassicIntro();
     }
@@ -416,6 +442,7 @@ bool RunSession::armVerifiedIntro() {
     hooks.emit=[this](boot::Signal event,wt::EntityId id){
         if(id==debugActorId && event==boot::Signal::normal_world_context) startup_context_normal_=true;
         if(id==debugActorId && event==boot::Signal::event_sfx_5)captureAudio(5u);
+        if(id==debugActorId && event==boot::Signal::actor_message_4e7990_flag_0)introFocusFrame_=sceneFrame();
     };
     if(!boot::install_peep_woody_intro(actor->jobs,debugActorId,
         {boot::RoomEvidence::exact_name_absent,true,true,true},std::move(hooks),liveTimings_->woody))return false;
@@ -423,7 +450,7 @@ bool RunSession::armVerifiedIntro() {
     walker_=std::move(actor);
     walkWorld_.append_actor(walker_);
     SessionTickHost host(&intro_pose_);
-    walkWorld_.mark_level_ready(host);
+    if(!pendingIntro_)walkWorld_.mark_level_ready(host);
     return true;
 }
 bool RunSession::armClassicIntro(){
@@ -448,6 +475,7 @@ bool RunSession::armClassicIntro(){
         if(id!=debugActorId)return;
         if(event==boot::Signal::normal_world_context)startup_context_normal_=true;
         if(event==boot::Signal::event_sfx_5)captureAudio(5u);
+        if(event==boot::Signal::actor_message_4e7990_flag_0)introFocusFrame_=sceneFrame();
     };
     if(!bound->install(walker->jobs,debugActorId,true,std::move(hooks)))return false;
     classicPoses_={u"ms2",u"ms",u"ms"};
@@ -461,7 +489,7 @@ bool RunSession::armClassicIntro(){
     walker_=std::move(walker);
     walkWorld_.append_actor(walker_);
     SessionTickHost host;
-    walkWorld_.mark_level_ready(host);
+    if(!pendingIntro_)walkWorld_.mark_level_ready(host);
     return true;
 }
 void RunSession::loadClassicHideout(){
@@ -625,10 +653,10 @@ void RunSession::finishVerifiedIntro() {
         actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,"woody",pose);
     } catch (const std::exception&) { actor_.reset(); }
 }
-bool RunSession::clickWalk(b84::routing::Point p) {
+bool RunSession::clickWalk(b84::routing::Point p,FloorPace pace) {
     if(commandPending())return false;
     const auto* room=host_.observedRoom();
-    if(!actor_||!room||!actor_->click(room->name,p))return false;
+    if(!actor_||!room||!actor_->click(room->name,p,pace))return false;
     queueWalkJob();
     append(TraceKind::path_request,actor_->target());
     return true;
@@ -1125,8 +1153,20 @@ std::optional<b84::motion::MotionTick> RunSession::advanceWalkOnce() {
     return advanceScene();
 }
 std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
-    if(!walkWorld_.updates_enabled() || terminalReport())return std::nullopt;
+    if(!walkWorld_.updates_enabled() || resultReady())return std::nullopt;
     lastWalk_.reset();
+    if(caught_){
+        if(!caught_->delivered()){
+            // GameOverAnimMsg is consumed at the next input drain. The
+            // old actor continuations must not commit inventory or score.
+            captureAudio(std::nullopt,terminalReport()->notice.musicCue);
+            door_.reset();arkJob_.reset();classicBox_.reset();combineJob_.reset();
+            classicInstall_.reset();hideJob_.reset();
+        }
+        walkWorld_.advance(*caught_);
+        if(caught_->finished())captureAudio(6u);
+        return std::nullopt;
+    }
     const auto* classic=classicIntro_ && startup_pending_?&classicIntro_->transition():nullptr;
     SessionTickHost hooks(startup_pending_?&intro_pose_:nullptr,
         classic?&classicPoses_:door_?&door_->poses:arkJob_?&arkJob_->poses:
@@ -1156,11 +1196,19 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
         hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
     walkWorld_.advance(hooks);
-    // This host presents the result immediately, rather than replaying
-    // the original GameOverAnim. Queue its authored cue once at that
-    // boundary. The terminal guard above prevents playback on later polls.
-    if(const auto* report=terminalReport();report && !report->notice.musicCue.empty())
-        captureAudio(std::nullopt,report->notice.musicCue);
+    if(const auto* report=terminalReport()){
+        if(report->notice.mode==nfh84::rules::Mode::caught && !startup_pending_ && host_.active()){
+            try {
+                caught_=CaughtPresentation::prepare(walkWorld_,host_.levelData(),host_.activeId(),
+                    host_.active()->layout,drawRecords(),caughtRandom_,
+                    [this](const auto& packet){captureAnimation(packet);});
+            } catch(const std::exception&) {
+                // Incomplete custom media cannot leave a finished run locked in play.
+                caught_.reset();
+            }
+        }
+        if(!caught_ && !report->notice.musicCue.empty())captureAudio(std::nullopt,report->notice.musicCue);
+    }
     if(door_ && walker_->jobs.size()==0)door_.reset();
     if(arkJob_ && walker_->jobs.size()==0)arkJob_.reset();
     if(classicBox_ && walker_->jobs.size()==0)classicBox_.reset();
@@ -1168,6 +1216,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
     if(startup_pending_ && walker_->jobs.size()==0) finishVerifiedIntro();
+    if(terminalReport() && actor_)actor_->cancelFloorSneak();
     auto result=lastWalk_;
     if(result) {
         if(updates_<std::numeric_limits<std::uint64_t>::max())++updates_;

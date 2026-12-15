@@ -1,5 +1,6 @@
 #include "background_music.hpp"
 #include "music_decode.hpp"
+#include "music_blend.hpp"
 #include "../rebuild_bnd/media_archives.hpp"
 #include <algorithm>
 #include <utility>
@@ -18,51 +19,97 @@ namespace {
 constexpr std::size_t maxPcm=40u<<20;
 
 #ifdef _WIN32
+// Each device owns its headers and immutable submitted buffers at stable
+// addresses. No direct writes to device-wide volume. Queue the successor
+// paused first: a device/position failure must not discard the old loop.
+struct WaveStream {
+    HWAVEOUT device{};
+    WAVEHDR headers[3]{};
+    unsigned prepared=0;
+    detail::MusicBuffer buffer;
+
+    explicit WaveStream(MusicBackend::Cue&& input):buffer(std::move(input)) {}
+    ~WaveStream() {
+        if(!device)return;
+        waveOutReset(device);
+        while(prepared)waveOutUnprepareHeader(device,&headers[--prepared],sizeof(WAVEHDR));
+        waveOutClose(device);
+    }
+    WaveStream(const WaveStream&)=delete;
+    WaveStream& operator=(const WaveStream&)=delete;
+    bool openPaused() {
+        WAVEFORMATEX fmt{};
+        fmt.wFormatTag=WAVE_FORMAT_PCM;
+        fmt.nChannels=buffer.cue.pcm.channels;
+        fmt.wBitsPerSample=16;
+        fmt.nSamplesPerSec=buffer.cue.pcm.frames_per_second;
+        fmt.nBlockAlign=static_cast<WORD>(buffer.stride());
+        fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
+        return waveOutOpen(&device,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)==MMSYSERR_NOERROR &&
+               setPaused(true);
+    }
+    bool setPaused(bool value) noexcept {
+        return (value?waveOutPause(device):waveOutRestart(device))==MMSYSERR_NOERROR;
+    }
+    std::optional<std::uint64_t> position() const noexcept {
+        MMTIME cursor{};
+        cursor.wType=TIME_SAMPLES;
+        if(waveOutGetPosition(device,&cursor,sizeof(cursor))!=MMSYSERR_NOERROR)return {};
+        if(cursor.wType==TIME_SAMPLES)return cursor.u.sample;
+        if(cursor.wType==TIME_BYTES)return cursor.u.cb/buffer.stride();
+        if(cursor.wType==TIME_MS)
+            return std::uint64_t{cursor.u.ms}*buffer.cue.pcm.frames_per_second/1000u;
+        return {};
+    }
+    bool submit(std::uint8_t* bytes,std::size_t n,DWORD flags) {
+        auto& header=headers[prepared];
+        header.lpData=reinterpret_cast<LPSTR>(bytes);
+        header.dwBufferLength=static_cast<DWORD>(n);
+        if(waveOutPrepareHeader(device,&header,sizeof(header))!=MMSYSERR_NOERROR)return false;
+        ++prepared;
+        header.dwFlags|=flags;
+        if(flags&WHDR_BEGINLOOP)header.dwLoops=0xffffffffu;
+        return waveOutWrite(device,&header,sizeof(header))==MMSYSERR_NOERROR;
+    }
+    bool enqueue() {
+        auto& lead=buffer.bridge;
+        if(!lead.empty() && !submit(lead.data(),lead.size(),0))return false;
+        const auto cut=buffer.loopStart();
+        auto& pcm=buffer.cue.bytes;
+        if(!submit(pcm.data()+cut,pcm.size()-cut,WHDR_BEGINLOOP|(cut?0u:WHDR_ENDLOOP)))return false;
+        return !cut || submit(pcm.data(),cut,WHDR_ENDLOOP);
+    }
+};
+
 class WaveLoop final : public MusicBackend {
-    HWAVEOUT device_{};
-    WAVEHDR header_{};
-    bool prepared_=false;
-    std::optional<Cue> cue_;
+    std::unique_ptr<WaveStream> live_;
 public:
-    ~WaveLoop() override {stop();}
     std::optional<Cue> decode(const bnd::Bytes& data,const MusicFrames& frames,
                               const std::atomic<bool>& cancel) override {
         return detail::decode_music(data,frames,maxPcm,&cancel);
     }
-    bool loop(Cue&& cue,bool paused) override {
-        stop();
-        WAVEFORMATEX fmt{};
-        fmt.wFormatTag=WAVE_FORMAT_PCM;
-        fmt.nChannels=cue.pcm.channels;
-        fmt.wBitsPerSample=16;
-        fmt.nSamplesPerSec=cue.pcm.frames_per_second;
-        fmt.nBlockAlign=static_cast<WORD>(fmt.nChannels*2);
-        fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
-        if (waveOutOpen(&device_,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR) return false;
-        cue_.emplace(std::move(cue));
-        header_.lpData=reinterpret_cast<LPSTR>(cue_->bytes.data());
-        header_.dwBufferLength=static_cast<DWORD>(cue_->bytes.size());
-        if (waveOutPrepareHeader(device_,&header_,sizeof(header_))!=MMSYSERR_NOERROR) return false;
-        prepared_=true;
-        header_.dwFlags|=WHDR_BEGINLOOP|WHDR_ENDLOOP;
-        header_.dwLoops=0xffffffffu;
-        if (paused && !setPaused(true)) return false;
-        return waveOutWrite(device_,&header_,sizeof(header_))==MMSYSERR_NOERROR;
+    bool loop(Cue&& cue,bool paused,std::uint32_t transitionMs) override {
+        auto next=std::make_unique<WaveStream>(std::move(cue));
+        if(!next->openPaused())return false;
+        if(live_ && transitionMs){
+            const auto cursor=live_->position();
+            if(!cursor || !next->buffer.follow(live_->buffer,*cursor,transitionMs))return false;
+        }
+        if(!next->enqueue())return false;
+        if(!paused){
+            if(live_ && !live_->setPaused(true))return false;
+            if(!next->setPaused(false)){
+                if(live_)live_->setPaused(false);
+                return false;
+            }
+        }
+        live_=std::move(next);
+        return true;
     }
     bool setPaused(bool paused) noexcept override {
-        return device_ && (paused?waveOutPause(device_):waveOutRestart(device_))==MMSYSERR_NOERROR;
+        return live_ && live_->setPaused(paused);
     }
-    void stop() noexcept override {
-        if (device_) {
-            waveOutReset(device_);
-            if (prepared_) waveOutUnprepareHeader(device_,&header_,sizeof(header_));
-            waveOutClose(device_);
-        }
-        device_=nullptr;
-        prepared_=false;
-        header_={};
-        cue_.reset();
-    }
+    void stop() noexcept override {live_.reset();}
 };
 #endif
 
@@ -111,10 +158,17 @@ BackgroundMusic::BackgroundMusic() {
 BackgroundMusic::BackgroundMusic(std::unique_ptr<MusicBackend> sink):sink_(std::move(sink)) {}
 BackgroundMusic::~BackgroundMusic(){stop();}
 
-void BackgroundMusic::stop() noexcept {
+void BackgroundMusic::cancelDecode() noexcept {
     cancel_=true;
     if (worker_.joinable()) worker_.join();
+    pending_=false;
+    target_={};
+}
+
+void BackgroundMusic::stop() noexcept {
+    cancelDecode();
     if (sink_) sink_->stop();
+    accepted_={};
     paused_=false;
     state_=MusicState::stopped;
 }
@@ -130,11 +184,29 @@ bool BackgroundMusic::start(MusicTrack track,const std::filesystem::path& data,
     const auto source=bnd::open_media(bnd::MediaRole::sound,data,overrideFile);
     return queue(track,source.get(),binding,paused);
 }
+bool BackgroundMusic::accepted(MusicTrack track,std::uint32_t binding) {
+    std::lock_guard<std::mutex> lock(device_);
+    return accepted_==Key{track,music_member(track,binding)};
+}
+
+bool BackgroundMusic::request(MusicMessage msg,const bnd::Archive* archive,std::uint32_t binding) {
+    if(!msg.track){stop();return true;}
+    const Key name{*msg.track,music_member(*msg.track,binding)};
+    if(target_==name && pending_)return true;
+    cancelDecode();
+    if(accepted_==name)return true;
+    return queue(*msg.track,archive,binding,!accepted_ || paused_,msg.transitionMs);
+}
+
 bool BackgroundMusic::queue(MusicTrack track,const bnd::Archive* archive,
-                            std::uint32_t binding,bool paused) {
+                            std::uint32_t binding,bool paused,std::uint32_t transitionMs) {
     // Own only compressed bytes. The Win32 host may destroy/rebind the BND
     // and its entire scene as soon as start() returns.
-    const auto fail=[this](MusicState status){state_=status;return false;};
+    const auto fail=[this](MusicState status){
+        if(!accepted_)state_=status;
+        pending_=false;
+        return false;
+    };
     if (!archive) return fail(MusicState::missing_archive);
     if (!sink_) return fail(MusicState::unavailable);
     const auto logical=music_member(track,binding);
@@ -151,32 +223,37 @@ bool BackgroundMusic::queue(MusicTrack track,const bnd::Archive* archive,
         return fail(MusicState::invalid_track);
     paused_=paused;
     cancel_=false;
-    state_=MusicState::loading;
+    target_=Key{track,logical};
+    pending_=true;
+    if(!accepted_)state_=MusicState::loading;
     try {
-        worker_=std::thread(&BackgroundMusic::prepare,this,std::move(bytes),*info);
+        worker_=std::thread(&BackgroundMusic::prepare,this,std::move(bytes),*info,transitionMs);
     } catch (const std::system_error&) {return fail(MusicState::output_error);}
     return true;
 }
 
-void BackgroundMusic::prepare(bnd::Bytes bytes,MusicFrames frames) noexcept {
+void BackgroundMusic::prepare(bnd::Bytes bytes,MusicFrames frames,std::uint32_t transitionMs) noexcept {
+    std::optional<MusicBackend::Cue> cue;
     try {
-        auto cue=sink_->decode(bytes,frames,cancel_);
-        if (cancel_) return;
-        if (!cue || !mixBed(*cue,frames,cancel_)) {
-            state_=MusicState::decoder_error;
-            return;
-        }
-        std::lock_guard<std::mutex> lock(device_);
-        if (cancel_) return;
-        if (sink_->loop(std::move(*cue),paused_)) state_=paused_?MusicState::paused:MusicState::playing;
-        else {
-            sink_->stop();
-            state_=MusicState::output_error;
-        }
-    } catch (const std::exception&) {
-        sink_->stop();
-        state_=MusicState::decoder_error;
+        cue=sink_->decode(bytes,frames,cancel_);
+        if(cue && !mixBed(*cue,frames,cancel_))cue.reset();
+    } catch (const std::exception&) {cue.reset();}
+    std::lock_guard<std::mutex> lock(device_);
+    if(cancel_)return;
+    bool installed=false;
+    if(cue) {
+        try {
+            installed=sink_->loop(std::move(*cue),paused_,transitionMs);
+        } catch(const std::exception&) {installed=false;}
     }
+    if(installed){
+        accepted_=target_;
+        state_=paused_?MusicState::paused:MusicState::playing;
+    }else if(!accepted_){
+        sink_->stop();
+        state_=cue?MusicState::output_error:MusicState::decoder_error;
+    }
+    pending_=false;
 }
 
 bool BackgroundMusic::setPaused(bool paused) {
@@ -189,6 +266,9 @@ bool BackgroundMusic::setPaused(bool paused) {
     if (current==MusicState::loading) return true;
     if (!sink_->setPaused(paused_)) {
         sink_->stop();
+        accepted_={};
+        cancel_=true;
+        pending_=false;
         state_=MusicState::output_error;
         return false;
     }

@@ -75,10 +75,26 @@ ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
                         std::move(selected->table),std::nullopt});
     status_=ActorBindStatus::ready;
 }
-bool ActorLab::click(std::string_view name,b84::routing::Point roomLocal) {
+bool ActorLab::click(std::string_view name,b84::routing::Point roomLocal,FloorPace pace) {
     if(!live_||name!=live_->room)return false;
+    if(pace==FloorPace::sneak){
+        // Resolve before replacing the old leg; never fake a slow walk or
+        // discard a working destination if this pack lacks sneak speeds.
+        for(const auto* anim:{"sn0","sn1","sn2","sn3"}){
+            const auto speed=live_->speeds.lookup(anim);
+            if(!speed || speed->speed<=0)return false;
+        }
+    }
+    cancelFloorSneak();
+    live_->pace=pace;
     live_->pending.emplace(b84::motion::WalkStep{b84::motion::projectRoomClick(live_->path,roomLocal)});
     return true;
+}
+void ActorLab::cancelFloorSneak() noexcept {
+    if(!live_ || live_->pace!=FloorPace::sneak)return;
+    live_->actor.mode=b84::motion::MoveMode::normal;
+    live_->pace=FloorPace::walk;
+    live_->pending.reset();
 }
 bool ActorLab::walkToContact(const b84::motion::AuthoredApproach& contact) {
     if(!live_ || live_->room!=contact.room || live_->pending)return false;
@@ -96,10 +112,16 @@ bool ActorLab::walkToEdge(std::string_view name,bool right) {
 }
 std::optional<b84::motion::MotionTick> ActorLab::step() {
     if(!live_||!live_->pending)return std::nullopt;
+    // 0x472ec0: mode 1 starts with the job, not with the release.
+    if(live_->pending->first_update && !live_->actor.paused && live_->pace==FloorPace::sneak)
+        live_->actor.mode=b84::motion::MoveMode::sneak;
     auto result=b84::motion::tickWalkStep(live_->actor,*live_->pending,live_->path,live_->speeds);
     if(result.status==b84::motion::StepStatus::arrived ||
        result.status==b84::motion::StepStatus::missing_speed ||
-       result.status==b84::motion::StepStatus::invalid_mode) live_->pending.reset();
+       result.status==b84::motion::StepStatus::invalid_mode) {
+        cancelFloorSneak(); // 0x472cb0: normal again, even on interruption.
+        live_->pending.reset();
+    }
     return result;
 }
 }

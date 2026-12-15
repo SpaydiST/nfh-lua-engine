@@ -38,11 +38,103 @@ void click(RunSession& s,const HostMedia& m,PointI p,std::string_view object,
     assert(!dispatchDiagnosticAction(s,*row));
     drain(s);
 }
+void releaseGate(){
+    LeftWorldReleaseGate gate;
+    assert(!gate.accept(11,499,500));      // constructor zero, not a "first click" exception
+    assert(gate.accept(11,500,500));
+    assert(!gate.accept(11,999,500));
+    assert(gate.accept(11,1000,500));      // equality; reject didn't re-arm
+    assert(gate.accept(12,1010,500));      // new episode, same window
+    assert(gate.accept(12,1050,40));       // current user setting, not a cached constant
+    assert(gate.accept(12,0xfffffffeu,3));
+    assert(gate.accept(12,0xffffffffu,3)); // 32-bit sum wraps to 1, elapsed is only 1
+    assert(!gate.accept(12,1,3));
+    assert(gate.accept(12,2,3));
+    constexpr auto left=floorMove({-34,76},WorldButton::left);
+    constexpr auto right=floorMove({530,407},WorldButton::right);
+    static_assert(left.roomLocal==nfh::b84::routing::Point{-34,0} && left.pace==FloorPace::walk);
+    static_assert(right.roomLocal==nfh::b84::routing::Point{530,0} && right.pace==FloorPace::sneak);
+}
+
+void floorSneak(const std::filesystem::path& data){
+    using Pace=nfh::b84::motion::MoveMode;
+    using Result=DiagnosticPointerResult;
+    using Step=nfh::b84::motion::StepStatus;
+    RunSession s(data,true);
+    assert(s.openStage("level_peep")==OpenStage::opened);
+    auto media=HostMedia::bind(s,data);
+    assert(media);
+    const auto right=[&](PointI p,std::string_view item=""){
+        return dispatchDiagnosticPointer(s,*media,p,item,WorldButton::right).result;
+    };
+    const auto live=[&]()->const auto&{return *s.actor()->actor();};
+    assert(right({530,420})==Result::unavailable);
+    tick(s,33);
+    assert(right({530,420},"egg")==Result::fallback);
+    assert(right({250,330})==Result::fallback && !s.doorCommandPending()); // no accidental door use
+    assert(right({450,380})==Result::fallback); // wall
+    assert(!s.actor()->target() && live().mode==Pace::normal);
+    assert(right({530,407})==Result::walk);
+    assert((s.actor()->target()==nfh::b84::routing::Point{530,420}));
+    assert(live().mode==Pace::normal); // not before first job tick
+    const auto clip=[&](const char* name){
+        auto update=media->synchronize(scene_media::Alpha::straight);
+        assert(update && *update);
+        std::uint8_t pixel[4]{};
+        const auto pass=media->draw({true,{0,0},{1,1},{pixel,sizeof pixel,0,4},{0,0,1,1}});
+        assert(pass && *pass);
+        const auto it=std::find_if(pass->frames.begin(),pass->frames.end(),
+            [](const auto& f){return f.instance=="woody";});
+        assert(it!=pass->frames.end() && it->frame && it->frame->clip==name);
+        if(media->hasGraphicsArchive())assert(it->queued && it->media==scene_media::MediaError::none);
+    };
+    // These are the supplied mod's actual speeds, not inferred stock constants.
+    auto step=s.advanceScene();
+    assert(step && !step->noise && live().mode==Pace::sneak && live().location.position.y==420);
+    clip("sn2");
+    step=s.advanceScene();
+    assert(step && !step->noise && live().mode==Pace::sneak && live().location.position.x==479);
+    clip("sn1");
+    step=s.advanceScene();
+    assert(step && step->status==Step::arrived && !step->noise && live().location.position.x==530);
+    assert(!s.actor()->target() && live().mode==Pace::normal);
+    clip("ms1");
+    assert(right({280,420})==Result::walk);
+    step=s.advanceScene();
+    assert(step && !step->noise && live().mode==Pace::sneak && live().location.position.x==415);
+    clip("sn3");
+    assert(dispatchDiagnosticPointer(s,*media,{530,420}).result==DiagnosticPointerResult::walk);
+    assert(live().mode==Pace::normal);
+    step=s.advanceScene();
+    assert(step && step->noise==1 && live().location.position.x==432);
+    clip("mg1");
+    assert(right({280,420})==Result::walk);
+    step=s.advanceScene();
+    assert(step && !step->noise && live().mode==Pace::sneak);
+    assert(s.openStage("level_peep")==OpenStage::opened);
+    assert(right({530,420})==Result::unavailable);
+    tick(s,33);
+    assert(live().mode==Pace::normal && !s.actor()->target());
+    // Trigger a real terminal event on an in-progress leg, with no writes.
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    tick(s,56);
+    while(!s.terminalReport() && s.sceneFrame()<3601){
+        const int to=live().location.position.x>=470?100:840;
+        assert(s.clickWalk({to,420},FloorPace::sneak));
+        s.advanceScene();
+    }
+    assert(s.terminalReport() && live().mode==Pace::normal && !s.actor()->target());
+    assert(!s.clickWalk({100,420},FloorPace::sneak));
+    std::cout<<"FLOOR_SNEAK_OK sn2,sn1,sn3,ms1,mg1 release,noise,retarget,restart,terminal="<<s.sceneFrame()<<'\n';
+}
+
 }
 
 int main(int argc,char** argv){
     if(argc!=2)return 2;
     const std::filesystem::path data(argv[1]);
+    releaseGate();
+    floorSneak(data);
     RunSession s(data,true);
     assert(s.openStage("level_peep")==OpenStage::opened);
     auto peep=HostMedia::bind(s,data);
@@ -87,6 +179,9 @@ int main(int argc,char** argv){
     // Take and exact use-with routed through the same coordinate/action path as Win32.
     click(s,*mail,{660,340},"anc/ark",DiagnosticActionKind::take);
     assert(s.heldItem("mousetrap")==1);
+    assert(dispatchDiagnosticPointer(s,*mail,{880,330},"mousetrap",WorldButton::right).result
+           ==DiagnosticPointerResult::fallback);
+    assert(!s.combineCommandPending() && s.heldItem("mousetrap")==1);
     assert(!diagnosticClickAction(s,"anc/mailbox"));
     assert(!diagnosticClickAction(s,"anc/mailbox","marker"));
     click(s,*mail,{880,330},"anc/mailbox",DiagnosticActionKind::combine,"mousetrap");

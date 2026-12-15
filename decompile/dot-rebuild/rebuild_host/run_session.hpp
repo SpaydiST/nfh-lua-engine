@@ -1,5 +1,6 @@
 #pragma once
 #include "actor_lab.hpp"
+#include "caught_presentation.hpp"
 #include "host_session.hpp"
 #include "scene_bindings.hpp"
 #include "door_pair.hpp"
@@ -52,14 +53,24 @@ public:
     RunSession& operator=(const RunSession&) = delete;
 
     const HostSession& data() const noexcept { return host_; }
-    const ActorLab* actor() const noexcept { return actor_&&!inDoorPair()?&*actor_:nullptr; }
+    const ActorLab* actor() const noexcept {
+        if(caught_ && caught_->delivered())return &caught_->player();
+        return actor_&&!inDoorPair()?&*actor_:nullptr;
+    }
     const SceneBindings* bindings() const noexcept { return bindings_?&*bindings_:nullptr; }
     const std::vector<TraceRow>& trace() const noexcept { return trace_; }
     const std::vector<SceneActivation>& activations() const noexcept {return activations_;}
     const std::vector<SceneSoundRequest>& soundRequests() const noexcept {return audioRequests_;}
     // Frozen logical data; neither composes pixels nor advances a frame clock.
     std::vector<PeepSceneRecords::Record> drawRecords() const;
-    OpenStage openStage(const std::string& id,bool timeLimitEnabled=true);
+    // Only the visual host waits for a GUI acknowledgment. Offline callers
+    // and isolated probes have no GUI and continue to start already ready.
+    enum class IntroGate { immediate, waitForPresentation };
+    OpenStage openStage(const std::string& id,bool timeLimitEnabled=true,
+                        IntroGate gate=IntroGate::immediate);
+    bool episodeIntroPending() const noexcept {return pendingIntro_;}
+    bool pollEpisodeIntro(std::uint64_t serial,std::uint32_t now);
+    bool acknowledgeEpisodeIntro(std::uint64_t serial);
     // Explicit isolated build slice. Never adds a campaign row or writes a score.
     OpenStage openDiagnosticPie();
     bool isPieDiagnostic() const noexcept {return pieRecords_.has_value();}
@@ -67,7 +78,7 @@ public:
         return pieStock_?std::optional{pieStock_->observation()}:std::nullopt;
     }
     bool inspectRoom(const std::string& name) { return !commandPending() && host_.inspectRoom(name); }
-    bool clickWalk(b84::routing::Point);
+    bool clickWalk(b84::routing::Point,FloorPace pace=FloorPace::walk);
     bool edgeWalk(bool right);
     bool walkToInteraction(std::string_view object);
     // Developer named command for the single-actor, verified Peep profile.
@@ -117,6 +128,13 @@ public:
     const b84::rebuild::PeepTerminalReport* terminalReport() const noexcept {
         return stock_?stock_->terminalReport():classicCampaign_?classicCampaign_->report():nullptr;
     }
+    // The logical report blocks input immediately. Only the second terminal
+    // boundary permits stopping the world and presenting the result dialog.
+    bool resultReady() const noexcept {return terminalReport() && (!caught_ || caught_->finished());}
+    bool caughtPresentationActive() const noexcept {
+        return caught_ && caught_->delivered() && !caught_->finished();
+    }
+    void seedPresentation(std::uint32_t seed) noexcept {if(!caught_)caughtRandom_.seed(seed);}
     std::optional<b84::motion::MotionTick> advanceWalkOnce();
     // Advance a ready world, even while the player has no queued jobs.
     // A logic tick need not emit a player movement receipt.
@@ -124,11 +142,16 @@ public:
     void enableWalkPacer(std::uint32_t now) { pacer_.emplace(now); }
     void disableWalkPacer() noexcept { pacer_.reset(); }
     bool walkPacerEnabled() const noexcept { return pacer_.has_value(); }
+    std::uint32_t pendingWalkMs(std::uint32_t now) const noexcept {
+        return pacer_?pacer_->pending_ms(now):1u;
+    }
     const b84::rebuild::tick::TimerState& sceneTimers() const noexcept { return walkWorld_.timers(); }
     std::uint32_t sceneFrame() const noexcept { return walkWorld_.frame(); }
     const b84::rebuild::ScriptQueue& scriptQueue() const noexcept { return walkWorld_.scripts(); }
     std::uint64_t sceneSerial() const noexcept {return sceneSerial_;}
     bool startupPending() const noexcept { return startup_pending_; }
+    // One 0x4e7990 non-snap packet at its actual enabled intro tick.
+    std::optional<std::uint32_t> introFocusFrame() const noexcept { return introFocusFrame_; }
     std::optional<b84::rebuild::startup::ClassicIntroSnapshot> classicWoody() const {
         return classicIntro_?std::optional{classicIntro_->snapshot()}:std::nullopt;
     }
@@ -165,7 +188,10 @@ private:
     std::array<bool,3> verifiedStageBindings_{};
     OpenStage openStageImpl(const std::string& id,std::optional<ClassicSceneRegistry> pieRecords,
                             std::shared_ptr<PieKitchenPrelude> pieStock={},
-                            std::optional<b84::rebuild::UserData> peepProfile={},bool timeLimitEnabled=true);
+                            std::optional<b84::rebuild::UserData> peepProfile={},bool timeLimitEnabled=true,
+                            IntroGate gate=IntroGate::immediate);
+    bool pendingIntro_=false;
+    std::optional<b84::rebuild::tick::LogicPacer> introPacer_;
     HostSession host_;
     std::optional<ClassicSceneRegistry> pieRecords_;
     std::shared_ptr<PieKitchenPrelude> pieStock_;
@@ -257,10 +283,13 @@ private:
     std::unique_ptr<SofaStockHost> sofaStock_;
     std::optional<b84::rebuild::startup::ClassicWoodyIntro> classicIntro_;
     std::array<door_timing::Name,3> classicPoses_;
+    b84::rebuild::tick::WorldRandom caughtRandom_;
+    std::unique_ptr<CaughtPresentation> caught_;
     b84::rebuild::tick::WorldTick walkWorld_;
     b84::rebuild::tick::WorldTick::ActorRef walker_;
     std::optional<b84::motion::MotionTick> lastWalk_;
     b84::rebuild::timing::Name intro_pose_;
+    std::optional<std::uint32_t> introFocusFrame_;
     bool startup_pending_=false;
     bool startup_context_normal_=false;
     bool armVerifiedIntro();

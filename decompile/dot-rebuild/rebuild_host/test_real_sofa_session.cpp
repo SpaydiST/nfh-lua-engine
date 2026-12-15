@@ -251,8 +251,9 @@ void caughtBeforeSawCommit(const fs::path& data){
     run.tick();
     assert(s.terminalReport() && s.terminalReport()->notice.mode==Mode::caught && s.sceneFrame()==399);
     assert(!s.advanceScene() && s.heldItem("saw")==1 && s.activeSofaObject("lir/sofa")==true);
+    assert(s.caughtPresentationActive() && !s.resultReady());
     assert(!s.activeSofaObject("lir/sofa_broken").value_or(false) && !s.sofaNeighbor()->points);
-    // Discard the frozen world, including its still-live action and noise.
+    // Restart during the ending: no stale action, noise or end job survives.
     assert(s.openStage("level_sofa")==OpenStage::opened && s.sofaNeighbor() && !s.terminalReport());
     assert(s.scriptQueue().sorted().empty() && s.scriptQueue().pending().empty() &&
            s.scriptQueue().watches().size()==3 && !s.combineCommandPending() && !s.heldItem("saw"));

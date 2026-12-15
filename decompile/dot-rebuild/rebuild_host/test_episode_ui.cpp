@@ -1,3 +1,4 @@
+#include "display_options.hpp"
 #include "episode_snapshot.hpp"
 #include "diagnostic_pointer.hpp"
 #include "../rebuild_scene_render/scene_camera.hpp"
@@ -17,7 +18,133 @@ namespace {
 bool has(const ui::Frame& f,const std::string& value) {
     return std::any_of(f.labels.begin(),f.labels.end(),[&](const auto& row){return row.text==value;});
 }
+void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
+    using Intro=ui::EpisodeIntro;
+    using Phase=ui::IntroClock::Phase;
+    // Exact native integer interpolation, not floating-point lerp or easing.
+    const auto at=[](unsigned t){return Intro::sample(t,510,283,358,207);};
+    assert(at(0).publisher.x==145 && at(0).publisher.y==50 && at(0).presents.y==333);
+    assert(at(2500).logo.x==-358 && at(2750).logo.x==-69 && at(3000).logo.x==221);
+    assert(at(2750).publisher.y==-141 && at(3000).publisher.y==-333 && at(3000).presents.y==-50);
+    assert(at(5000).title.x==-800 && at(5250).title.x==-400 && at(5250).in.x==400);
+    assert(at(5500).title.x==0 && at(7000).in.x==0 && at(7250).in.x==-400);
+    assert(at(7500).title.x==800 && at(7500).in.x==-800 && at(7750).logo.y==-53);
+    assert(at(8000).logo.y==-207 && at(10000).logo.y==-207);
+    for(auto key:{9,0x12,0x11,0xa2,0xa3,0xa0,0xa1,0x10,0x5b,0x5c,0x14,0xa4,0xa5,0x90})
+        assert(!Intro::skipKey(key));
+    assert(Intro::skipKey(13) && Intro::skipKey(27) && Intro::skipKey(32));
+    assert(!Intro::skipMouse(1,1) && !Intro::skipMouse(0,2) && Intro::skipMouse(0,1));
+    RunSession session(data,true);
+    const auto& catalog=session.data().catalog();
+    ui::State u;
+    const std::vector<std::uint8_t> world(ui::width*ui::worldHeight*4,84);
+    const auto paint=[&]() -> const ui::Frame& {
+        return screen.render(u,catalog,ui::snapshot(u,session,""),world);
+    };
+    assert(!screen.prepareEpisodeIntro("../bad"));
+    for(const auto& row:std::array<std::pair<std::string,std::string>,3>{{
+            {"level_peep","Job Effect"},{"level_mail","Birthday surprises"},{"level_sofa","TV afternoon"}}}){
+        assert(screen.prepareEpisodeIntro(row.first));
+        u.intro={};u.change(Page::loading);
+        const auto& analyse=paint();
+        assert(has(analyse,"Analysing data...") && analyse.controls.empty());
+        const auto back=analyse.pixels;
+        assert(session.openStage(row.first,true,RunSession::IntroGate::waitForPresentation)==OpenStage::opened);
+        u.intro.phase=Phase::loading;
+        assert(has(paint(),"Loading data...") && paint().pixels!=back);
+        const auto bar=paint().pixels;
+        const auto serial=session.sceneSerial();
+        u.intro.loaded(serial,1000);
+        assert(!u.intro.readyToPresent(1249) && u.intro.readyToPresent(1250));
+        assert(paint().pixels!=bar && !u.intro.acknowledge(serial,1250,true));
+        assert(!session.pollEpisodeIntro(serial-1,1250));
+        assert(session.episodeIntroPending() && !session.walkPacerEnabled());
+        const auto poses=session.activations().size();
+        assert(session.sceneFrame()==0 && session.startupPending());
+        assert(session.pollEpisodeIntro(serial,1250));
+        u.intro.present(1250);u.change(Page::episodeIntro);
+        assert(!session.pollEpisodeIntro(serial,1251));
+        const auto& first=paint();
+        assert(first.controls.empty() && has(first,"presents") && first.labels.size()==6);
+        assert(first.labels[1].size==18 && first.labels[1].italic && first.labels[1].bold);
+        assert(first.labels[1].bounds.y==333 && first.labels[3].bounds.x==-800);
+        const auto firstPixels=first.pixels;
+        assert(!u.intro.acknowledge(serial,6750,false));
+        const auto& title=paint();
+        assert(has(title,row.second) && title.controls.empty() && has(title,"in"));
+        assert(title.pixels!=firstPixels && title.labels[3].bounds.x==0 && title.labels[3].bounds.y==350);
+        assert(title.labels[2].bounds.x==4 && title.labels[2].bounds.y==356);
+        assert(title.labels[3].size==36 && title.labels[3].bold && !title.labels[3].italic);
+        assert(title.labels[3].family=="A.C.M.E. Secret Agent");
+        (void)session.advanceScene();
+        assert(session.sceneFrame()==1 && !session.acknowledgeEpisodeIntro(serial-1));
+        assert(session.pollEpisodeIntro(serial,6750) && session.sceneFrame()==2);
+        assert(session.sceneTimers().elapsed==0 && session.activations().size()==poses);
+        assert(session.startupPending() && !session.terminalReport());
+        assert(session.soundRequests().size()==1 && session.soundRequests().front().logicFrame==0 &&
+               session.soundRequests().front().exactMusic=="music/jingle_levelstart.mp3");
+        assert(!u.intro.acknowledge(serial-1,9000,true));
+        if(row.first=="level_peep"){
+            assert(!u.intro.acknowledge(serial,9250,false));
+            assert(u.intro.acknowledge(serial,9251,false));
+        }else assert(u.intro.acknowledge(serial,6751,true));
+        assert(!u.intro.acknowledge(serial,9999,true));
+        assert(session.acknowledgeEpisodeIntro(serial) && !session.episodeIntroPending());
+        assert(!session.acknowledgeEpisodeIntro(serial) && !session.pollEpisodeIntro(serial,9999));
+        u.change(Page::play);
+        (void)session.advanceScene();
+        assert(session.sceneFrame()==3 && session.sceneTimers().elapsed==1);
+        assert(std::count_if(session.soundRequests().begin(),session.soundRequests().end(),
+          [](const auto& event){return event.exactMusic=="music/jingle_levelstart.mp3";})==1);
+    }
+    std::cout<<"UI_INTRO_OK: real loader, three titles, animation, skip, gate, one-shot jingle\n";
+}
+void displayOptions(){
+    using ui::Presentation;
+    assert(ui::parsePresentation("<gameoptions><ingame timelimit='true'/>"
+        "<screen fullscreen='false' coloredcursors='true' bitdepth='16' backbuffer='0'/>"
+        "<sfx mastermute='false'/></gameoptions>")==Presentation::windowed);
+    const std::string fullscreen="<gameoptions><screen fullscreen='true' bitdepth='8'/></gameoptions>";
+    assert(ui::parsePresentation(fullscreen)==Presentation::borderless);
+    std::string little="\xff\xfe",big="\xfe\xff";
+    for(char c:fullscreen){little+=c;little+='\0';big+='\0';big+=c;}
+    assert(ui::parsePresentation(little)==Presentation::borderless);
+    assert(ui::parsePresentation(big)==Presentation::borderless);
+    for(const auto* xml:{"<gameoptions/>","<screen fullscreen='true'/>",
+        "<gameoptions><screen fullscreen='TRUE'/></gameoptions>",
+        "<gameoptions><screen fullscreen='1'/></gameoptions>",
+        "<gameoptions><screen/></gameoptions>",
+        "<gameoptions><video><screen fullscreen='true'/></video></gameoptions>",
+        "<gameoptions><screen fullscreen='true'/><screen fullscreen='false'/></gameoptions>",
+        "<gameoptions><screen fullscreen='true' fullscreen='false'/></gameoptions>",
+        "<gameoptions><screen fullscreen='true'/></gameoptions><gameoptions/>",
+        "<gameoptions><screen fullscreen='true'/></gameoptions",
+        "<!DOCTYPE gameoptions><gameoptions><screen fullscreen='true'/></gameoptions>"}){
+        bool rejected=false;
+        try{(void)ui::parsePresentation(xml);}catch(const std::runtime_error&){rejected=true;}
+        assert(rejected);
+    }
+    // Center the client (not the outer frame or work area); support negative
+    // monitor origins and keep an undersized usable area reachable.
+    assert(ui::centeredFrameOrigin(0,1080,600,-31,0,405)==209);
+    assert(ui::centeredFrameOrigin(-1920,0,800,-8,-1920,-816)==-1368);
+    assert(ui::centeredFrameOrigin(0,640,600,-31,0,1)==0);
+    assert(ui::centeredFrameOrigin(0,768,600,-31,0,40)==40);
+    const auto wide=ui::fit(1920,1080,true);
+    assert(wide.left==240 && wide.top==0 && wide.right==1680 && wide.bottom==1080);
+    assert(!wide.map(239,0) && !wide.map(1680,0) && !wide.map(240,1080));
+    assert(wide.map(1679,1079)->x==799 && wide.map(1679,1079)->y==599);
+    assert(wide.map(960,921)->y==511 && wide.map(960,922)->y==512);
+    const auto portrait=ui::fit(1080,1920,true);
+    assert(portrait.left==0 && portrait.top==555 && portrait.right==1080 && portrait.bottom==1365);
+    assert(!portrait.map(0,554) && !portrait.map(0,1365));
+    const auto odd=ui::fit(1365,767,true);
+    assert(odd.left==172 && odd.right==1192 && odd.top==1 && odd.bottom==766);
+    assert(!ui::fit(3,2,true).map(0,0));
+    assert(ui::fit(640,480,true).map(320,240)->x==400);
+}
 void geometry(){
+    displayOptions();
     assert(!ui::fit(0,200).map(0,0));
     assert(!ui::fit(3,2).map(0,0));
     const auto native=ui::fit(800,600);
@@ -54,6 +181,9 @@ void launchBoundary(ui::Screen& screen,ui::Catalog catalog){
     const auto arrow=paint().hit({729,543});
     assert(peep.command==Command::stage && sofa.command==Command::stage);
     assert(arrow.command==Command::start && arrow.name==peep.name);
+    const auto viewport=ui::fit(1920,1080,true);
+    const auto tile=viewport.map(303,375),launch=viewport.map(1553,978);
+    assert(tile && launch && paint().hit(*tile)==peep && paint().hit(*launch)==arrow);
     const auto click=[&](const Target& hit,bool twice){
         u.mouse.press(hit,twice);
         return u.mouse.release(hit);
@@ -95,6 +225,54 @@ void launchBoundary(ui::Screen& screen,ui::Catalog catalog){
     assert(u.takeOpen(catalog,"level_peep",2)=="level_peep");
     assert(!u.takeOpen(catalog,"level_peep",2));
     std::cout<<"UI_REQUESTS_OK double click, one-shot launch, focus, locks and stale scenes\n";
+}
+void confirmations(ui::Screen& screen,const ui::Catalog& catalog){
+    ui::State u;
+    ui::Snapshot run;
+    run.stage="level_mail";
+    const auto paint=[&]() -> const ui::Frame& {return screen.render(u,catalog,run,{});};
+    const auto click=[&](ui::Point p) {
+        u.mouse.press(paint().hit(p));
+        return u.gate(u.mouse.release(paint().hit(p)),run.stage,7);
+    };
+    u.open();u.pause(true);
+    u.selectedItem="marker";
+    assert(click({69,240}).command==Command::none && u.confirmation);
+    const auto& modal=paint();
+    assert(modal.modal && modal.controls.size()==2 && modal.belowModal>0);
+    assert(has(modal,"Do you really want to restart the current episode?"));
+    assert(modal.hit({70,180}).command==Command::none && modal.hit({729,543}).command==Command::none);
+    assert(modal.hit({196,400}).command==Command::confirmYes);
+    assert(modal.hit({560,400}).command==Command::confirmNo);
+    assert(!u.requestOpen({Command::restart},catalog,run.stage,7));
+    assert(!u.resume() && !u.optionsCommand(Command::options));
+    assert(click({75,300}).command==Command::none && u.confirmation);
+    const auto normal=paint().pixels;
+    u.mouse.hot={Command::confirmYes};
+    const auto hover=paint().pixels;assert(hover!=normal);
+    u.mouse.press(paint().hit({196,400}));assert(hover!=paint().pixels);
+    assert(u.gate(u.mouse.release(paint().hit({560,400})),run.stage,7).command==Command::none);
+    assert(u.confirmation && click({560,400}).command==Command::none && !u.confirmation);
+    assert(!paint().modal && u.page==Page::pause && u.wasRunning && u.selectedItem=="marker");
+    assert(click({75,300}).command==Command::none && u.confirmation);
+    assert(has(paint(),"Do you really want to end the current episode?"));
+    assert(click({196,400}).command==Command::episodes && !u.confirmation);
+    assert(u.gate({Command::confirmYes},run.stage,7).command==Command::none);
+    for(const auto stale:{0,1,2,3}){
+        assert(click({69,240}).command==Command::none && u.confirmation);
+        if(stale==0)u.cancelInput();
+        if(stale==1)u.change(Page::pause);
+        assert(u.gate({Command::confirmYes},stale==2?"level_peep":run.stage,
+                      stale==3?8:7).command==Command::none && !u.confirmation);
+    }
+    assert(click({69,240}).command==Command::none && u.confirmation);
+    const auto restart=click({196,400});
+    assert(restart.command==Command::restart && !u.confirmation);
+    assert(u.requestOpen(restart,catalog,run.stage,7));
+    assert(u.takeOpen(catalog,run.stage,7)==run.stage && !u.takeOpen(catalog,run.stage,7));
+    u.change(Page::result);
+    assert(u.gate({Command::restart},run.stage,7).command==Command::restart && !u.confirmation);
+    std::cout<<"UI_CONFIRM_OK authored prompt, hover, drag, modal capture, no, yes, stale scene and one-shot restart\n";
 }
 void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     ui::Settings draft;
@@ -189,7 +367,7 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
         const auto* room=s.data().observedRoom();
         const auto* level=s.data().active();
         assert(room && level && media && media->boundTo(s) && media->hasGraphicsArchive() && media->hasHouseBackground());
-        assert(camera.updateScene({ui::width,ui::worldHeight},level->layout,*room,point,s.startupPending(),s.sceneFrame(),false));
+        assert(camera.bindScene({ui::width,ui::worldHeight},level->layout,*room));
         if(point){
             const auto a=camera.adjustment();
             camera.pan({a.x+room->offset.x+point->x-ui::width/2,a.y+room->offset.y+point->y-ui::worldHeight/2});
@@ -342,14 +520,49 @@ int main(int argc,char** argv){
     const SceneAssets art(dir,argc==3?argv[2]:"");
     ui::Screen screen(bnd,art);
     launchBoundary(screen,catalog);
+    confirmations(screen,catalog);
     ui::State state;
     ui::Snapshot run;
     const std::vector<std::uint8_t> world(ui::width*ui::worldHeight*4,84);
     const auto paint=[&]() -> const ui::Frame& {return screen.render(state,catalog,run,world);};
+    state.change(Page::splash);
+    assert(state.closeTheater(true,0,0) && !state.closeTheater(false,0,0));
+    for(auto button:{1u,2u,4u})assert(state.closeTheater(false,button,button));
+    const auto publisher=paint().pixels;
+    assert(has(paint(),"presents") && has(paint(),"Version 1.00 (Build #0084) "));
+    assert(paint().theater && paint().theater->x==139 && paint().theater->h==342);
+    state.menuMs=3000;assert(publisher==paint().pixels);
+    state.menuMs=3001;assert(publisher!=paint().pixels && has(paint(),"Revenge is a sweet game"));
+    assert(!has(paint(),"Click to continue"));
+    state.menuMs=4500;assert(has(paint(),"Click to continue") && paint().labels.back().bounds.y==380);
+    assert(state.navigate(Command::home) && state.menuMs==0);
+    const auto& title=paint();
+    assert(state.page==Page::title && has(title,"Start game") && has(title,"Credits") &&
+           has(title,"Options") && has(title,"Quit game") && !title.theater);
+    assert(title.hit({350,310}).command==Command::episodes && title.hit({350,370}).command==Command::credits);
+    assert(title.hit({350,425}).command==Command::options && title.hit({350,485}).command==Command::quit);
+    assert(state.gate({Command::quit},"",0).command==Command::none && state.confirmation);
+    assert(has(paint(),"Do you really want to quit this game?") && !state.navigate(Command::episodes));
+    assert(state.gate({Command::confirmNo},"",0).command==Command::none && !state.confirmation);
+    assert(state.gate({Command::quit},"",0).command==Command::none && state.confirmation);
+    assert(state.gate({Command::confirmYes},"",0).command==Command::quit);
+    assert(state.optionsCommand(Command::options) && state.optionsCommand(Command::cancelOptions));
+    assert(state.page==Page::title && state.navigate(Command::credits));
+    assert(state.closeTheater(true,0,0) && state.closeTheater(false,0,1));
+    assert(!state.closeTheater(false,1,1) && !state.closeTheater(false,0,2));
+    const auto logo=paint().pixels;
+    assert(has(paint(),"a JoWooD Vienna Production"));
+    state.menuMs=1500;assert(logo==paint().pixels);
+    state.menuMs=4500;assert(logo!=paint().pixels);
+    for(state.menuMs=0;state.menuMs<=200000;state.menuMs+=4000)assert(paint().theater);
+    assert(state.navigate(Command::home) && state.menuMs==0);
+    assert(state.navigate(Command::episodes) && state.navigate(Command::home));
+    assert(state.navigate(Command::episodes));
+    std::cout<<"UI_TITLE_OK stock splash transition, title/credits, guarded quit, options, picker return\n";
     const auto& menu=paint();
     assert(menu.hit({35,208}).name=="level_peep" && menu.hit({124,208}).name=="level_sofa");
     assert(menu.hit({248,218}).name=="level_mail" && menu.hit({313,218}).command==Command::none);
-    assert(menu.hit({729,543}).command==Command::start && menu.hit({41,542}).command==Command::quit);
+    assert(menu.hit({729,543}).command==Command::start && menu.hit({41,542}).command==Command::home);
     assert(has(menu,"Job Effect") && has(menu,"5:00") && has(menu,"Episode Selection"));
     assert(std::count(menu.pixels.begin(),menu.pixels.end(),20)<static_cast<int>(menu.pixels.size()/2));
     catalog.sets.at(1).state=nfh::b84::rebuild::SetState::locked;
@@ -381,8 +594,11 @@ int main(int argc,char** argv){
     run.items.pop_back();state.reconcile(run.items);assert(!state.first && state.selectedItem.empty());
     state.pause(true);const auto& pause=paint();
     assert(pause.hit({65,180}).command==Command::resume && pause.hit({69,240}).command==Command::restart);
-    assert(pause.hit({75,300}).command==Command::episodes && pause.hit({78,399}).command==Command::quit);
+    assert(pause.hit({75,300}).command==Command::episodes && pause.hit({78,399}).command==Command::home);
     assert(pause.hit({315,540}).command==Command::none && has(pause,"Birthday surprises"));
+    assert(has(pause,"Return to main menu"));
+    assert(state.gate({Command::home},run.stage,1).command==Command::none && state.confirmation);
+    assert(state.gate({Command::confirmNo},run.stage,1).command==Command::none && state.page==Page::pause);
     assert(state.resume());
     state.change(Page::result);run.outcome="timeover";const auto& end=paint();
     assert(has(end,"TIME'S UP!") && has(end,"42") && end.hit({764,500}).command==Command::none);
@@ -391,6 +607,7 @@ int main(int argc,char** argv){
     try{screen.render(state,catalog,run,{});}catch(const std::runtime_error&){rejected=true;}
     assert(rejected);
     preferences(screen,catalog);
+    episodeIntro(dir,screen);
     live(dir,argc==3?argv[2]:"",art);
     std::cout<<"Episode UI: 3 real briefings; authored HUD, selection, inventory scrolling, timing, pause and terminal controls OK\n";
 }

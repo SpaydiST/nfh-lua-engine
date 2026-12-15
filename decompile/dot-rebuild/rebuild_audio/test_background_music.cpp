@@ -1,4 +1,5 @@
 #include "scene_output.hpp"
+#include "music_blend.hpp"
 #include "../rebuild_bnd/media_archives.hpp"
 #include <chrono>
 #include <iostream>
@@ -26,6 +27,7 @@ struct Probe final : MusicBackend {
     std::atomic<bool> entered{false},block{false};
     bool badDecode=false,badDevice=false,badPause=false;
     unsigned starts=0,stops=0,pauses=0,resumes=0,cancels=0;
+    unsigned replacements=0,fade=0;
     bool running=false,paused=false;
     std::optional<Cue> decode(const nfh::bnd::Bytes& data,const MusicFrames& frames,
                               const std::atomic<bool>& cancel) override {
@@ -43,11 +45,13 @@ struct Probe final : MusicBackend {
         }
         return Cue{std::move(bytes),{2,16,frames.rate,0,n*4,n}};
     }
-    bool loop(Cue&& cue,bool pause) override {
-        if (badDevice || running) return false;
+    bool loop(Cue&& cue,bool pause,std::uint32_t ms) override {
+        if (badDevice) return false;
         const auto& b=cue.bytes;
         if (b.size()!=8192 || b[0] || b[1] || b[2] || b[3] || b.back() ||
             b[4096]+256*b[4097]!=10922 || b[4098]+256*b[4099]!=65536-10922) return false;
+        if(running)++replacements;
+        fade=ms;
         ++starts;
         running=true;
         paused=pause;
@@ -64,6 +68,106 @@ struct Probe final : MusicBackend {
         paused=running=false;
     }
 };
+
+void world_policy() {
+    using T=MusicTrack;
+    WorldMusic w;
+    CHECK(!w.poll(0));
+    const auto first=w.poll(1);
+    CHECK(first && first->track==T::normal && first->transitionMs==500);
+    w.observeSneak(true);
+    CHECK(!w.poll(13));
+    CHECK(w.poll(14).value().track==T::slow);
+    w.set(T::fast,0x101);
+    w.observeSneak(false);
+    CHECK(!w.poll(26));
+    CHECK(w.poll(27).value().track==T::fast);
+    CHECK(w.poll(40).value().track==T::fast); // sends again; output deduplicates
+    w.set({},1u);
+    CHECK(w.poll(53).value().track==T::normal);
+    w.set({},0x100u);
+    const auto stop=w.poll(66);
+    CHECK(stop && !stop->track);
+    w.set(T::normal,0);
+    CHECK(w.poll(UINT32_MAX-5u) && !w.poll(6u) && w.poll(7u));
+    std::cout<<"WORLD_MUSIC_OK frames=1,14,27 override=1 null=1 wrap=1\n";
+}
+
+void blend() {
+    using detail::MusicBuffer;
+    for(const unsigned rate:{22050u,44100u,48000u}){
+        const auto make=[&](int left,int right){
+            nfh::bnd::Bytes bytes(rate*4u);
+            for(unsigned i=0;i<bytes.size();i+=4){
+                bytes[i]=static_cast<std::uint8_t>(left);
+                bytes[i+1]=static_cast<std::uint8_t>(static_cast<std::uint16_t>(left)>>8);
+                bytes[i+2]=static_cast<std::uint8_t>(right);
+                bytes[i+3]=static_cast<std::uint8_t>(static_cast<std::uint16_t>(right)>>8);
+            }
+            return MusicBuffer({std::move(bytes),{2,16,rate,0,rate*4u,rate}});
+        };
+        auto old=make(32767,-32768),next=make(-32768,32767);
+        const auto position=rate*4u/5u;
+        CHECK(next.follow(old,position,500));
+        const auto n=rate/2u;
+        CHECK(next.start==position && next.bridge.size()==n*4u);
+        CHECK(next.sample(0,0)==32767 && next.sample(0,1)==-32768);
+        CHECK(std::abs(next.sample(n/2,0))<5 && std::abs(next.sample(n/2,1))<5);
+        CHECK(next.sample(n-1,0)==-32768 && next.sample(n-1,1)==32767);
+        CHECK(next.sample(n,0)==-32768 && next.sample(n+rate,1)==32767);
+        CHECK(next.loopStart()==(position+n-rate)*4u);
+        auto rapid=make(1000,-1000);
+        CHECK(!rapid.follow(next,0,0) && !rapid.follow(next,0,501));
+        CHECK(rapid.follow(next,n/3,500));
+        CHECK(rapid.sample(0,0)==next.sample(n/3,0));
+        CHECK(rapid.sample(0,1)==next.sample(n/3,1));
+        CHECK(old.sample(position,1)==-32768 && old.bridge.empty());
+    }
+    std::cout<<"PCM_BLEND_OK fade_ms=500 cursor=1 stereo=1 wrapped=1 interrupted=1\n";
+}
+
+void world_requests(const nfh::bnd::Archive* mounted) {
+    using T=MusicTrack;
+    auto probe=std::make_unique<Probe>();
+    auto& p=*probe;
+    BackgroundMusic bed(std::move(probe));
+    const auto request=[&](T track,unsigned bank=1){return bed.request({track,500u},mounted,bank);};
+    const auto settled=[&]{waitFor([&]{return !bed.pending();});};
+    p.block=true;
+    CHECK(request(T::normal));
+    waitFor([&]{return p.entered.load();});
+    CHECK(request(T::normal) && p.cancels==0);
+    p.block=false;
+    settled();
+    CHECK(p.paused && p.starts==1 && bed.resume());
+    CHECK(request(T::normal) && !bed.pending() && p.starts==1);
+    p.entered=false;
+    p.block=true;
+    CHECK(request(T::slow));
+    waitFor([&]{return p.entered.load();});
+    CHECK(request(T::slow) && p.running && bed.pause() && p.paused);
+    CHECK(request(T::normal) && !bed.pending() && p.cancels==1 && p.starts==1);
+    p.block=false;
+    CHECK(!bed.request({T::slow,500},nullptr) && bed.state()==MusicState::paused);
+    p.badDecode=true;
+    CHECK(request(T::slow));settled();
+    CHECK(p.starts==1 && p.paused && p.running && bed.accepted(T::normal));
+    p.badDecode=false;
+    p.badDevice=true;
+    CHECK(request(T::slow));settled();
+    CHECK(p.starts==1 && p.paused && p.running && bed.accepted(T::normal));
+    p.badDevice=false;
+    CHECK(request(T::slow));settled();
+    CHECK(p.starts==2 && p.paused && p.fade==500 && p.replacements==1 && bed.accepted(T::slow));
+    CHECK(request(T::slow) && !bed.pending() && p.starts==2 && bed.resume());
+    CHECK(request(T::slow,0));settled(); // different bank, different resolved file
+    CHECK(p.starts==3 && p.replacements==2 && p.stops==0 && !p.paused && bed.accepted(T::slow,0));
+    p.entered=false;p.block=true;
+    CHECK(request(T::fast));waitFor([&]{return p.entered.load();});
+    CHECK(bed.request({{},500},mounted));
+    CHECK(!bed.pending() && !p.running && p.stops==1 && p.cancels==2);
+    std::cout<<"WORLD_REQUEST_OK repeat=1 cancellation=1 failure_retry=1 pause=1 stop=1\n";
+}
 
 void mapping() {
     CHECK(music_member(MusicTrack::title,0)=="music/titel.mp3");
@@ -267,6 +371,11 @@ void hardware(const nfh::bnd::Archive* mounted) {
             CHECK(device.resume());
         }
     }
+    CHECK(device.request({MusicTrack::normal,500u},mounted));
+    waitFor([&]{return !device.pending();});
+    CHECK(device.accepted(MusicTrack::normal));
+    CHECK(device.state()==MusicState::playing && device.pause() && device.resume());
+    std::this_thread::sleep_for(600ms);
     device.stop();
     CHECK(device.state()==MusicState::stopped);
     std::cout<<"WinMM accepted seven streams and menu; audibility not measured\n";
@@ -291,6 +400,7 @@ int main(int argc,char** argv) try {
         std::cout<<"Background: conflict, damage and absence rejected\n";
         return 0;
     }
+    world_policy();blend();world_requests(source.get());
     exercise(argv[1],argv[2],source.get());
     jingle_gate(argv[1],source.get());
     std::cout<<"Background: 7 distinct frame chains, transition/pause/cancel/error tests with probe passed\n";

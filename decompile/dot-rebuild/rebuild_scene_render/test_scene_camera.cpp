@@ -1,4 +1,4 @@
-#include "scene_camera.hpp"
+#include "camera_focus.hpp"
 #include "../rebuild_host/diagnostic_pointer.hpp"
 #include "../rebuild_host/episode_ui.hpp"
 
@@ -23,16 +23,16 @@ void math() {
     constexpr Extent level{2400,1600};
     assert(!c.worldPoint({0,0}));
     // A cold scene without a visible actor can be painted; no fake pose.
-    assert(c.update(view,level,"a",{500,200},{},false));
-    assert(at(c.adjustment(),-500,-200));
-    assert(c.update(view,level,"a",{500,200},PointI{500,500},false));
+    assert(c.bind(view,level,"a",{500,200}));
+    assert(at(c.adjustment(),0,0));
+    assert(c.snapFocus({500,200},{500,500}));
     assert(at(c.adjustment(),-600,-394));
     assert(at(*c.roomPoint({400,306},"a"),500,500));
     assert(!c.roomPoint({400,306},"stale"));
     assert(!c.worldPoint({-1,0}) && !c.worldPoint({0,-1}));
     assert(!c.worldPoint({800,511}) && !c.worldPoint({799,512}));
     assert(at(*c.worldPoint({799,511}),1399,905));
-    assert(c.update(view,level,"a",{500,200},PointI{1000,480},false));
+    assert(c.requestFocus({500,200},{1000,480}));
     assert(at(c.target(),-1100,-374));
     assert(!c.advance(7));
     assert(c.advance(1) && at(c.adjustment(),-616,-378));
@@ -46,17 +46,17 @@ void math() {
     assert(c.advance(0xffffffffu) && at(c.adjustment(),-856,-374));
     for(int i=0;i<20;++i)c.advance(16);
     assert(at(c.adjustment(),-1100,-374) && !c.advance(8));
+    assert(!c.targeting());
     c.pan({-300,200});
-    assert(c.manual() && at(c.adjustment(),-800,-574));
-    assert(c.update(view,level,"a",{500,200},PointI{5,10},true) && c.manual());
     assert(at(c.adjustment(),-800,-574));
-    c.follow();
-    assert(c.update(view,level,"a",{500,200},PointI{5,10},true,8));
+    assert(c.bind(view,level,"a",{500,200}) && !c.advance(16));
+    assert(at(c.adjustment(),-800,-574));
+    assert(c.requestFocus({500,200},{5,10}) && c.advance(8));
     assert(at(c.adjustment(),-784,-558));
     c.pan({1,1});
-    assert(c.update(view,level,"b",{1200,-40},{},false) && !c.manual());
+    assert(c.bind(view,level,"b",{1200,-40}) && !c.targeting());
     assert(at(c.adjustment(),-785,-559) && !c.roomPoint({2,3},"a"));
-    assert(c.update(view,level,"b",{1200,-40},PointI{50,400},true,8));
+    assert(c.requestFocus({1200,-40},{50,400}) && c.advance(8));
     assert(at(c.adjustment(),-801,-543) && at(c.target(),-850,-54));
     assert(at(*c.roomPoint({449,221},"b"),50,804));
     constexpr auto low=(std::numeric_limits<std::int32_t>::min)();
@@ -65,18 +65,18 @@ void math() {
     assert(at(c.adjustment(),0,-1088));
     c.pan({high,low});
     assert(at(c.adjustment(),-1600,0));
-    assert(c.update(view,{200,150},"small",{low,high},PointI{low,high},true));
+    assert(c.bind(view,{200,150},"small",{low,high}) && c.requestFocus({low,high},{low,high}));
     assert(at(c.adjustment(),0,0) && !c.roomPoint({0,0},"small"));
     assert(!c.worldPoint({200,0}) && !c.worldPoint({0,150}));
-    assert(!c.update(view,{0,150},"bad",{0,0},{},true) && !c.worldPoint({0,0}));
-    assert(!c.update({10,-1},level,"bad",{0,0},{},true));
-    assert(!c.update(view,level,"",{0,0},{},true));
+    assert(!c.bind(view,{0,150},"bad",{0,0}) && !c.worldPoint({0,0}));
+    assert(!c.bind({10,-1},level,"bad",{0,0}));
+    assert(!c.bind(view,level,"",{0,0}));
     // Check inverse and clipping across signed origins, mixed edges, and
     // extreme input values; widen the independent oracle before summing.
     const std::int32_t samples[]{low,-5000,-1,0,1,306,400,700,4000,high};
     for(const auto a:samples)for(const auto b:samples)for(const auto d:samples) {
         c={};
-        assert(c.update(view,level,"x",{a,b},PointI{d,a},false));
+        assert(c.bind(view,level,"x",{a,b}) && c.snapFocus({a,b},{d,a}));
         const auto x=std::clamp(std::int64_t{400}-a-d,std::int64_t{-1600},std::int64_t{0});
         const auto y=std::clamp(std::int64_t{306}-b-a,std::int64_t{-1088},std::int64_t{0});
         assert(at(c.adjustment(),static_cast<int>(x),static_cast<int>(y)));
@@ -93,6 +93,8 @@ struct CameraProbe {
     SceneCamera camera{};
     std::optional<PointI> focus;
     unsigned redraws=0;
+    CameraFocusPolicy policy{};
+    unsigned received=0;
 
     // Mirror the host's visible data dependency, without a Windows timer.
     void update(bool tick) {
@@ -103,7 +105,14 @@ struct CameraProbe {
         for(const auto& record:run.drawRecords())
             if(record.name=="woody" && record.active && record.room && *record.room==room->name && record.point)
                 focus=PointI{record.point->x,record.point->y};
-        assert(camera.updateScene(view,layout,*room,focus,run.startupPending(),run.sceneFrame(),tick,16));
+        assert(camera.bindScene(view,layout,*room));
+        if(tick) {
+            policy.afterLogic(run.sceneFrame(),run.introFocusFrame(),false,[&](FocusActor actor) {
+                ++received;
+                assert(focusFromRecords(camera,actor,layout,run.drawRecords()));
+            });
+            camera.advance(16);
+        }
     }
     std::vector<std::uint8_t> redraw(bool progress=false) {
         const auto frame=run.sceneFrame();
@@ -157,6 +166,7 @@ void classic(RunSession& s,const std::filesystem::path& data,std::string_view st
     auto media=HostMedia::bind(s,data);
     assert(media);
     CameraProbe p{s,*media,{},{}};
+    assert(!s.introFocusFrame());
     p.update(false);
     assert(p.focus && at(*p.focus,380,218));
     if(stage=="level_mail")assert(at(p.camera.adjustment(),-617,-13));
@@ -176,6 +186,7 @@ void classic(RunSession& s,const std::filesystem::path& data,std::string_view st
             }
         }
     }
+    assert(s.introFocusFrame()==2 && p.received==1 && !p.camera.targeting());
     assert(firstVisible==14 && firstX==784 && firstY==373 && !s.startupPending() && s.actor() && s.actor()->room()=="anc");
     assert(p.focus && at(*p.focus,840,420));
     assert(at(p.camera.adjustment(),-628,-224));
@@ -186,6 +197,7 @@ void classic(RunSession& s,const std::filesystem::path& data,std::string_view st
         assert(dispatchDiagnosticPointer(s,*media,ark).result==DiagnosticPointerResult::action);
         for(int i=0;i<100 && s.arkCommandPending();++i)p.step();
         assert(s.heldItem("mousetrap")==1);
+        assert(p.received==1 && !p.camera.targeting() && at(p.camera.adjustment(),-628,-224));
     }
     std::cout<<"CAMERA "<<stage<<" first_anchor="<<firstVisible<<":"<<firstX<<","<<firstY
              <<" arrived=537,373 graphics_only="<<p.redraws<<'\n';
@@ -197,13 +209,18 @@ void peep(RunSession& s,const std::filesystem::path& data) {
     assert(media);
     CameraProbe p{s,*media,{},{}};
     p.update(false);
+    assert(!s.introFocusFrame());
     assert(at(p.camera.adjustment(),0,-78));
     p.redraw();
     p.step();
     assert(at(p.camera.adjustment(),0,-78));
     p.update(false);
     assert(at(p.camera.adjustment(),0,-78));
+    assert(!s.introFocusFrame());
     assert(p.step() && at(p.camera.adjustment(),-160,-29));
+    assert(s.introFocusFrame()==2 && p.received==1);
+    p.update(false);
+    assert(p.received==1);
     for(int i=2;i<33;++i)p.step();
     assert(at(p.camera.adjustment(),-2726,-29));
     assert(p.redraws>65);
@@ -223,8 +240,11 @@ void peep(RunSession& s,const std::filesystem::path& data) {
         }
     }
     p.click({745,232},250,330,"room3/room2");
-    p.camera.follow();
+    // A redraw after a manual pan must not undo the pan.
     p.update(false);
+    assert(!p.camera.advance(16) && at(p.camera.adjustment(),-2626,-58));
+    const auto home=p.policy.center(FocusActor::woody);
+    assert(home.smooth && focusFromRecords(p.camera,*home.smooth,s.data().active()->layout,s.drawRecords()));
     for(int offset=32;offset<=96;offset+=32) {
         assert(p.camera.advance(16));
         p.redraw();
@@ -245,7 +265,9 @@ void peep(RunSession& s,const std::filesystem::path& data) {
     const auto* room=s.data().observedRoom();
     const auto pos=p.camera.adjustment();
     const int x=room->offset.x+p.focus->x+pos.x,y=room->offset.y+p.focus->y+pos.y;
-    assert(x==544 && y==306);
+    // The logical room changed, the camera did not follow Woody.
+    assert(p.received==1 && !p.camera.targeting() && at(pos,-2726,-29));
+    assert(x==544 && y==351);
     assert(at(*p.camera.roomPoint({x,y},"room2"),p.focus->x,p.focus->y));
     p.redraw();
     std::cout<<"CAMERA level_peep door=645,261 roomless="<<roomless

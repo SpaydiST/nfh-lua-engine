@@ -5,6 +5,7 @@
 #include "diagnostic_viewport.hpp"
 #include "scene_assets.hpp"
 #include "episode_settings.hpp"
+#include "episode_intro.hpp"
 #include "scene_bindings.hpp"
 #include "../rebuild_app/UserData.hpp"
 #include "../rebuild_scene_render/scene_render.hpp"
@@ -32,11 +33,11 @@ struct Box {
         return p.x>=x && p.y>=y && p.x<x+w && p.y<y+h;
     }
 };
-// Build 84 draws 800x600. Keep that physical pixel size whenever there is
-// room; only shrink on smaller work areas, and use one exact 4:3 rectangle
-// for both the presenter and click projection.
-inline DiagnosticViewport fit(int w,int h) noexcept {
-    const int units=std::min({width/4,w/4,h/3});
+// Keep 800x600 physical pixels on the desktop, or fill a borderless
+// monitor. Painting and hit-testing always share this exact 4:3 rectangle.
+inline DiagnosticViewport fit(int w,int h,bool borderless=false) noexcept {
+    const int available=std::min(w/4,h/3);
+    const int units=borderless?available:std::min(width/4,available);
     if(units<=0)return {};
     const int dx=units*4,dy=units*3;
     const int x=(w-dx)/2,y=(h-dy)/2;
@@ -49,9 +50,10 @@ inline std::string timer(std::uint32_t elapsed,std::uint32_t limit) {
     return std::to_string(seconds/60u)+":"+(seconds%60u<10u?"0":"")+std::to_string(seconds%60u);
 }
 
-enum class Page { selection, play, pause, result, options };
+enum class Page { splash, title, credits, selection, play, pause, result, options, loading, episodeIntro };
 enum class Command { none, stage, start, quit, pause, resume, restart, episodes, prev, next, item, world,
-                     options, toggleMute, toggleTime, acceptOptions, cancelOptions };
+                     options, toggleMute, toggleTime, acceptOptions, cancelOptions,
+                     confirmYes, confirmNo, home, credits };
 struct Target {
     Command command=Command::none;
     std::string name{};
@@ -63,12 +65,21 @@ struct Label {
     std::string text;
     int size;
     unsigned rgb;
-    enum Align {left,center,right,wrap} align;
+    enum Align {left,center,right,wrap,wrapCenter,bottomLeft,topLeft,topCenter,topRight} align;
+    std::string family{};
+    bool italic=false;
+    bool bold=false;
 };
 struct Frame {
     std::vector<std::uint8_t> pixels;
     std::vector<Zone> controls;
     std::vector<Label> labels;
+    // The host paints labels after sprites. Clip only the labels belonging
+    // to the underlying panel, not the prompt drawn on top.
+    std::optional<Box> modal;
+    std::size_t belowModal=0;
+    std::optional<Box> theater;
+    std::size_t theaterFrom=0;
     Target hit(Point p) const {
         if(p.x<0||p.y<0||p.x>=width||p.y>=height)return {};
         for(auto it=controls.rbegin();it!=controls.rend();++it)
@@ -101,6 +112,7 @@ struct Input {
 inline bool allowed(const Catalog& c,const Level& l);
 struct State {
     Page page=Page::selection;
+    std::uint32_t menuMs=0;
     std::size_t selected=0,first=0;
     std::string selectedItem;
     bool wasRunning=false;
@@ -108,11 +120,40 @@ struct State {
     Settings settings;
     Page returnPage=Page::selection;
     bool startedWithLimit=true;
+    IntroClock intro;
+    bool introducing() const noexcept {return page==Page::loading || page==Page::episodeIntro;}
     // Build 84 MenuState posts a retained level name to the application.
     // Never open a stage while dispatching its source control.
     struct OpenRequest { Page source; std::string id; std::uint64_t serial; };
     std::optional<OpenRequest> pendingOpen;
-    void cancelInput(){mouse.clear();pendingOpen.reset();}
+    struct Confirmation { Page owner; Command action; std::string id; std::uint64_t serial; };
+    std::optional<Confirmation> confirmation;
+    void cancelInput(){mouse.clear();pendingOpen.reset();confirmation.reset();}
+    // 0x402380 (restart), 0x402100/0x402220 (leave), 0x401f70
+    // (action-specific dispatch only on affirmative response). The existing
+    // result screen is not a pause menu and has a different restart path.
+    Target gate(const Target& hit,const std::string& active,std::uint64_t serial) {
+        if(confirmation){
+            if(hit.command!=Command::confirmYes && hit.command!=Command::confirmNo)return {};
+            auto request=std::move(*confirmation);
+            confirmation.reset();
+            mouse.clear();
+            if(hit.command!=Command::confirmYes || page!=request.owner ||
+               request.id!=active || request.serial!=serial)return {};
+            return {request.action};
+        }
+        if(hit.command==Command::confirmYes || hit.command==Command::confirmNo)return {};
+        if((page==Page::title && hit.command==Command::quit) ||
+           (page==Page::pause && (hit.command==Command::restart || hit.command==Command::episodes ||
+                                  hit.command==Command::home))){
+            if((page==Page::title || !active.empty()) && !pendingOpen){
+                mouse.clear();
+                confirmation=Confirmation{page,hit.command,active,serial};
+            }
+            return {};
+        }
+        return hit;
+    }
     bool canOpen(const Catalog& catalog,const std::string& id,const std::string& active) const {
         if(id.empty())return false;
         if(page==Page::selection)
@@ -124,7 +165,7 @@ struct State {
             });
     }
     bool requestOpen(const Target& hit,const Catalog& catalog,const std::string& active,std::uint64_t serial){
-        if(pendingOpen)return false;
+        if(pendingOpen || confirmation)return false;
         if(page==Page::selection ? hit.command!=Command::start : hit.command!=Command::restart)
             return false;
         const auto& id=page==Page::selection?hit.name:active;
@@ -143,11 +184,30 @@ struct State {
     }
     void change(Page next){
         if(page==Page::options && next!=Page::options)settings.cancel();
-        page=next;cancelInput();
+        page=next;menuMs=0;cancelInput();
+    }
+    bool navigate(Command command){
+        if(confirmation)return false;
+        if(command==Command::home && (page==Page::selection || page==Page::credits ||
+                                     page==Page::pause || page==Page::splash))
+            change(Page::title);
+        else if(command==Command::episodes && (page==Page::title || page==Page::pause || page==Page::result))
+            change(Page::selection);
+        else if(command==Command::credits && page==Page::title)
+            change(Page::credits);
+        else return false;
+        return true;
+    }
+    // G:10022390/10022480 vs 10016bf0/10016ce5. Splash accepts any
+    // change of the three buttons; credits only the left release.
+    bool closeTheater(bool keyDown,unsigned down,unsigned changed) const noexcept {
+        return (page==Page::splash && (keyDown || (changed&7u))) ||
+               (page==Page::credits && (keyDown || ((changed&1u) && !(down&1u))));
     }
     bool optionsCommand(Command command) {
+        if(confirmation)return false;
         if(command==Command::options){
-            if((page!=Page::selection && page!=Page::pause)||!settings.begin())return false;
+            if((page!=Page::title && page!=Page::selection && page!=Page::pause)||!settings.begin())return false;
             returnPage=page;
             change(Page::options);
             return true;
@@ -167,7 +227,7 @@ struct State {
     }
     void pause(bool playing){if(page==Page::play){wasRunning=playing;change(Page::pause);}}
     bool resume(){
-        if(page!=Page::pause)return false;
+        if(page!=Page::pause || confirmation)return false;
         change(Page::play);
         return wasRunning;
     }
@@ -276,7 +336,7 @@ class Screen {
     const Image& picture(const std::string& path) {
         const auto it=images_.find(path);
         if(it!=images_.end())return it->second;
-        if(path.rfind("gui/",0)!=0)throw std::runtime_error("Unexpected GUI image path");
+        if(path!="loading.tga" && path.rfind("gui/",0)!=0)throw std::runtime_error("Unexpected GUI image path");
         auto result=art_.sprite(path);
         if(!result || result.image.width>width || result.image.height>height ||
            cacheBytes_+result.image.rgba.size()>24u*1024u*1024u)
@@ -318,6 +378,170 @@ class Screen {
         zone(bounds,std::move(target));
         if(!caption.empty())label(bounds,caption,bounds.h>35?20:16,hot?0xffef92:rgb);
     }
+    static std::string briefingPath(const std::string& id) {
+        if(id.empty()||id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
+            throw std::runtime_error("Invalid briefing name");
+        return "dialogs/briefing/"+id+".xml";
+    }
+    void authoredLabel(Box box,const std::string& value,const char* key,unsigned color){
+        const auto& font=child(xml("fonts.xml","fonts"),"font",key);
+        const auto size=number(attr(font,"size"));
+        if(size<10 || size>96)throw std::runtime_error("Unsupported intro font size");
+        frame_.labels.push_back({box,value,size,color,Label::center,attr(font,"file"),
+            attr(font,"slanted")=="true",attr(font,"bold")=="true"});
+    }
+    void loading(const State& s){
+        stamp("loading.tga",{0,0});
+        const auto phase=s.intro.phase;
+        // E:4093cf then E:408d08..cf. The host binds archives synchronously;
+        // only actual begin/end milestones, never fake progress by wall time.
+        if(phase!=IntroClock::Phase::analyse){
+            stamp("gui/progress_back.tga",{214,473});
+            if(phase==IntroClock::Phase::complete)stamp("gui/progress_front.tga",{214,473});
+        }
+        const auto caption=text(phase==IntroClock::Phase::analyse?"analyse":"loading",
+                                "generic/strings.xml","loading");
+        authoredLabel({0,530,800,70},caption,"loadingscreen",0xffffff);
+    }
+    void episodeTitle(const State& s,const std::string& stage){
+        // G:10011cb6/10011d58: 800x600 colour layer over the unadvanced scene.
+        constexpr unsigned char shade[]={0x21,0x23,0x22}; // RGB 22 23 21, BGRX target
+        for(std::size_t n=0;n<frame_.pixels.size();n+=4)
+            for(unsigned c=0;c<3;++c)
+                frame_.pixels[n+c]=static_cast<std::uint8_t>((frame_.pixels[n+c]*127u+shade[c]*128u+127u)/255u);
+        constexpr auto j="gui/logo/JWD_vienna.tga",logo="gui/logo/logo_main.tga";
+        const auto& jwd=picture(j);
+        const auto& main=picture(logo);
+        const auto pose=EpisodeIntro::sample(s.intro.elapsed,jwd.width,jwd.height,main.width,main.height);
+        stamp(logo,pose.logo);
+        stamp(j,pose.publisher);
+        const auto pair=[&](Point p,const std::string& line,const char* key){
+            authoredLabel({p.x+4,p.y+6,800,50},line,key,0);
+            authoredLabel({p.x,p.y,800,50},line,key,0xffffff);
+        };
+        pair(pose.presents,text("presents","generic/strings.xml","levelstart"),"intro_medium");
+        pair(pose.title,text("title",briefingPath(stage),"briefing"),"intro_verybig");
+        pair(pose.in,text("in","generic/strings.xml","levelstart"),"intro_big");
+    }
+    // The pinned original PE's VS_FIXEDFILEINFO holds 1,0,0,84. E:413022
+    // stores its last two words low first. G:10022137 uses +4 while the
+    // ordinary main menu (G:10019787) reads +6; this difference is real.
+    void version(const Node& p,bool first){
+        const auto& v=child(p,"text","version");
+        const auto at=origin(p,v),size=position(v,"size");
+        authoredLabel({at.x,at.y,size.x,size.y},first?"Version 1.00 (Build #0084) ":"Version 1.00 (Build #0000) ",
+                      attr(child(v,"font"),"name").c_str(),0xffffff);
+        frame_.labels.back().align=Label::bottomLeft;
+    }
+    // G:10021ff5..10022021 and G:100169e6..10016a02: both dialogs
+    // have a 527x342 view. Clip sprites AND late GDI text to this area.
+    static constexpr Box theater{139,88,527,342};
+    void beginTheater(){
+        frame_.theater=theater;
+        frame_.theaterFrom=frame_.labels.size();
+    }
+    void theaterSprite(const std::string& path,Point at){
+        stamp(path,at);
+        draws_.back().clip=draw::RectI{theater.x,theater.y,theater.x+theater.w,theater.y+theater.h};
+    }
+    void splash(const State& s){
+        const auto& p=background("splasher");
+        version(p,true);
+        beginTheater();
+        // G:100225b0..10022b9a. The two logo/text pairs move in 1 ms,
+        // not an arbitrary fade. The last line enters over 1000 ms.
+        if(s.menuMs<=3000){
+            const auto path="gui/main/JWD_LOGO.tga";
+            const auto& pic=picture(path);
+            const int y=theater.y+(theater.h-pic.height-50)/2;
+            theaterSprite(path,{theater.x+(theater.w-pic.width)/2,y});
+            authoredLabel({theater.x,y+pic.height+15,theater.w,50},
+                          text("presents","mainmenu/strings.xml","splasher"),"splasher_big",0);
+        }else{
+            const auto path="gui/logo/logo_main.tga";
+            const auto& pic=picture(path);
+            theaterSprite(path,{theater.x+(theater.w-pic.width)/2,theater.y+20});
+            const int y=theater.y+pic.height+35;
+            authoredLabel({theater.x,y,theater.w,50},
+                          text("subtitle","mainmenu/strings.xml","splasher"),"splasher_big",0);
+            const auto dt=static_cast<int>(std::clamp(s.menuMs,3500u,4500u)-3500u);
+            const int start=theater.y+theater.h+pic.height+15+50;
+            const int position=start+(y+50-start)*dt/1000;
+            if(position<theater.y+theater.h)
+                authoredLabel({theater.x,position,theater.w,30},
+                              text("pressanykey","mainmenu/strings.xml","splasher"),"splasher_small",0);
+        }
+    }
+    void title(const State& s){
+        const auto& p=background("mainmenu");
+        const auto& logo=child(p,"frame","logo");
+        stamp(attr(child(logo,"image"),"gfx"),origin(p,logo));
+        version(p,false);
+        const auto action=[&](const char* id,Command command){
+            const auto& b=child(p,"button",id);
+            const bool hot=s.mouse.hot.command==command;
+            const auto& img=child(b,"image",hot?(s.mouse.pressed.command==command?"down":"hover"):"std");
+            const auto bounds=stamp(attr(img,"gfx"),origin(p,b));
+            zone(bounds,{command});
+            authoredLabel(bounds,text(attr(img,"text")),attr(child(b,"font"),"name").c_str(),hot?0xffffff:0xc8c8c8);
+        };
+        action("start",Command::episodes);
+        action("credits",Command::credits);
+        action("options",Command::options);
+        action("quit",Command::quit);
+    }
+    void credits(const State& s){
+        background("creditsdlg");
+        beginTheater();
+        const auto& roll=xml("dialogs/credits.xml","credits");
+        const int speed=number(attr(roll,"speed"));
+        if(!speed || roll.children.size()>4096)throw std::runtime_error("Invalid credits");
+        const auto duration=attr(child(roll,"pause"),"time");
+        unsigned lead=0;
+        const auto parsed=std::from_chars(duration.data(),duration.data()+duration.size(),lead);
+        if(parsed.ec!=std::errc{} || parsed.ptr!=duration.data()+duration.size() || lead>60000)
+            throw std::runtime_error("Invalid credits pause");
+        const auto layout=[&](int dy,bool paint){
+            int cursor=0;
+            for(const auto& row:roll.children){
+                if(row.tag!="string" && row.tag!="image")continue;
+                auto id=attr(row,"format");
+                if(id.empty())id="name";
+                const auto& format=child(roll,"format",id);
+                // G:100175c7 (string), 10017995 (image). First row does not
+                // use format.space. The cursor is shared by both row types.
+                cursor=cursor?cursor+number(attr(format,"space")):150;
+                const int y=cursor-dy;
+                if(!paint || y<=-200 || y>=theater.y+theater.h)continue;
+                auto pad=attr(format,"indent");
+                const int indent=pad.size() && pad[0]=='-'?-number(pad.substr(1)):number(pad);
+                const auto align=attr(format,"align");
+                if(row.tag=="image"){
+                    const auto path=attr(row,"file");
+                    const auto& pic=picture(path);
+                    const int x=align=="center"?(width-pic.width)/2+indent:
+                                align=="right"?width-pic.width-indent:indent;
+                    theaterSprite(path,{x,y});
+                    continue;
+                }
+                const auto value=text(attr(row,"text"),"dialogs/creditstext.xml","credit");
+                const auto font=attr(format,"font");
+                const auto mode=align=="left"?Label::topLeft:align=="right"?Label::topRight:Label::topCenter;
+                const int x=mode==Label::topRight?0:indent;
+                authoredLabel({x,y,mode==Label::topCenter?width:width-indent,96},value,font.c_str(),
+                              attr(format,"color")=="0/128/255"?0x0080ff:0);
+                frame_.labels.back().align=mode;
+            }
+            return cursor;
+        };
+        // One lead pause in the mounted credits.xml. G:10016e49..10016e92
+        // rewinds when travel exceeds last.y, not when the panel goes blank.
+        const int end=layout(0,false);
+        if(!end)throw std::runtime_error("Empty credits");
+        const auto period=lead+((std::uint64_t(end)+1u)*1000u+speed-1u)/speed;
+        const auto t=s.menuMs%period;
+        layout(t<=lead?0:static_cast<int>((t-lead)*speed/1000),true);
+    }
     void picker(const State& s,const Catalog& catalog) {
         const auto& left=background("newgameleft");
         field(left,"newgamecaption",text("newgamecaption"),23,0xffffff);
@@ -343,14 +567,12 @@ class Screen {
             if(k!=keys.end())keys.erase(k);
         }
         if(!keys.empty())throw std::runtime_error("Catalog missing a dialog slot");
-        field(left,"canceltext",text("mainmenu_quit"),19);
-        button(left,s,"cancel",{Command::quit});
+        field(left,"canceltext",text("canceltext"),19);
+        button(left,s,"cancel",{Command::home});
     }
     void briefing(const State& s,const Level& level,bool playable,bool paused) {
         const auto& p=background(paused?"mmwhilegameright":"newgameright");
-        if(level.name.empty()||level.name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
-            throw std::runtime_error("Invalid briefing name");
-        const auto path="dialogs/briefing/"+level.name+".xml";
+        const auto path=briefingPath(level.name);
         const auto brief=[&](const std::string& id) {return text(id,path,"briefing");};
         stamp("gui/main/"+level.name+".tga",origin(p,child(p,"frame","levelimage")));
         field(p,"newgamerightcaption",text("newgamerightcaption"),23,0xffffff);
@@ -378,7 +600,49 @@ class Screen {
         button(panel,s,"restart",{Command::restart},text("mainmenu_restart"));
         button(panel,s,"startother",{Command::episodes},text("mainmenu_startnew"));
         button(panel,s,"optionswhilegame",{Command::options},text("mainmenu_options"));
-        button(panel,s,"backtomain",{Command::quit},text("mainmenu_quit"));
+        button(panel,s,"backtomain",{Command::home},text("mainmenu_backtomain"));
+    }
+    void confirm(const State& s) {
+        const auto& dialog=xml("dialogs/yesnomessagebox.xml","resizedialog");
+        const auto& top=child(dialog,"top");
+        const auto& mid=child(dialog,"mid");
+        const auto& bottom=child(dialog,"bottom");
+        const auto& head=child(top,"animation","head");
+        const auto& field=child(mid,"text","text");
+        const auto& upper=picture(attr(top,"gfx"));
+        const auto& band=picture(attr(mid,"gfx"));
+        const auto& lower=picture(attr(bottom,"gfx"));
+        // Size the text section in whole authored bands. The stock strings
+        // fit in three; exact dynamic sizing and portrait timing are pending.
+        constexpr int bands=3;
+        const int h=upper.height+bands*band.height+lower.height;
+        const int w=upper.width;
+        if(w!=band.width || w!=lower.width || h>height || head.children.empty())
+            throw std::runtime_error("Invalid confirmation dialog");
+        const int x=(width-w)/2,y=(height-h)/2;
+        frame_.modal=Box{x,y,w,h};
+        frame_.belowModal=frame_.labels.size();
+        frame_.controls.clear();
+        stamp(attr(top,"gfx"),{x,y});
+        const auto face=position(head);
+        stamp(attr(head.children.front(),"gfx"),{x+face.x,y+face.y});
+        const int midY=y+upper.height,bottomY=midY+bands*band.height;
+        for(int i=0;i<bands;++i)stamp(attr(mid,"gfx"),{x,midY+i*band.height});
+        stamp(attr(bottom,"gfx"),{x,bottomY});
+        const auto offset=position(field),size=position(field,"size");
+        const auto message=text(s.confirmation->action==Command::quit?"reallyquit":
+            s.confirmation->action==Command::restart?"mm_restartlevel":"mm_exitlevel");
+        if(message.empty())throw std::runtime_error("Missing confirmation text");
+        label({x+offset.x,midY+offset.y,size.x,bands*band.height},message,18,0x20201b,Label::wrapCenter);
+        const auto answer=[&](const char* name,Command command){
+            const auto& b=child(bottom,"button",name);
+            const auto at=position(b);
+            const auto key=s.mouse.hot.command!=command?"std":
+                s.mouse.pressed.command==command?"down":"hover";
+            zone(stamp(attr(child(b,"image",key),"gfx"),{x+at.x,bottomY+at.y}),{command});
+        };
+        answer("yes",Command::confirmYes);
+        answer("no",Command::confirmNo);
     }
     void options(const State& s) {
         const auto& p=background("options");
@@ -464,17 +728,45 @@ class Screen {
     }
 public:
     Screen(const bnd::Archive& game,const SceneAssets& art):game_(game),art_(art){}
+    // A stripped mod may still have usable gameplay media. Never arm a
+    // pending world gate if its interactive presentation cannot be drawn.
+    bool prepareEpisodeIntro(const std::string& id) {
+        try {
+            for(const auto* path:{"loading.tga","gui/progress_back.tga","gui/progress_front.tga",
+                                  "gui/logo/JWD_vienna.tga","gui/logo/logo_main.tga"})picture(path);
+            for(const auto* key:{"intro_medium","intro_verybig","intro_big","loadingscreen"}){
+                const auto& n=child(xml("fonts.xml","fonts"),"font",key);
+                const auto size=number(attr(n,"size"));
+                if(size<10 || size>96 || attr(n,"file").empty())return false;
+            }
+            return !text("title",briefingPath(id),"briefing").empty() &&
+                   !text("presents","generic/strings.xml","levelstart").empty() &&
+                   !text("in","generic/strings.xml","levelstart").empty();
+        } catch(const std::exception&) {return false;}
+    }
     const Frame& render(const State& s,const Catalog& catalog,const Snapshot& run,
                         const std::vector<std::uint8_t>& world) {
         sprites_.clear();draws_.clear();frame_.labels.clear();frame_.controls.clear();
+        frame_.modal.reset();frame_.belowModal=0;
+        frame_.theater.reset();frame_.theaterFrom=0;
         frame_.pixels.resize(width*height*4);
-        const bool playing=s.page==Page::play || s.page==Page::result;
+        const bool playing=s.page==Page::play || s.page==Page::result || s.page==Page::episodeIntro;
         if(playing){
             if(world.size()!=width*worldHeight*4)throw std::runtime_error("Incomplete scene");
             std::copy(world.begin(),world.end(),frame_.pixels.begin());
         }
         std::fill(frame_.pixels.begin()+(playing?width*worldHeight*4:0),frame_.pixels.end(),20);
-        if(s.page==Page::selection) {
+        if(s.page==Page::splash){
+            splash(s);
+        } else if(s.page==Page::title){
+            title(s);
+        } else if(s.page==Page::credits){
+            credits(s);
+        } else if(s.page==Page::loading) {
+            loading(s);
+        } else if(s.page==Page::episodeIntro){
+            episodeTitle(s,run.stage);
+        } else if(s.page==Page::selection) {
             picker(s,catalog);
             const auto& active=catalog.levels.at(s.selected);
             briefing(s,active,allowed(catalog,active),false);
@@ -490,6 +782,7 @@ public:
             result(s,run);
             label({90,519,620,72},run.status,16,0xffffff,Label::wrap);
         } else hud(s,run);
+        if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
         const auto err=draw::compose(sprites_,draws_,{width,height},
             {frame_.pixels.data(),frame_.pixels.size(),0,width*4},{0,0,width,height});
         if(err!=draw::Error::none)throw std::runtime_error("Could not compose GUI");

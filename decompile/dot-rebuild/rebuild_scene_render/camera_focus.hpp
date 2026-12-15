@@ -74,7 +74,21 @@ public:
     FocusEvents afterEnabledWork() const noexcept {
         return {false,{},held_,false};
     }
+    // A redraw or duplicate notification for the same frame is not a
+    // second world step. Reset on stage replacement with the rest of policy.
+    template<class Dispatch>
+    void afterLogic(std::uint32_t frame,std::optional<std::uint32_t> introFrame,
+                    bool forceWoody,Dispatch&& dispatch) {
+        if(lastFrame_==frame)return;
+        lastFrame_=frame;
+        if(introFrame==frame)dispatch(FocusActor::woody);
+        if(forceWoody && !forced_)(void)select(FocusActor::woody,0x20u,true);
+        forced_=forceWoody;
+        if(const auto focus=afterEnabledWork().smooth)dispatch(*focus);
+    }
 private:
+    std::optional<std::uint32_t> lastFrame_;
+    bool forced_=false;
     bool autoscroll_=false;
     std::optional<FocusActor> held_;
     bool priority_=false;
@@ -91,8 +105,24 @@ struct FocusPose {
 inline bool applyFocus(SceneCamera& camera,const FocusEvents& event,
                        std::optional<FocusPose> woody,std::optional<FocusPose> neighbor) noexcept {
     if(!event.smooth)return false;
+    camera.noteFocusPacket();
     const auto& pose=*event.smooth==FocusActor::woody?woody:neighbor;
     return pose && camera.requestFocus(pose->roomOrigin,pose->localAnchor);
+}
+
+// Lookup happens only for an emitted packet, never to chase a moving actor.
+template<class Records>
+inline bool focusFromRecords(SceneCamera& camera,FocusActor who,
+                             const nfh84::config::Layout& layout,const Records& records) {
+    camera.noteFocusPacket();
+    const auto* name=who==FocusActor::woody?"woody":"neighbor";
+    for(const auto& record:records){
+        if(!record.active || record.name!=name || !record.point || !record.room)continue;
+        for(const auto& room:layout.rooms)
+            if(room.name==*record.room)
+                return camera.requestFocus({room.offset.x,room.offset.y},{record.point->x,record.point->y});
+    }
+    return false;
 }
 
 } // namespace nfh::b84::scene_render

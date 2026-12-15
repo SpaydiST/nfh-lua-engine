@@ -288,7 +288,12 @@ int main(int argc,char** argv){
     assert(failed && failed->notice.mode==nfh84::rules::Mode::caught && failed->notice.quota==0 && !failed->profileResult);
     assert(failed->notice.musicCue=="music/jingle_caught.mp3"); // queued intent, no early playback
     const auto terminalFrame=caught.sceneFrame();
-    assert(!caught.advanceScene() && caught.sceneFrame()==terminalFrame && !caught.useNamedDoor("room1/room2"));
+    assert(!caught.resultReady() && !caught.caughtPresentationActive() && !caught.useNamedDoor("room1/room2"));
+    assert(!caught.advanceScene() && caught.sceneFrame()==terminalFrame+1 && caught.caughtPresentationActive());
+    for(unsigned n=0;n<600 && !caught.resultReady();++n)caught.advanceScene();
+    assert(caught.resultReady() && !caught.caughtPresentationActive() && caught.terminalReport()==failed);
+    const auto caughtFrozen=caught.sceneFrame();
+    assert(caughtFrozen>terminalFrame+60 && !caught.advanceScene() && caught.sceneFrame()==caughtFrozen);
     std::cout<<"REAL_PEEP_CATCH_OK same-room encounter ends play without awarding progress\n";
     for(auto stage:{"level_sofa","level_mail"}){
         RunSession classic{std::filesystem::path(argv[1])};

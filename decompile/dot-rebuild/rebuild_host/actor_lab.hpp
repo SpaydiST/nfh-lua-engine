@@ -5,6 +5,7 @@
 #include "../rebuild_loader/level_config.hpp"
 
 namespace nfh::rebuild {
+enum class FloorPace { walk, sneak };
 enum class ActorBindStatus { ready, no_placement, ambiguous_placement, no_pose, no_definition, ambiguous_definition, unknown_speeds };
 struct ObservedActorPose {
     std::string room;
@@ -25,7 +26,8 @@ public:
         if(!live_||!live_->pending) return std::nullopt;
         return live_->pending->target;
     }
-    bool click(std::string_view roomId, b84::routing::Point roomLocal);
+    bool click(std::string_view roomId, b84::routing::Point roomLocal,FloorPace pace=FloorPace::walk);
+    void cancelFloorSneak() noexcept;
     // Resolved interaction destinations are not screen clicks: retain X/Y.
     bool walkToContact(const b84::motion::AuthoredApproach&);
     bool setScheduledPose(std::string_view pose);
@@ -38,6 +40,7 @@ private:
         b84::motion::RoomWalkPath path;
         b84::motion::SpeedTable speeds;
         std::optional<b84::motion::WalkStep> pending{};
+        FloorPace pace=FloorPace::walk;
     };
     ActorBindStatus status_=ActorBindStatus::no_placement;
     std::optional<Live> live_;

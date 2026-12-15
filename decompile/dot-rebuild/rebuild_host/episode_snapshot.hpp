@@ -9,14 +9,15 @@ inline Snapshot snapshot(State& state,const RunSession& session,const std::strin
     Snapshot out;
     out.stage=session.data().activeId();
     out.status=notice;
-    if(state.page==Page::options)return out;
+    if(state.page==Page::options || state.page==Page::title ||
+       state.page==Page::splash || state.page==Page::credits)return out;
     if(state.page==Page::selection || state.page==Page::pause) {
         if(out.status.empty())out.status=state.page==Page::selection?
-            "Enter: play   O: options   Esc: quit   F2: diagnostics":
+            "Enter: play   O: options   Esc: main menu   F2: diagnostics":
             "Esc: resume   R: restart   O: options";
         return out;
     }
-    if(const auto* report=session.terminalReport()) {
+    if(const auto* report=session.terminalReport(); report && session.resultReady()) {
         using Save=nfh::b84::rebuild::StageSaveStatus;
         using Mode=nfh84::rules::Mode;
         const auto& notice=report->notice;

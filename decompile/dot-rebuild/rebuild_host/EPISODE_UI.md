@@ -7,23 +7,37 @@ launch of the original executable.
 
 ## Controls
 
+* Startup: the first screen changes logos after three seconds and waits
+  for a key or mouse button change. Press Enter or click Start game in
+  the main menu for episode selection. Options uses the existing draft;
+  Credits loops until a key or left-button release. Esc or Quit game
+  requests confirmation. System window close is separate.
 * Episode selection: double-click a playable tile, click it and then the
-  green arrow, or use arrows and Enter. Esc / the cross exits. A dialog
+  green arrow, or use arrows and Enter. Esc / the cross returns to the
+  main menu. A dialog
   tile by itself never adds a level to the game catalog.
-* Play: click an object or the floor. Click an inventory icon to select it,
-  again to clear it. Tab cycles items and empty hands. A five-slot strip
-  scrolls for additional items. Right-click or F8 offers verified named
-  actions for the current state; this also provides a fallback for targets
-  that cannot yet be picked visually.
+* Play: left-click an object or floor. With empty hands, right-click a
+  floor in Woody's room to sneak. This uses the pack's own `sn0..3` speeds
+  and noise, not a slow-motion effect. F8 still offers named actions; in
+  diagnostics and for unsupported right-clicks (objects or a selected item)
+  the context menu remains a host fallback.
+* Click an inventory icon to select it, again to clear it. Tab cycles items
+  and empty hands. A five-slot strip scrolls for additional items.
+* In play, ordinary left releases inside the world are filtered by the
+  system double-click interval. Menu, HUD and camera-owned releases
+  do not arm this gate. A move or use does not force the camera to follow.
 * Esc or the upper-right mission button opens the pause/briefing page.
-  Esc / Enter resumes the previous clock state. R restarts; the menu can
-  return to selection or quit. F7 during play toggles output. Space freezes
+  Esc / Enter resumes the previous clock state. R requests a restart.
+  Restart, another episode and return to main menu require confirmation;
+  click Yes or No, or press Esc to cancel. F7 toggles output. Space freezes
   or restarts world stepping separately from the menu.
 * From the picker press O, or use Options in the pause menu. The speaker
   / M toggles master mute, and the Time Limit checkbox / T affects the next
   start or restart only. OK / Enter commits; Cancel / Esc discards the
   draft. Neither action unpauses the run. Changes last only in this process;
-  nothing reads or writes the original gameoptions.xml.
+  the dialog never reads or writes the original gameoptions.xml.
+  See [Display settings](DISPLAY_OPTIONS_B84.md) for the separate
+  read-only startup flag and optional borderless mode.
 * The result screen offers restart (R) or return to selection (Enter).
   Only the session's terminal report determines the outcome, quota and
   trick count. Drawing a result does not trigger a save.
@@ -97,9 +111,37 @@ pointer projection, live pickup and use, the Mail result via additional
 named actions, options draft/apply/cancel, active versus restarted timer
 limits for all three catalog entries, and restart without stale stock. It tests portable labels
 and controls, not Win32 GDI rasterization or hardware input. It asserts an identity
-transform for all 480,000 normal pixels, no upscaling up to a 4K monitor
-width, bezel rejection, the HUD boundary, and centered downscaling. On Windows,
+transform for all 480,000 normal pixels, no desktop-window upscaling up to a
+4K monitor width, bezel rejection, the HUD boundary, centered downscaling
+and opt-in borderless projection. On Windows,
 repeat the controls above in the rebuilt executable, including clicks near
 the world / HUD boundary at normal and high DPI, transitions during an active
 animation, pause/resume audio, exit and result persistence with a separate
 test profile. Keep the original program and saves out of that test.
+
+## Empty-hand floor input: source boundary
+
+* The analysis addresses are preferred VAs in the supplied PE32 `game.exe`,
+  SHA‑256 `21f845de109cb17698a6b55ed3b483cab2c4bcab42f53b5f12a7879c2388560f`.
+  After GUI and retained-camera ownership, 0x407ee3–0x407f08 rejects a left
+  release iff `uint32(last + GetDoubleClickTime()) > GetTickCount()`. Equality
+  passes, and only accepted releases update the stamp, before target lookup.
+  This port scopes the zero-initialized stamp (0x4062d2) to one scene.
+* 0x40807c–0x4080a7 passes 1 on a right release, 0 on a left release. Pick
+  with both local coordinates, then copy only X, clear Y, and select the
+  non-door branch: 0x407c04, 0x407c41, 0x407c57–0x407c66. GoToPosMsg's
+  visitor 0x405e20 calls sink slot +0x78. Both 0x4e07b8 and 0x4e1638 point
+  to 0x43fa70 there. The receiver checks +0x15, replaces Y with path1.y
+  and clamps X (0x43fb4a–0x43fbc5), then passes +0x14 to 0x472dc0.
+* Via 0x472c30 → 0x472be0 → 0x472b30 the flag reaches job+0x16.
+  In vtable 0x4e529c, +8 selects 0x472e90. First execution writes actor+0x38
+  from that flag (0x472ed2); both 0x473007 and 0x473078 call the clear
+  at 0x472cb0 (write at 0x472d75).
+* This bounded host maps start/end onto its existing WalkJob, not a new
+  native message queue or exact nested-job timing. A replacement walk,
+  terminal result or restart cannot retain the previous sneak mode. Missing
+  or nonpositive sneak speeds reject the request before replacing a target.
+  It does not port deferred native requests, item-on-floor, cross-room
+  clicks, or sneak-use on objects. See `test_real_pointer.cpp` (portable
+  `--episodes pointer`) and `test_actor_lab.cpp`; native window input still
+  needs manual verification.

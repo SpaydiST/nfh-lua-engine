@@ -29,6 +29,13 @@ public:
     std::int32_t rate() const noexcept { return rate_; }
     std::uint32_t interval_ms() const noexcept { return 1000u / static_cast<std::uint32_t>(rate_); }
     std::uint32_t last_ms() const noexcept { return last_ms_; }
+    // A wait hint only. The native strict unsigned comparison still lives
+    // in advance_if_due(). A wrap or wall-clock anomaly cannot sleep forever.
+    std::uint32_t pending_ms(std::uint32_t now_ms) const noexcept {
+        const auto next=last_ms_+interval_ms();
+        if(now_ms>next)return 0;
+        return std::min(next-now_ms,interval_ms())+1u;
+    }
 
     bool advance_if_due(std::uint32_t now_ms, bool app_gate_open) noexcept {
         if (!app_gate_open) return false;

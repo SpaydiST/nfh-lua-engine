@@ -11,7 +11,66 @@ using Actor=FocusActor;
 
 static bool at(PointI p,int x,int y) { return p.x==x && p.y==y; }
 
+static void freeCamera() {
+    SceneCamera c;
+    using Arrow=SceneCamera::Arrow;
+    assert(c.bind(SceneCamera::nativeView,{3000,1500},"r",{0,0}));
+    c.pan({500,300});
+    c.pointer(PointI{792,592});
+    assert(!c.advance(8));
+    c.pointer(PointI{793,593});
+    assert(c.advance(8) && at(c.adjustment(),-502,-302));
+    assert(c.advance(16) && at(c.adjustment(),-512,-312));
+    c.arrow(Arrow::left,true);
+    c.arrow(Arrow::right,true);
+    assert(!c.advance(8)); // opposite arrows still override BOTH mouse axes
+    c.arrow(Arrow::right,false);
+    assert(c.advance(8) && at(c.adjustment(),-510,-312));
+    c.arrow(Arrow::left,false);
+    c.pointer(PointI{8,8});
+    assert(!c.advance(8));
+    c.pointer(PointI{7,7});
+    assert(c.advance(32) && at(c.adjustment(),-490,-292));
+    assert(c.advance(32) && at(c.adjustment(),-438,-240));
+    assert(c.advance(32) && at(c.adjustment(),-374,-176));
+    c.clearInput();
+    assert(!c.advance(8));
+    c.arrow(Arrow::down,true);
+    assert(c.requestFocus({0,0},{775,482}));
+    assert(c.advance(32) && at(c.adjustment(),-375,-176) && !c.targeting());
+    assert(c.advance(8) && at(c.adjustment(),-375,-178));
+    c.noteFocusPacket(); // unresolved packet suppresses one graphics pass
+    assert(!c.advance(0) && !c.advance(8));
+    assert(c.advance(8) && at(c.adjustment(),-375,-182));
+    c.clearInput();
+    assert(!c.advance(8));
+    c.pointer(PointI{800,510});assert(!c.advance(16));
+    c.pointer(PointI{799,600});assert(!c.advance(16));
+    c.pointer(PointI{0,0});c.pointer({});assert(!c.advance(16));
+    // Intro event is not inferred from global frame 2. Duplicate draws
+    // may not issue another target; holding takes effect on a logic step.
+    CameraFocusPolicy focus;
+    unsigned woody=0,neighbor=0;
+    const auto dispatch=[&](Actor actor){if(actor==Actor::woody)++woody;else ++neighbor;};
+    focus.afterLogic(2,{},false,dispatch);
+    focus.afterLogic(101,101,false,dispatch);
+    focus.afterLogic(101,101,false,dispatch);
+    assert(woody==1 && !neighbor);
+    focus.toggleNeighbor(0x20);
+    focus.afterLogic(101,101,false,dispatch);
+    assert(!neighbor);
+    focus.afterLogic(102,101,false,dispatch);
+    focus.afterLogic(103,101,false,dispatch);
+    assert(neighbor==2 && woody==1);
+    assert(focus.pointer(1,0).consumesPointer);
+    focus.afterLogic(104,101,false,dispatch);
+    assert(neighbor==2 && woody==1);
+    focus.afterLogic(105,101,true,dispatch);
+    assert(focus.priority() && focus.held()==Actor::woody && woody==2);
+}
+
 int main() {
+    freeCamera();
     CameraFocusPolicy policy;
     assert(!policy.autoscroll() && !policy.priority() && !policy.held());
     assert(policy.reactionPrelude().visitor68 && !policy.reactionPrelude().smooth);
@@ -51,7 +110,8 @@ int main() {
     SceneCamera c;
     constexpr FocusPose woody{{3121,-40},{364,375}}, neighbor{{3,-45},{167,429}};
     assert(!applyFocus(c,policy.reactionPrelude(),woody,neighbor));
-    assert(c.update(SceneCamera::nativeView,{3526,736},"room3",woody.roomOrigin,woody.localAnchor,false));
+    assert(c.bind(SceneCamera::nativeView,{3526,736},"room3",woody.roomOrigin));
+    assert(c.snapFocus(woody.roomOrigin,woody.localAnchor));
     assert(at(c.adjustment(),-2726,-29));
     assert(applyFocus(c,policy.reactionPrelude(),woody,neighbor));
     assert(at(c.target(),0,-78) && at(c.adjustment(),-2726,-29));

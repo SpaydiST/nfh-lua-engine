@@ -20,104 +20,126 @@ public:
     static constexpr Extent nativeView{800,512};
     static constexpr PointI nativeFocus{400,306};
 
-    // Current intro jobs: the initial Neighbor snap precedes the smooth
-    // actor message from Woody's second active tick. Preserve the observed
-    // room as the click parent, even for a focus in a different room.
-    bool updateScene(Extent view,const nfh84::config::Layout& layout,
-                     const nfh84::config::Room& room,std::optional<PointI> actorLocal,
-                     bool startupPending,std::uint32_t sceneFrame,bool progressing,
-                     std::uint32_t elapsedMs=1000u/12u) {
-        const PointI origin{room.offset.x,room.offset.y};
-        if(startupPending && sceneFrame<2) {
-            if(const auto focus=initialNeighbor(layout,origin))actorLocal=*focus;
-        }
-        return update(view,{layout.size.x,layout.size.y},room.name,origin,
-                      actorLocal,progressing,elapsedMs);
-    }
-
-    // actorLocal is the live logical position, NOT artwork origin, pivot, or
-    // floor hotspot. No parent (e.g. halfway through a door): leave it absent.
-    // The host currently draws once per ~83ms logic tick. A presentation timer
-    // may supply its actual elapsed time here and call advance() in between.
-    bool update(Extent view,Extent level,std::string_view room,PointI origin,
-                std::optional<PointI> actorLocal,bool progressing,
-                std::uint32_t elapsedMs=1000u/12u) {
+    // Bind changes the inverse click transform only. No amount of drawing,
+    // movement or room replacement can implicitly request a camera target.
+    bool bind(Extent view,Extent level,std::string_view room,PointI origin) {
         if(room.empty() || view.width<=0 || view.height<=0 ||
            level.width<=0 || level.height<=0) {
             *this={};
             return false;
         }
-        const bool changed=room_!=room || origin_.x!=origin.x || origin_.y!=origin.y;
-        if(changed) {
-            room_.assign(room.data(),room.size());
-            origin_=origin;
-            manual_=false;
-        }
+        if(room_!=room)room_.assign(room.data(),room.size());
+        origin_=origin;
         view_=view;
         level_=level;
-        if(!bound_) {
-            // A room may be observed before an actor is installed. This
-            // fallback frames its origin only; the first real focus still snaps.
-            position_=bounded(-Wide{origin.x},-Wide{origin.y});
-            target_=position_;
-            bound_=true;
-        } else {
-            position_=bounded(position_.x,position_.y);
-            target_=bounded(target_.x,target_.y);
-        }
-        if(!manual_ && actorLocal) {
-            target_=translation(origin,*actorLocal);
-            if(!focused_)position_=target_;
-            focused_=true;
-        }
-        if(progressing)advance(elapsedMs);
+        position_=bounded(position_.x,position_.y);
+        if(target_)target_=bounded(target_->x,target_->y);
         return true;
     }
 
-    // A +0xb0 non-snap packet can refer to an actor in a different
-    // room. It replaces the target without moving the displayed position
-    // or changing the room used for the inverse mouse transformation.
+    bool bindScene(Extent view,const nfh84::config::Layout& layout,
+                   const nfh84::config::Room& room) {
+        const bool initial=room_.empty();
+        if(!bind(view,{layout.size.x,layout.size.y},room.name,{room.offset.x,room.offset.y}))return false;
+        // World actor placement (0x43a27d). The active main neighbor gets
+        // one snap, never neighbor2. No actor means native initial (0,0).
+        if(initial)for(const auto& parent:layout.rooms)for(const auto& p:parent.placements) {
+            if(p.kind!=nfh84::config::Placement::Kind::actor || p.name!="neighbor" ||
+               !p.visible.value_or(true))continue;
+            const auto local=p.position.value_or(nfh84::config::Point{0,0});
+            snapFocus({parent.offset.x,parent.offset.y},{local.x,local.y});
+        }
+        return true;
+    }
+
+    // GFX 10028dc0: a packet copies coordinates once. The actor is never
+    // stored here. Even an unresolved packet suppresses edge input this pass.
+    void noteFocusPacket() noexcept { packet_=true; }
+    bool snapFocus(PointI parent,PointI actor) noexcept {
+        if(room_.empty())return false;
+        noteFocusPacket();
+        position_=translation(parent,actor);
+        return true;
+    }
     bool requestFocus(PointI parent,PointI actor) noexcept {
-        if(!bound_)return false;
+        if(room_.empty())return false;
+        noteFocusPacket();
         target_=translation(parent,actor);
-        focused_=true;
-        manual_=false;
         return true;
     }
 
-    // GFXEngine 0x10024a8f: groups of 8, max 4. A fifth group drops
-    // accumulated debt *including* the fractional remainder. 0x10024b36:
-    // each axis approaches independently by at most 16 per group.
+    enum class Arrow { left, right, up, down };
+    void arrow(Arrow key,bool down) noexcept {
+        const int value=down?2:0;
+        switch(key) {
+            case Arrow::left: left_=value;break;
+            case Arrow::right: right_=value;break;
+            case Arrow::up: up_=value;break;
+            case Arrow::down: down_=value;break;
+        }
+    }
+    // Logical pointer coordinates include the HUD (800x600, not 800x512).
+    void pointer(std::optional<PointI> p) noexcept {
+        mouse_={};
+        if(!p || p->x<0 || p->x>=800 || p->y<0 || p->y>=600)return;
+        mouse_={p->x<8?2:p->x>792?-2:0,p->y<8?2:p->y>592?-2:0};
+    }
+    void clearInput() noexcept {
+        mouse_={};
+        left_=right_=up_=down_=0;
+    }
+
+    // 10024a8f: groups of 8, max 4. A fifth group drops accumulated
+    // debt including the fractional remainder. Advance once per graphics
+    // pass; a zero-time logic notification is not a graphics pass.
     bool advance(std::uint32_t elapsedMs) noexcept {
-        if(!bound_)return false;
+        if(room_.empty() || !elapsedMs)return false;
         const auto total=std::uint64_t{elapsedMs}+remainder_;
         const auto groups=total/8;
         remainder_=groups>4?0u:static_cast<unsigned>(total%8);
-        const auto budget=static_cast<Wide>(groups>4?4:groups)*16;
-        const auto move=[budget](std::int32_t from,std::int32_t to){
-            return static_cast<std::int32_t>(from+std::clamp(Wide{to}-from,-budget,budget));
-        };
+        const auto steps=groups>4?4u:static_cast<unsigned>(groups);
+        const bool suppress=packet_;
+        packet_=false;
+        if(!steps || (!target_ && suppress))return false;
         const auto old=position_;
-        position_={move(old.x,target_.x),move(old.y,target_.y)};
+        const auto accel=left_ || right_ || up_ || down_
+            ?PointI{left_-right_,up_-down_}:mouse_;
+        // The same velocity fields serve both automatic and manual modes.
+        // A held arrow takes precedence over BOTH mouse axes. No coast.
+        const auto speed=[](Wide n){return static_cast<std::int32_t>(std::clamp<Wide>(n,-16,16));};
+        for(unsigned n=0;n<steps;++n) {
+            if(target_) {
+                velocity_={speed(Wide{target_->x}-position_.x),speed(Wide{target_->y}-position_.y)};
+            } else {
+                velocity_={accel.x?speed(velocity_.x+accel.x):0,accel.y?speed(velocity_.y+accel.y):0};
+            }
+            position_=bounded(Wide{position_.x}+velocity_.x,Wide{position_.y}+velocity_.y);
+        }
+        // 10024bbc: release only after the entire batch, not mid-batch.
+        if(target_ && target_->x==position_.x && target_->y==position_.y)target_.reset();
         return old.x!=position_.x || old.y!=position_.y;
     }
 
-    // Ctrl-arrow inspection is immediate, not native held-key acceleration.
-    // Positive delta shows more of the right or bottom of the level.
-    void pan(PointI delta) noexcept {
-        if(!bound_ || (!delta.x && !delta.y))return;
-        target_=position_=bounded(Wide{position_.x}-delta.x,Wide{position_.y}-delta.y);
-        manual_=true;
+    // Inspection only, not the normal play input.
+    void inspect(PointI origin) noexcept {
+        if(room_.empty())return;
+        target_.reset();
+        packet_=false;
+        velocity_={};
+        position_=bounded(-Wide{origin.x},-Wide{origin.y});
     }
-    void follow() noexcept { manual_=false; }
-    bool manual() const noexcept { return manual_; }
+    void pan(PointI delta) noexcept {
+        const auto next=bounded(Wide{position_.x}-delta.x,Wide{position_.y}-delta.y);
+        inspect({-next.x,-next.y});
+    }
     PointI adjustment() const noexcept { return position_; }
-    PointI target() const noexcept { return target_; }
+    PointI target() const noexcept { return target_.value_or(position_); }
+    bool targeting() const noexcept { return target_.has_value(); }
 
     // Call after mapping the physical client pixel into the logical view.
     // Always use the current displayed translation, never the pending target.
     std::optional<PointI> worldPoint(PointI pixel) const noexcept {
-        if(!bound_ || pixel.x<0 || pixel.y<0 || pixel.x>=view_.width || pixel.y>=view_.height)
+        if(room_.empty() || pixel.x<0 || pixel.y<0 || pixel.x>=view_.width || pixel.y>=view_.height)
             return std::nullopt;
         const auto x=Wide{pixel.x}-position_.x;
         const auto y=Wide{pixel.y}-position_.y;
@@ -138,21 +160,6 @@ public:
 
 private:
     using Wide=std::int64_t;
-    static std::optional<PointI> initialNeighbor(const nfh84::config::Layout& layout,
-                                                PointI origin) noexcept {
-        std::optional<PointI> focus;
-        for(const auto& parent:layout.rooms)for(const auto& p:parent.placements) {
-            if(p.kind!=nfh84::config::Placement::Kind::actor || p.name!="neighbor")continue;
-            if(focus || !p.position)return std::nullopt;
-            const auto x=Wide{parent.offset.x}+p.position->x-origin.x;
-            const auto y=Wide{parent.offset.y}+p.position->y-origin.y;
-            constexpr auto lo=(std::numeric_limits<std::int32_t>::min)();
-            constexpr auto hi=(std::numeric_limits<std::int32_t>::max)();
-            if(x<lo || y<lo || x>hi || y>hi)return std::nullopt;
-            focus=PointI{static_cast<std::int32_t>(x),static_cast<std::int32_t>(y)};
-        }
-        return focus;
-    }
     PointI translation(PointI origin,PointI actor) const noexcept {
         // GFXEngine.dll 0x1002a0e0 -> 0x10028dc0. Only non-native
         // diagnostic canvases scale the anchor; client scaling does not.
@@ -170,9 +177,11 @@ private:
     }
     std::string room_;
     Extent view_{},level_{};
-    PointI origin_{},position_{},target_{};
+    PointI origin_{},position_{},velocity_{},mouse_{};
+    std::optional<PointI> target_;
+    int left_=0,right_=0,up_=0,down_=0;
     unsigned remainder_=0;
-    bool bound_=false,focused_=false,manual_=false;
+    bool packet_=false;
 };
 
 } // namespace nfh::b84::scene_render
