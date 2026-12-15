@@ -1,4 +1,5 @@
 #include "display_options.hpp"
+#include "settings_file.hpp"
 #include "native_cursor.hpp"
 #include "episode_snapshot.hpp"
 #include "diagnostic_pointer.hpp"
@@ -18,6 +19,79 @@ using ui::Command;
 using ui::Page;
 using ui::Target;
 namespace {
+void persistentSettings(){
+    namespace fs=std::filesystem;
+    const auto folder=fs::current_path()/"settings-roundtrip-test";
+    assert(fs::create_directory(folder));
+    struct Cleanup {
+        fs::path directory;
+        ~Cleanup(){std::error_code e;fs::remove_all(directory,e);}
+    } cleanup{folder};
+    const auto original=folder/"gameoptions.xml";
+    const auto rebuilt=folder/ui::SettingsFile::filename;
+    const auto write=[](const fs::path& path,std::string_view text){
+        std::ofstream out(path,std::ios::binary);
+        out<<text;
+        out.close();
+        assert(out);
+    };
+    const auto read=[](const fs::path& path){
+        std::ifstream in(path,std::ios::binary);
+        assert(in);
+        return std::string(std::istreambuf_iterator<char>(in),{});
+    };
+    write(original,"<gameoptions><screen fullscreen=\"false\"/></gameoptions>");
+    const auto originalBytes=read(original);
+    assert(!ui::SettingsFile::load(folder));
+    ui::State u;
+    u.cursorBanksReady=true;
+    u.change(Page::play);
+    assert(!u.optionsCommand(Command::options));
+    for(auto page:{Page::title,Page::selection,Page::pause}){
+        u.change(page);
+        assert(u.optionsCommand(Command::options));
+        assert(u.optionsVolume(Command::masterVolume,27) && u.optionsCommand(Command::toggleTime) &&
+               u.optionsCommand(Command::toggleColoredCursors));
+        assert(u.optionsCommand(Command::cancelOptions) && u.page==page);
+        assert(u.settings.committed().timeLimit && u.settings.committed().masterVolume==96 &&
+               !ui::SettingsFile::load(folder));
+    }
+    assert(u.optionsCommand(Command::options) && u.optionsVolume(Command::masterVolume,27) &&
+           u.optionsVolume(Command::musicVolume,58) && u.optionsCommand(Command::toggleMute) &&
+           u.optionsCommand(Command::toggleMusicMute) && u.optionsCommand(Command::toggleTime) &&
+           u.optionsCommand(Command::toggleColoredCursors) && u.optionsCommand(Command::acceptOptions));
+    ui::SettingsFile::save(folder,u.settings.committed());
+    const auto saved=ui::SettingsFile::load(folder);
+    assert(saved && !saved->timeLimit && !saved->coloredCursors && saved->masterMute && saved->musicMute &&
+           saved->masterVolume==27 && saved->musicVolume==58);
+    ui::State next;
+    next.settings.initialize(*saved);
+    next.change(Page::selection);
+    assert(next.optionsCommand(Command::options) && next.optionsVolume(Command::masterVolume,81) &&
+           next.optionsCommand(Command::acceptOptions));
+    ui::SettingsFile::save(folder,next.settings.committed());
+    const auto latest=ui::SettingsFile::load(folder);
+    assert(latest && latest->masterVolume==81 && !latest->masterMute &&
+           latest->musicVolume==58 && latest->musicMute && !latest->timeLimit && !latest->coloredCursors);
+    assert(read(original)==originalBytes && !fs::exists(folder/"userdata.rebuild.xml"));
+    assert(std::distance(fs::directory_iterator(folder),fs::directory_iterator{})==2);
+    const auto validBytes=read(rebuilt);
+    auto invalid=validBytes;
+    const auto value=invalid.find("master_volume=\"81\"");
+    assert(value!=std::string::npos);
+    invalid.replace(value,18,"master_volume=\"101\"");
+    write(rebuilt,invalid);
+    const auto rejects=[](const auto& operation){
+        try {operation();}catch(const std::runtime_error&){return true;}
+        return false;
+    };
+    assert(rejects([&]{(void)ui::SettingsFile::load(folder);}) &&
+           rejects([&]{ui::SettingsFile::save(folder,*latest);}) &&
+           read(rebuilt)==invalid && read(original)==originalBytes);
+    assert(fs::remove(rebuilt) && fs::create_directory(rebuilt));
+    assert(rejects([&]{ui::SettingsFile::save(folder,*latest);}) && fs::is_directory(rebuilt));
+    std::cout<<"UI_SETTINGS_FILE_OK separate profile, legal states, cancel/accept, reopen, invalid unchanged\n";
+}
 bool has(const ui::Frame& f,const std::string& value) {
     return std::any_of(f.labels.begin(),f.labels.end(),[&](const auto& row){return row.text==value;});
 }
@@ -1062,6 +1136,7 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
 }
 int main(int argc,char** argv){
     if(argc!=2 && argc!=3)return 2;
+    persistentSettings();
     geometry();
     const std::filesystem::path dir=argv[1];
     const auto bnd=nfh::bnd::Archive::open(dir/"gamedata.bnd");

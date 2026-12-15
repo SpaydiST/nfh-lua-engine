@@ -3,8 +3,13 @@
 The screen uses the existing 800×600 presentation and the mounted
 `dialogs/options.xml`, `mainmenu/strings.xml`, `fonts.xml` and GFX
 assets. It does not import, replace or write the original game's
-`gameoptions.xml` or saved games. The host's supported changes use a
-process-local draft: OK accepts it; Cancel/Esc discards it.
+`gameoptions.xml` or saved games. OK accepts the supported draft;
+Cancel/Esc discards it. If the user passes a separate rebuilt profile
+directory on the command line, OK saves those six accepted values to
+`gameoptions.rebuild.xml` in that directory. The host loads it before
+opening the first screen. Without an explicit rebuilt profile the values
+remain process-local. A malformed or non-regular settings file is not
+overwritten; defaults remain available for the session.
 
 | Control | Position in Build 84 | Host state |
 |---|---:|---|
@@ -19,7 +24,7 @@ process-local draft: OK accepts it; Cancel/Esc discards it.
 
 A noninteractive row can show the authored hover description; it never
 dispatches a settings change. The optional contrast outline and a font
-fallback are host accommodations. The settings file is not overridden
+fallback are host accommodations. The original settings file is not overridden
 and preview audio does not alter the user's system volume.
 
 ## Native paths
@@ -30,6 +35,11 @@ and preview audio does not alter the user's system volume.
   to 0 and time limit +5 to 1. Its XML parser/writer, 0x409ef0 and
   0x40a920, are separate from these defaults. Values from a user's
   original settings file need not match this fresh Options seed.
+* The original settings writer is reached through `0x4029f0 →
+  0x40f0a0 → 0x40a920`. It writes the timer, cursor choice, separate
+  audio mutes and volume values along with other settings. The rebuilt
+  file is intentionally not that format or location; committing from
+  its Options dialog is the trigger for writing the supported subset.
 * 0x4018bb retains GameOptions; 0x4018ef..0x401916 packages the shown
   values. GFXEngine 0x1001a963 loads options.xml. 0x1001aa50 swaps
   ordinary menu and options panels using GUI +0x34/+0x38; 0x1001aa80
@@ -59,8 +69,10 @@ and preview audio does not alter the user's system volume.
 PEs and mounted XML/art without loading or running native code. The
 portable `engine_ui` case asserts live hit regions, accurate decoded
 art pixels, font box and hover text, paired mute, endpoints and
-draft/commit/cancel. These checks do not substitute for Win32 GDI or
-real audio hardware verification.
+draft/commit/cancel. It also checks the separate settings-file round trip,
+atomic replacement, malformed-file preservation, and that no original
+settings or scores are changed. This does not substitute for a relaunch
+of the rebuilt Win32 host, Win32 GDI or real audio hardware verification.
 
 ## Sound quality: source data and output format are different
 

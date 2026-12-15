@@ -15,6 +15,7 @@
 #include "diagnostic_viewport.hpp"
 #include "frame_cadence.hpp"
 #include "display_options.hpp"
+#include "settings_file.hpp"
 #include "episode_ui.hpp"
 #include "episode_snapshot.hpp"
 #include <cstring>
@@ -527,6 +528,10 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
         if(v.ui.optionsCommand(target.command)){
             syncAudioMode(v);
             v.notice.clear();
+            if(target.command==Command::acceptOptions && v.rebuiltProfile){
+                try {ui::SettingsFile::save(*v.rebuiltProfile,v.ui.settings.committed());}
+                catch(const std::exception& e){v.notice=L"Settings applied for this session only. "+wide(e.what());}
+            }
         }
         break;
     case Command::confirmYes:case Command::confirmNo:
@@ -1422,6 +1427,15 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
         const auto text=L"Could not load Build 84 data/gamedata.bnd. Pass the data directory as the first argument.\n\n"+wide(e.what());
         MessageBoxW(nullptr,text.c_str(),L"NFH84 developer host",MB_ICONERROR);
         return 2;
+    }
+    if(view.rebuiltProfile && !pie){
+        try {
+            if(const auto saved=ui::SettingsFile::load(*view.rebuiltProfile))
+                view.ui.settings.initialize(*saved);
+        } catch(const std::exception& e) {
+            view.notice=L"Using default settings. "+wide(e.what());
+            OutputDebugStringW(view.notice.c_str());
+        }
     }
     try { view.art=std::make_unique<nfh::rebuild::SceneAssets>(view.data,view.graphics); } catch(const std::exception&) {}
     if(view.art && !pie) {

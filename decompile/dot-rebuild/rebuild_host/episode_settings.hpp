@@ -4,8 +4,8 @@
 #include <optional>
 
 namespace nfh::rebuild::ui {
-// Process-local supported subset of GameOptions. E:40a8d1..40a911 defaults.
-// Never reads or writes a profile or the game's gameoptions.xml.
+// Supported subset of GameOptions. E:40a8d1..40a911 defaults.
+// File I/O is separate from preview and commit.
 struct Preferences {
     bool timeLimit=true;
     bool coloredCursors=true;
@@ -19,6 +19,7 @@ class Settings {
     Preferences current_;
     std::optional<Preferences> draft_;
 public:
+    void initialize(Preferences p) noexcept {if(!draft_)current_=p;}
     const Preferences& committed() const noexcept {return current_;}
     Preferences preview() const noexcept {return draft_.value_or(current_);}
     bool editing() const noexcept {return draft_.has_value();}
