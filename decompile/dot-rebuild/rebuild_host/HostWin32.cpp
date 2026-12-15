@@ -556,6 +556,8 @@ void pumpGameplay(HWND hwnd,View& v) {
     if(!gameplayClockRunning(hwnd,v))return;
     const auto now=presentationClockMs();
     const auto elapsed=v.graphicsCadence->poll(now);
+    if(elapsed && inPresentation(v) && v.ui.page==ui::Page::play &&
+       v.ui.inventoryHint.poll(now))InvalidateRect(hwnd,nullptr,FALSE);
     const auto before=v.session->sceneFrame();
     (void)v.session->pollWalk(now);
     if(before!=v.session->sceneFrame()){
@@ -709,7 +711,7 @@ int worldSpeechGlyphs(HDC dc,const ui::Label& l,BYTE charset,bool measure) {
     int h=0;
     if(measure || saved) {
         if(!measure){
-            IntersectClipRect(dc,0,0,ui::width,ui::worldHeight);
+            IntersectClipRect(dc,0,0,ui::width,l.hudBubble?ui::height:ui::worldHeight);
             SetBkMode(dc,TRANSPARENT);
             SetTextColor(dc,RGB(0,0,0));
         }
@@ -731,29 +733,42 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
     // Resample against the displayed camera, even if a pan happened while
     // the physical mouse was still. The same ordered world hit feeds cursor
     // and release. A HUD panel must not be interpreted as a world target.
-    if(v.ui.page==ui::Page::play && v.paintedPage==ui::Page::play && model.outcome.empty() &&
-       !v.ui.confirmation && !v.cameraFocus.held() && v.scenePixels && v.media && GetActiveWindow()==hwnd){
+    std::optional<ui::Point> pixel;
+    if(v.ui.page==ui::Page::play && v.paintedPage==ui::Page::play &&
+       !v.ui.confirmation && model.outcome.empty() && GetActiveWindow()==hwnd){
+        POINT current{};
+        if(GetCursorPos(&current) && WindowFromPoint(current)==hwnd && ScreenToClient(hwnd,&current))
+            pixel=area.map(current.x,current.y);
+    }
+    const auto& previous=v.screen->frame();
+    v.ui.inventoryHint.sample(previous,v.session->terminalReport()?std::nullopt:pixel,
+                              v.ui.first,v.session->sceneSerial(),presentationClockMs());
+    if(pixel && !v.cameraFocus.held() && v.scenePixels && v.media &&
+       previous.hit(*pixel).command==ui::Command::world){
         try {
-            POINT current{};
-            if(GetCursorPos(&current) && WindowFromPoint(current)==hwnd && ScreenToClient(hwnd,&current))
-                if(const auto pixel=area.map(current.x,current.y);pixel &&
-                   v.screen->frame().hit(*pixel).command==ui::Command::world)
-                    if(const auto world=v.camera.worldPoint({pixel->x,pixel->y}))
-                        model.hoverWorld=v.media->worldPointerTarget(*world,!v.ui.selectedItem.empty());
+            if(const auto world=v.camera.worldPoint({pixel->x,pixel->y}))
+                model.hoverWorld=v.media->worldPointerTarget(*world,!v.ui.selectedItem.empty());
         } catch(const std::exception&) { /* A hover lookup cannot break drawing. */ }
     }
     ui::SpeechText speech;
-    if(v.ui.page==ui::Page::play && v.scenePixels && v.woodyOrigin) {
-        model.lookTarget=v.session->activeLookDescription();
-        model.lookAnchor=v.woodyOrigin;
-        if(!model.lookTarget.empty()) {
-            speech.measure=[&](const ui::Label& l){return worldSpeechGlyphs(dc,l,v.fonts.charset(),true);};
-            speech.paint=[&](auto& world,const ui::Label& l) {
-                const auto canvas=v.presentation.copyFrom(dc,world);
-                (void)worldSpeechGlyphs(canvas,l,v.fonts.charset(),false);
-                v.presentation.copyTo(world);
-            };
+    if(v.ui.page==ui::Page::play) {
+        if(v.scenePixels && v.woodyOrigin){
+            model.lookTarget=v.session->activeLookDescription();
+            model.lookAnchor=v.woodyOrigin;
         }
+        // The HUD owns its own bubble even if no Woody sprite was emitted.
+        speech.measure=[&](const ui::Label& l){return worldSpeechGlyphs(dc,l,v.fonts.charset(),true);};
+        speech.paint=[&](auto& world,const ui::Label& l) {
+            const auto canvas=v.presentation.copyFrom(dc,world);
+            (void)worldSpeechGlyphs(canvas,l,v.fonts.charset(),false);
+            v.presentation.copyTo(world);
+        };
+        speech.bakeHud=[&](auto& pixels,const auto& labels){
+            const auto canvas=v.presentation.copyFrom(dc,pixels);
+            SetBkMode(canvas,TRANSPARENT);
+            for(const auto& l:labels)label(canvas,l,v.fonts);
+            v.presentation.copyTo(pixels);
+        };
     }
     const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),model,v.bgra,speech);
     v.paintedPage=v.ui.page;
@@ -1076,6 +1091,9 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 TRACKMOUSEEVENT tracking{sizeof(TRACKMOUSEEVENT),TME_LEAVE,hwnd,0};
                 TrackMouseEvent(&tracking);
                 const auto hit=underMouse(hwnd,*v,data);
+                if(v->ui.page==ui::Page::play && !v->ui.confirmation && !v->session->terminalReport())
+                    v->ui.inventoryHint.sample(v->screen->frame(),screenPoint(hwnd,data),v->ui.first,
+                                               v->session->sceneSerial(),presentationClockMs());
                 if(!(v->ui.mouse.hot==hit) || hit.command==ui::Command::world){
                     v->ui.mouse.hot=hit;
                     InvalidateRect(hwnd,nullptr,FALSE);
@@ -1088,6 +1106,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
             if(v->ui.mouse.pressed.command==ui::Command::none)return 0;
             [[fallthrough]];
         case WM_MOUSELEAVE:
+            v->ui.inventoryHint.clear();
             v->camera.pointer({});
             if(inPresentation(*v)){
                 const auto dragging=v->ui.mouse.pressed.command;
@@ -1227,6 +1246,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                     v->ui.confirmation))return 0;
                 v->camera.clearInput();
                 v->diagnostics=!v->diagnostics;
+                v->ui.inventoryHint.clear();
                 v->ui.mouse.clear();
                 InvalidateRect(hwnd,nullptr,FALSE);
                 return 0;

@@ -114,6 +114,86 @@ void textBubble(ui::Screen& screen,const ui::Catalog& catalog){
     assert(screen.render(u,catalog,run,world,speech).pixels==bare && painted==3);
     std::cout<<"B84_WORLD_TEXT_BUBBLES_OK Mail/generic descriptions, font, 4-piece art, clip, missing/end\n";
 }
+// Inventory is a GUI-layer tooltip, not another LookAt job. Use the actual
+// Mail pickup before exercising fixture-only cases for long/replaced lists.
+void inventoryBubble(ui::Screen& screen,RunSession& session,const std::vector<std::uint8_t>& world){
+    ui::State u;
+    u.open();
+    const auto serial=session.sceneSerial();
+    const auto before=session.sceneFrame();
+    const auto items=diagnosticItems(session);
+    const auto trap=std::find(items.begin(),items.end(),"mousetrap");
+    const auto pen=std::find(items.begin(),items.end(),"marker");
+    assert(trap!=items.end() && pen!=items.end());
+    const int dx=75*static_cast<int>(trap-items.begin());
+    const ui::Point first{178+dx,554},other{178+75*static_cast<int>(pen-items.begin()),554};
+    auto model=ui::snapshot(u,session,"");
+    std::vector<ui::Label> labels;
+    std::string order;
+    const ui::SpeechText speech{
+        [](const ui::Label& l){
+            assert(l.family=="A.C.M.E. Secret Agent" && l.size==12 && l.bounds.w==190);
+            return 30;
+        },
+        [&](auto&,const ui::Label& l){labels.push_back(l);order+=l.hudBubble?'I':'W';},
+        [&](auto&,const auto& hud){assert(!hud.empty());order+='H';}
+    };
+    const auto paint=[&]() -> const ui::Frame& {
+        labels.clear();order.clear();
+        return screen.render(u,session.data().catalog(),model,world,speech);
+    };
+    const auto hover=[&](ui::Point p,std::uint32_t t){
+        u.mouse.hot=screen.frame().hit(p);
+        u.inventoryHint.sample(screen.frame(),p,u.first,serial,t);
+    };
+    assert(paint().hit(first).name=="mousetrap" && screen.frame().hit(other).name=="marker");
+    hover(first,100);
+    const auto bare=paint();
+    hover({first.x+1,first.y+1},1080); // moving within a slot doesn't reset dwell
+    assert(!u.inventoryHint.poll(1100) && paint().pixels==bare.pixels && order.empty());
+    assert(u.inventoryHint.poll(1101) && !u.inventoryHint.poll(1102));
+    const auto visible=paint();
+    assert(order=="HI" && labels.size()==1 && labels.front().text=="This is quite a powerful mousetrap.");
+    // menu(123,511)+button(41+75n,26)+(-60,0) = (104+75n,537).
+    assert(labels.front().bounds.x==109+dx && labels.front().bounds.y==471);
+    assert(visible.controls.size()==bare.controls.size() && visible.hit(first)==bare.hit(first));
+    assert(visible.hit({first.x,479})==bare.hit({first.x,479}));
+    const auto row=[](int y){return 4*ui::width*y;};
+    assert(std::equal(visible.pixels.begin(),visible.pixels.begin()+row(459),bare.pixels.begin()));
+    assert(!std::equal(visible.pixels.begin()+row(512),visible.pixels.begin()+row(537),bare.pixels.begin()+row(512)));
+    assert(std::equal(visible.pixels.begin()+row(537),visible.pixels.end(),bare.pixels.begin()+row(537)));
+    assert(!session.lookCommandPending() && u.selectedItem.empty());
+    model.lookTarget="anc/mailbox";model.lookAnchor=ui::Point{180,258};
+    paint();
+    assert(order=="WHI" && labels.at(0).text.find("letter box")!=std::string::npos &&
+           labels.at(1).text.find("powerful mousetrap")!=std::string::npos);
+    model.lookAnchor.reset();
+    hover(other,1200);paint();
+    assert(order.empty() && !u.inventoryHint.poll(2200) && u.inventoryHint.poll(2201));
+    paint();
+    assert(order=="HI" && labels.front().text=="A black marker pen."); // generic fallback
+    // A changed hit map suppresses old text even before the next WM_MOUSEMOVE.
+    model.items.clear();paint();assert(order.empty());
+    u.inventoryHint.sample(screen.frame(),other,u.first,serial,2300);
+    model.items=items;paint();assert(order.empty());
+    hover(first,2400);assert(u.inventoryHint.poll(3401));
+    u.inventoryHint.sample(screen.frame(),first,u.first,serial+1,3402);
+    paint();assert(order.empty()); // same map, new scene
+    hover(first,3500);assert(u.inventoryHint.poll(4501));
+    u.inventoryHint.sample(screen.frame(),std::nullopt,u.first,serial,4502);
+    paint();assert(order.empty());
+    assert(diagnosticItems(session)==items && session.sceneFrame()==before && !session.lookCommandPending());
+    model.items={"egg","mousetrap","marker","boom","cable","missing_description"};
+    paint();hover({478,554},4600);assert(u.inventoryHint.poll(5601));
+    paint();assert(order=="HI" && labels.front().bounds.x==409);
+    u.inventory({Command::next},model.items);
+    paint();assert(u.first==1 && order.empty());
+    hover({478,554},5700);assert(u.inventoryHint.poll(6701));
+    paint();assert(order.empty()); // no fabricated name when the description is missing
+    hover({178,554},6800);assert(u.inventoryHint.poll(7801));
+    u.pause(true);assert(u.resume());paint();assert(order.empty());
+    std::cout<<"B84_INVENTORY_BUBBLE_OK real Mail pickup, >1000ms, stage/generic, HUD tail, Look overlap, leave/scroll/restart\n";
+}
 void liveTextBubble(const std::filesystem::path& data,const std::filesystem::path& gfx,ui::Screen& screen){
     RunSession s(data,false);
     assert(s.openStage("level_mail")==OpenStage::opened);
@@ -806,6 +886,7 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
         drain();
     };
     pointAction({660,340});
+    inventoryBubble(screen,s,world);
     const auto select=[&](std::string_view item){
         const auto snapshot=ui::snapshot(u,s,"");
         const auto it=std::find(snapshot.items.begin(),snapshot.items.end(),item);

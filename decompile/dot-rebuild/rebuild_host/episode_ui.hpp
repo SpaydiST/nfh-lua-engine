@@ -74,6 +74,7 @@ struct Label {
     // A short, fixed-height CRT caption. Its font height is a complete
     // cell, not a negative Win32 em-height. Keep space for ink on each edge.
     bool fitCell=false;
+    bool hudBubble=false; // This label is clipped to the presentation, not the world.
     std::optional<Point> cellOrigin(int advance,int lineHeight,int leftInk,int rightInk) const noexcept {
         const auto w=bounds.w-2,h=bounds.h-2;
         if(advance<=0 || lineHeight<=0 || leftInk<0 || rightInk<0 ||
@@ -107,11 +108,58 @@ struct Frame {
         }
         return {};
     }
-    Target hit(Point p) const {
-        if(p.x<0||p.y<0||p.x>=width||p.y>=height)return {};
+    const Zone* at(Point p) const noexcept {
+        if(p.x<0||p.y<0||p.x>=width||p.y>=height)return nullptr;
         for(auto it=controls.rbegin();it!=controls.rend();++it)
-            if(it->bounds.contains(p))return it->target;
-        return {};
+            if(it->bounds.contains(p))return &*it;
+        return nullptr;
+    }
+    Target hit(Point p) const {
+        const auto* z=at(p);
+        return z?z->target:Target{};
+    }
+};
+// G:10003615/20 starts a dwell once per button entry. No LookAtObject
+// command, inventory mutation, or world job is required for this popup.
+class InventoryHint {
+    std::uint64_t scene_=0;
+    std::size_t first_=0;
+    std::string item_;
+    Point slot_{},pixel_{};
+    std::uint32_t entered_=0;
+    bool shown_=false;
+public:
+    void clear() noexcept {item_.clear();shown_=false;}
+    void sample(const Frame& frame,std::optional<Point> at,std::size_t first,
+                std::uint64_t serial,std::uint32_t now) {
+        const auto* z=at?frame.at(*at):nullptr;
+        if(!z || z->target.command!=Command::item || z->target.name.empty()){
+            clear();
+            return;
+        }
+        pixel_=*at;
+        if(scene_==serial && first_==first && item_==z->target.name &&
+           slot_.x==z->bounds.x && slot_.y==z->bounds.y)return;
+        scene_=serial;
+        first_=first;
+        item_=z->target.name;
+        slot_={z->bounds.x,z->bounds.y};
+        entered_=now;
+        shown_=false;
+    }
+    // A one-shot invalidation on the GUI clock even with a stationary mouse.
+    bool poll(std::uint32_t now) noexcept {
+        // G:10003531..4a: DWORD(-1) is disarmed; unsigned JAE skips equality.
+        if(shown_ || item_.empty() || entered_==0xffffffffu || entered_+1000u>=now)return false;
+        shown_=true;
+        return true;
+    }
+    const Zone* visible(const Frame& frame,std::size_t first) const noexcept {
+        if(!shown_ || first!=first_)return nullptr;
+        const auto* z=frame.at(pixel_);
+        if(!z || z->target.command!=Command::item || z->target.name!=item_ ||
+           z->bounds.x!=slot_.x || z->bounds.y!=slot_.y)return nullptr;
+        return z;
     }
 };
 struct Input {
@@ -144,6 +192,7 @@ struct State {
     std::string selectedItem;
     bool wasRunning=false;
     Input mouse;
+    InventoryHint inventoryHint;
     Settings settings;
     Page returnPage=Page::selection;
     bool startedWithLimit=true;
@@ -155,7 +204,7 @@ struct State {
     std::optional<OpenRequest> pendingOpen;
     struct Confirmation { Page owner; Command action; std::string id; std::uint64_t serial; };
     std::optional<Confirmation> confirmation;
-    void cancelInput(){mouse.clear();pendingOpen.reset();confirmation.reset();}
+    void cancelInput(){mouse.clear();inventoryHint.clear();pendingOpen.reset();confirmation.reset();}
     // 0x402380 (restart), 0x402100/0x402220 (leave), 0x401f70
     // (action-specific dispatch only on affirmative response). The existing
     // result screen is not a pause menu and has a different restart path.
@@ -278,6 +327,7 @@ struct State {
     }
     void inventory(const Target& hit,const std::vector<std::string>& items) {
         reconcile(items);
+        if(hit.command==Command::prev || hit.command==Command::next)inventoryHint.clear();
         if(hit.command==Command::prev && first)--first;
         if(hit.command==Command::next && first+slots<items.size())++first;
         if(hit.command==Command::item && std::find(items.begin(),items.end(),hit.name)!=items.end())
@@ -290,6 +340,9 @@ struct State {
 struct SpeechText {
     std::function<int(const Label&)> measure;
     std::function<void(std::vector<std::uint8_t>&,const Label&)> paint;
+    // The slot bubble tail overlaps the status row. Bake these glyphs
+    // before stamping the bubble, preserving alpha at the tail edges.
+    std::function<void(std::vector<std::uint8_t>&,const std::vector<Label>&)> bakeHud{};
 };
 struct Snapshot {
     std::string stage;
@@ -454,28 +507,30 @@ class Screen {
         sprites_.clear();
         draws_.clear();
     }
-    void actorSpeech(const Snapshot& run,const SpeechText& speech) {
-        if(!speech.measure || !speech.paint || run.lookTarget.empty() || !run.lookAnchor)return;
+    void descriptionBubble(const Snapshot& run,const SpeechText& speech,
+                           const std::string& target,Point anchor,bool hudBubble) {
+        if(!speech.measure || !speech.paint || target.empty())return;
         if(run.stage.empty()||run.stage.find_first_not_of(
                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)return;
-        const auto anchor=*run.lookAnchor;
+        const auto clipHeight=hudBubble?height:worldHeight;
         // A projected actor extent may be partially outside the viewport.
         // Leave the native anchor there instead of clamping the tail.
         if(anchor.x < -width || anchor.x >= width ||
-           anchor.y <= 0 || anchor.y >= worldHeight+height)return;
+           anchor.y <= 0 || anchor.y >= clipHeight+height)return;
         const std::string root="gui/ingame/textbubble_";
         const std::array<std::string,4> paths{
             root+"top.tga",root+"center.tga",root+"bottom.tga",root+"spitz.tga"};
         std::array<int,4> heights{};
         int artWidth=0;
         Label textBlock{{}, "",0,0,Label::wrapCenter};
+        textBlock.hudBubble=hudBubble;
         try {
             const auto strings=run.stage+"/strings.xml";
             // E:409110 loads generic strings first, then adds the level
             // bundle to the same manager. Use the level description when
             // supplied; a missing local key is not a missing bubble.
-            if(game_.contains(strings))textBlock.text=text(run.lookTarget,strings,"description");
-            if(textBlock.text.empty())textBlock.text=text(run.lookTarget,"generic/strings.xml","description");
+            if(game_.contains(strings))textBlock.text=text(target,strings,"description");
+            if(textBlock.text.empty())textBlock.text=text(target,"generic/strings.xml","description");
             if(textBlock.text.empty())return;
             const auto& font=child(xml("fonts.xml","fonts"),"font","ingame_bubble");
             textBlock.size=number(attr(font,"size"));
@@ -506,8 +561,13 @@ class Screen {
         const auto rows=std::max(0,(mid-cap+measured+20)/mid);
         const auto body=cap+rows*mid;
         const auto y=anchor.y-body-heights[3];
-        const draw::RectI clip{0,0,width,worldHeight};
-        if(y>=worldHeight || anchor.x+artWidth<=0)return;
+        const draw::RectI clip{0,0,width,clipHeight};
+        if(y>=clipHeight || anchor.x+artWidth<=0)return;
+        if(hudBubble && speech.bakeHud){
+            flushSprites();
+            speech.bakeHud(frame_.pixels,frame_.labels);
+            frame_.labels.clear();
+        }
         int next=y;
         const auto segment=[&](std::size_t n){
             stamp(paths[n],{anchor.x,next},clip);
@@ -1100,8 +1160,13 @@ public:
             frame_.controls.clear();
             result(s,run);
         } else {
-            actorSpeech(run,speech);
+            if(run.lookAnchor)descriptionBubble(run,speech,run.lookTarget,*run.lookAnchor,false);
             hud(s,run);
+            // Recheck the *new* hit map: an item could have just disappeared
+            // or shifted without any pointer event. Never use a sprite alias.
+            if(!s.confirmation && run.outcome.empty())
+                if(const auto* slot=s.inventoryHint.visible(frame_,s.first))
+                    descriptionBubble(run,speech,slot->target.name,{slot->bounds.x-60,slot->bounds.y},true);
         }
         if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
         flushSprites();
