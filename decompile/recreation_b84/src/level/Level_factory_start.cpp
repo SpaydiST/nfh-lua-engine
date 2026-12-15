@@ -438,7 +438,7 @@ int * __thiscall World::tick(void *this,undefined4 param_1,int *param_2)
       (**(code **)(*piVar4 + 4))();
     }
   }
-  FUN_00438280((int)this);
+  World::postMusicStateIfDue((int)this);
   piStack_10 = (int *)&stack0xffffffc4;
   (**(code **)(**(int **)((int)this + 8) + 0x18))();
   (**(code **)(**(int **)((int)this + 8) + 0x1c))();

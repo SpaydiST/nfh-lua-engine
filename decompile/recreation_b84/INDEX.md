@@ -2,8 +2,8 @@
 
 | Папка | Файл | Что внутри | Функций | Адреса |
 |---|---|---|---|---|
-| app | `App_menu_userdata.cpp` | Приложение: главное меню, файл userdata.ngh, строки интерфейса | 86 | 0x401010–0x403fa0 |
-| app | `App_input_commands.cpp` | Ввод, курсоры, камера, обработка команд игры (shortcuts) | 70 | 0x404000–0x408c50 |
+| app | `App_menu_userdata.cpp` | Приложение: главное меню, файл userdata.ngh, строки интерфейса | 87 | 0x401010–0x403fa0 |
+| app | `App_input_commands.cpp` | Ввод, курсоры, камера, обработка команд игры (shortcuts) | 71 | 0x404000–0x408c50 |
 | app | `App_options_loading.cpp` | Загрузка strings.xml/briefing, GameOptions, экран загрузки | 68 | 0x409110–0x40bf60 |
 | app | `App_progress.cpp` | Прогресс игрока: состояния уровней (locked/playable/finished), награды | 27 | 0x40c080–0x40dff3 |
 | app | `App_main_loop_window.cpp` | Главный цикл, скорости, титры, окно, shortcuts (unlockall, screenshot) | 149 | 0x40e0a3–0x412f00 |
@@ -14,7 +14,7 @@
 | base | `Base_xml_parser_log.cpp` | XML-разбор, Call.log | 59 | 0x420030–0x422fb0 |
 | video | `Video_DirectDraw1Context.cpp` | DirectDraw1Context: present*, paint server | 116 | 0x423080–0x429c10 |
 | base | `Base_zlib_xml_containers.cpp` | zlib, кодировки XML, контейнеры, изображения | 236 | 0x42a770–0x435fd0 |
-| level | `Level_data_loading.cpp` | Загрузка tricks.xml, level.xml, объектов | 77 | 0x436020–0x439fe0 |
+| level | `Level_data_loading.cpp` | Загрузка tricks.xml, level.xml, объектов и общие сообщения World | 78 | 0x436020–0x439fe0 |
 | level | `Level_factory_start.cpp` | LevelFactory::createLevel, начало и конец уровня, джинглы | 23 | 0x43ab40–0x43bfd0 |
 | level | `Level_messages_GameLogicLog.cpp` | Сообщения GameLogicLog (*Msg -> XML) | 52 | 0x43c040–0x43e4c0 |
 | level | `Level_core_neighbor_ai.cpp` | Ядро Level: действия, трюки, ИИ соседа, задачи | 394 | 0x43e520–0x4509e0 |
@@ -40,4 +40,7 @@
 | crt | `CRT_msvc_runtime.cpp` | Runtime MSVC (start-up, malloc, printf, float) | 209 | 0x481280–0x48888e |
 | crt | `SEH_unwind_funclets.cpp` | Заглушки очистки при исключениях (сгенерированы компилятором MSVC; вызывают деструкторы локальных объектов) | 4723 | 0x488888–0x4973f6 |
 
-Всего функций: 7118. Названо вручную (по анализу): 671, остальные остаются `FUN_<адрес>`.
+Первоначальный машинный экспорт: 7118 функций. Три пропущенные точки
+входа EXE дополнены вручную (см. [manual_entrypoints.csv](manual_entrypoints.csv)).
+Адреса DLL и разобранная цепочка World → GFX → SFX описаны отдельно:
+[WORLD_MUSIC_B84.md](WORLD_MUSIC_B84.md).

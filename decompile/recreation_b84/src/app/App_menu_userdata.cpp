@@ -1,5 +1,5 @@
 // Приложение: главное меню, файл userdata.ngh, строки интерфейса
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x401010–0x403fa0, функций: 86.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x401010–0x403fa0, функций: 87.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
@@ -109,6 +109,21 @@ void App::retainUserData(void)
 }
 
 // ===== 0x401170  FUN_00401170  (429 байт)
+/* [B84/PE: menu] Ручная декомпиляция по EXE + GFXEngine.dll + Loader.dll.
+   Ниже исходный вывод Ghidra сохранён для сверки. В блоках B84/PE:
+   field(p,n) = *(u32*)((u8*)p+n); v(p,n,...) = вызов по байтовому
+   смещению n в vtable с ECX=p. ref — удерживаемая ссылка. Опущены SEH и
+   временные AddRef/Release. VA с префиксом G: и L: относятся к РАЗНЫМ DLL.
+   Воспроизведение: python tools/verify_menu_b84.py <папка с тремя PE>.
+
+   401170(this, app, mode, key) — четыре слова [EBP+08/0c/10/14], RET 10h
+   в 4014b9. 401335, 4013cf — продолжения того же кадра, не новые аргументы.
+   Объект Menu 24h байта: +00 vft 004e8e34 после конструктора, +04 App
+   (404c17), +08 GUIEngine (404c85→404caf), +0c App[20h] (4011cd→4011f0),
+   +10 и +14 два разных MsgList (401243→40126a, 401281→4012a8),
+   +18 MainMenuGUI (40144d), +1c SFXEngine (401209→401231), +20 счётчик
+   (401d06, 45bca0/401d70). Не смешивать с полями объекта MainMenuGUI.
+*/
 void FUN_00401170(int *param_1,undefined4 *param_2)
 
 {
@@ -274,6 +289,17 @@ undefined * Catch_004013b7(void)
 }
 
 // ===== 0x4013cf  FUN_004013cf  (237 байт)
+/* [B84/PE] EDI=this. 4013df..401427: все СЕМЬ слов на стеке, не один out.
+   Имена внешних типов из декорированного импорта [004dc03c] и совпадающего
+   экспорта G:1001b170. ApplicationVersionInfo передаётся по значению (8 байт).
+      createMainMenuGUI(&tmp, this[08h], mode, key, this[04h][30h],
+                        version.word32_0, version.word32_1);
+      this[18h] = ref(tmp);
+      FUN_0040ef00(app, STR_title);                 // 40146f..40147f, без if(mode)
+   G:1001b1ad → 1001b870 → 1001a550; [obj]=100a2df8, [obj+0c]=GUIEngine.
+   G:1001b1f7: v(obj,10h,mode,key) ДО возврата объекта; цель G:1001a750.
+   См. таблицу ниже у 401b00. Сам факт вызова 40ef00 не гарантирует звук.
+*/
 void FUN_004013cf(void)
 
 {
@@ -397,6 +423,25 @@ undefined4 __thiscall FUN_004015c0(void *this,undefined4 param_1,void *param_2)
 }
 
 // ===== 0x401610  FUN_00401610  (353 байт)
+/* [B84/PE] App::tickFrame 4100a2→4100be: сначала переход, затем вызов
+   active[vt+1c] (004e8e34+1c → 401610). Две очереди и два получателя.
+   Псевдокод потока, out-ссылки записаны как возвращаемые значения:
+      sink = FUN_00401c10(&this);                  // 40163b, vft 004e8ca0, +4=this
+      tmp = createMsgList();                       // 401671, затем ссылка заменяется
+      tmp = v(this[18h], 08h, this[10h]);          // 401692 → G:1001afb0
+      v(tmp, 18h, this[14h]);                      // 4016de, копии, НЕ перенос
+      while (!v(this[14h], 10h)) {                 // 4016e6, AL=(размер==0)
+          msg = v(this[14h], 0ch);                 // 401705, удалить первый
+          v(msg, 08h, sink);                       // 4016ed..401711, sink=EDI
+      }
+      return true;                                 // 401763, только AL
+   G:1001b022..1001b078 сначала опустошает this[10h] с ДРУГИМ получателем
+   (1001afe9). G:1001b08f..1001b0e8: создаёт выходной список, копирует
+   в него очередь GUIEngine[34h] через +48h/+18h, затем очищает источник
+   через +48h/+1ch. L:100275c4: +08 append, +0c pop_front, +10 empty,
+   +18 copyTo (10009293..100092ab), +1c clear. Для связки нужно различать
+   три разных +08: вставка в список, обработка сообщения, обновление GUI.
+*/
 /* WARNING: Removing unreachable block (ram,0x004016c7) */
 
 undefined4 __fastcall FUN_00401610(undefined1 *param_1)
@@ -489,7 +534,7 @@ void FUN_004017a0(int param_1)
       return;
     }
     if (param_1 == 2) {
-      Menu::dispatchExitLevel();
+      Menu::showEpisodePicker();
       return;
     }
   }
@@ -606,8 +651,16 @@ void FUN_00401980(void)
   return;
 }
 
-// ===== 0x401990  Menu::dispatchExitLevel  (8 байт)  [medium: src/app/App_menu_userdata.cpp:609 — Делегирует через +0x18 слот +0x24; используется в ветке mm_exitlevel 0x402100 и в 0x401f70]
-void Menu::dispatchExitLevel(void)
+// ===== 0x401990  Menu::showEpisodePicker  (8 байт)  [high: GUI+0x24 → GFX:0x1001ac00; строит обе половины меню эпизодов]
+/* [B84/PE] Прямой эффект: не выход из приложения
+   или смена App[0c]. 401995 → G:100a2df8[+24] → 1001ac00:
+      gui[18h] = controller; 1001c510(controller,gui[0ch],v(gui,44h));
+      // 1001c58a/1001c62e: dialogs\newgameright.xml, dialogs\newgameleft.xml
+      // обе половины добавлены через GUIEngine+34h (1001c5dc/1001c67f).
+      v(gui[0ch],38h,gui[10h]);                     // 1001ace6, убрать mainmenu
+   Тот же вызов в режиме 2 и после закрытия результата (402c53→402c5b).
+*/
+void Menu::showEpisodePicker(void)
 
 {
   int in_EAX;
@@ -630,6 +683,19 @@ void FUN_004019a0(void)
 }
 
 // ===== 0x4019c0  FUN_004019c0  (188 байт)
+/* [B84/PE] Восстановлены пропущенные аргументы и зависимость от UserData:
+      key = param_2; data = this[04h][30h];         // 4019df, 4019ff→401a0f
+      status = v(data, 28h, key);                  // 401a1d, key на стеке с 4019f2
+      v(this[18h], 2ch, ref(key), status);         // 401a22 PUSH EAX → 401a39
+   Vft 004e70ac+28 → 40be90: перебор [data+18h,data+1ch) с шагом 4,
+   wstring_equals(entry[04h],key) → entry[1ch]; если нет совпадения → 0.
+   G:1001ad40: объект результата в GUI[24h]. Switch 1001ae48[status-3]:
+      3 → dialogs/victorydlg.xml         4 → dialogs/victory_bronze_dlg.xml
+      5 → dialogs/victory_silver_dlg.xml 6 → dialogs/victory_gold_dlg.xml
+   Иначе 1001adb4 → 1001ade0: пропуск загрузки XML, НЕ выбор обычной победы.
+   Во всех случаях 10023170(gui[24h],key,status), затем GUIEngine+34h для
+   результата и +38h для mainmenu. Допустимость иных status не установлена.
+*/
 void FUN_004019c0(int param_1,undefined4 *param_2)
 
 {
@@ -686,24 +752,68 @@ void FUN_00401a90(void)
   return;
 }
 
-// ===== 0x401ac0  FUN_00401ac0  (55 байт)
-void FUN_00401ac0(void)
-
+// ===== 0x401ac0  Menu::setGuiModeAndRequestTitle  (55 байт)  [high: ESI=Menu, EDX=mode; 0x402c80 passes 1]
+/* [B84/PE] Переход splash → mainmenu без замены App[10h].
+   G:100a2be8 (vft splash): +18 → 10022370 при u32(event)==1;
+   +1c → 10022460 при (u8(event+6)&7)!=0. Обе ветки кладут сообщение с
+   vft 100a2084 в GUIEngine+48h → MsgList+08h (10022417/10022503).
+   Доставка через 401610: v(msg,08h,sink) → G:10021f10 вызывает
+   v(sink,10h,msg). Недостающая в исходном экспорте функция EXE:
+      402c80(sink=ECX, msg) {                       // RET 4, AL=1
+          ESI = sink[04h]; EDX = 1;                 // 402c96, 402c99
+          FUN_00401ac0(ESI, EDX); return true;      // 402ca6
+      }
+      401ac0(menu=ESI, mode=EDX) {
+          v(menu[18h],10h,mode,null);              // 401ac4..401ad4
+          if (menu[04h]) FUN_0040ef00(menu[04h], STR_title);
+      }
+   Это два проверенных условия доставки, не утверждение о всех возможных
+   способах закрытия заставки, раскладке устройства или длительности показа.
+*/
+// Lifted signature: ESI=menu, EDX=mode. These are native register
+// inputs, not a C/C++ ABI inferred from the old void(void) output.
+void Menu::setGuiModeAndRequestTitle(void *menu, unsigned mode)
 {
-  int unaff_ESI;
-  undefined4 local_8;
-  undefined1 *local_4;
-  
-  local_4 = (undefined1 *)&local_8;
-  local_8 = 0;
-  (**(code **)(**(int **)(unaff_ESI + 0x18) + 0x10))();
-  if (*(int *)(unaff_ESI + 4) != 0) {
-    FUN_0040ef00(*(void **)(unaff_ESI + 4),STR_title);
-  }
-  return;
+    auto *bytes = reinterpret_cast<char *>(menu);
+    auto *gfx = *reinterpret_cast<void **>(bytes + 0x18);
+    using SetMode = void (__thiscall *)(void *, unsigned, void *);
+    (*reinterpret_cast<SetMode **>(gfx))[4](gfx, mode, nullptr);
+    auto *app = *reinterpret_cast<void **>(bytes + 4);
+    if (app != nullptr) FUN_0040ef00(app, STR_title);
 }
 
 // ===== 0x401b00  Menu::createForMode  (216 байт)  [medium: src/app/App_menu_userdata.cpp:706 — Из 0x40f490 и 0x40f600; обёртка над 0x401ca0 с проверками режима 2 и 4]
+/* [B84/PE] Поправка типов: param_3 — число, не адрес; param_4 — in<String>.
+   401b1b EDI=mode; 401b27..401b42: три LEA [ESP+34h] при изменении ESP.
+      Menu::createForMode(out, app, mode, key) {
+          tmp = FUN_00401ca0(EBX=&local, &app, &mode, &key);
+          view = ref(*tmp);                         // 401b47..401b6b
+          if (mode==2) FUN_00401990(view);          // 401b7d: выбор эпизода
+          else if (mode==4) FUN_004019c0(view,key); // 401b97: результат
+          *out = ref(view); return out;
+      }
+   ДВЕ разные таблицы: pending=App[0c] → 410048[pending-1] в 40ff90;
+   mode → G:1001aa34[mode] в 1001a750. Не приравнивать их номера.
+   • Если [EDI+108h]==0, 4122ed→40fde0 запрашивает pending=1; иначе 4122e3
+     идёт отдельно через 40ff60. Pending 1/2 вызывают 40f490 с 0/1
+     (40ffa9/40ffbb). Нет active → mode 0 при ОБОИХ (40f4df→40f5a5);
+     иначе 40f4ea читает аргумент, а не адрес возврата: 0 → mode 1
+     (40f555), 1 → mode 2 (40f50f). Во всех трёх вызовах key=null.
+   • Pending 6 → 40f600, [App+14h]=active; mode 3, key=[active+4ch]
+     через 40ea30 (40f68f→40f6b4). Pending 3 → 40f3c0, mode 4,
+     key=App[3ch] (40f417→40f432). В 40fdf0 входной ненулевой key
+     сохраняется и ставит pending=3, нулевой ставит pending=2.
+   GFX: пути от dialogs\, добавление/снятие через GUIEngine+34h/+38h.
+      0 → 1001a788: [20h]=splasher.xml; 100220d0(version); добавить; return.
+      1 → 1001a802: снять/освободить [20h], если он есть; [10h]=mainmenu.xml;
+          10019720(version) (форматы Version и Build); добавить.
+    2,4 → 1001a8a8: [10h]=mainmenu.xml; добавить БЕЗ 10019720; далее
+          срабатывают разные post-call EXE (выше), не пустой общий режим.
+      3 → 1001a983: key передан через 1001b4f0; 1001a310 загружает
+          mainmenuwhilegame.xml; объект записан в [10h] и добавлен.
+   Ненулевые режимы сходятся к 1001a918: если нет [14h], загрузить
+   options.xml в [14h]. Это создание, а не немедленный показ окна опций.
+*/
 int * __cdecl Menu::createForMode(int *param_1,undefined4 param_2,int *param_3,undefined4 *param_4)
 
 {
@@ -723,7 +833,7 @@ int * __cdecl Menu::createForMode(int *param_1,undefined4 param_2,int *param_3,u
     (**(code **)(*local_18 + 4))();
   }
   if (piVar1 == (int *)0x2) {
-    Menu::dispatchExitLevel();
+    Menu::showEpisodePicker();
   }
   else if (piVar1 == (int *)0x4) {
     FUN_004019c0((int)piVar2,param_4);
@@ -781,6 +891,14 @@ void FUN_00401c10(undefined4 *param_1)
 }
 
 // ===== 0x401ca0  FUN_00401ca0  (153 байт)
+/* [B84/PE] Не void: EBX=out, три указателя в стеке. 401cd6..401cfb:
+      view = new(0x24);
+      if (view) {
+          FUN_00401170(view, *pApp, *pMode, *pKey);
+          view[0] = 0x4e8e34; view[20h] = 0;
+      }
+      *out = ref(view); return out;                 // 401d1d, 401d29, RET 0ch
+*/
 void FUN_00401ca0(undefined4 *param_1)
 
 {
@@ -930,6 +1048,16 @@ undefined4 Menu::onQuitRequest(int param_1)
 }
 
 // ===== 0x401f70  Menu::onConfirmationResult  (364 байт)  [high: src/app/App_menu_userdata.cpp:932 — Разбирает поля +4 и +8; при ответе 2 направляет ID 2 к 0x4017e0 и ID 8 к userdata.ngh с флагом 1]
+/* [B84/PE] Отправитель G:1000cf39/1000cf5a: UTF-16 yes → EBP=2,
+   no → EBP=3. 1000d03c..1000d069: msg[4]=dialog[6ch], msg[8]=EBP,
+   добавление в очередь. Vft 100a3e74+8 → 1000cb60 → v(sink,e4h,msg)
+   → EXE 004e8ca0+e4h = 401f70. Ветви switch 4020dc индексируются
+   id-2, а не id. Только ответ 2 выполняет действие:
+   2 → quit; 5 → 401990 (выбор); 6 → 40fe80 (при suspended вызвать 406800,
+   затем 40fe70 ставит pending=5); 8 → UserData+30h; 9 → 401a90
+   (GUI+34h, затем GUI+10h(mode 1,null), не 401ac0 с выбором музыки).
+   Это отправитель yes/no; другие диалоги могут использовать тот же тип.
+*/
 undefined4 Menu::onConfirmationResult(int param_1)
 
 {
@@ -954,7 +1082,7 @@ undefined4 Menu::onConfirmationResult(int param_1)
     break;
   case 3:
     if (*(int *)(param_1 + 8) == 2) {
-      uVar3 = Menu::dispatchExitLevel();
+      uVar3 = Menu::showEpisodePicker();
       return CONCAT31((int3)((uint)uVar3 >> 8),1);
     }
     break;
@@ -1017,7 +1145,7 @@ undefined4 Menu::onExitLevelRequest(int param_1)
   
   if (*(char *)(param_1 + 4) == '\0') {
     ppiStack_30 = (int **)0x4021ff;
-    uVar3 = Menu::dispatchExitLevel();
+    uVar3 = Menu::showEpisodePicker();
   }
   else {
     ppiStack_30 = (int **)0x40213e;
@@ -1425,6 +1553,17 @@ undefined4 __thiscall FUN_00402bd0(void *this,int param_1)
   FUN_004019a0();
   uVar1 = FUN_004017f0(*(void **)((int)this + 4),*(undefined4 **)(param_1 + 4));
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
+}
+
+// ===== 0x402c80  MenuMessageSink::onSplashAdvance  (63 байта)  [high: vtable 0x4e8ca0 +0x10; пропуск Ghidra]
+// Оригинал: ECX=receiver, одно неиспользуемое слово на стеке (ret 4).
+// ASM 0x402c96: ESI=receiver+4; EDX=1; 0x402ca6 → FUN_00401ac0.
+// AL=true; исключения и служебные операции SEH опущены.
+bool __thiscall MenuMessageSink::onSplashAdvance(void *receiver, unsigned /*nativeWord*/)
+{
+    void *menu = *reinterpret_cast<void **>(reinterpret_cast<char *>(receiver) + 4);
+    Menu::setGuiModeAndRequestTitle(/* ESI */ menu, /* EDX */ 1);
+    return true;
 }
 
 // ===== 0x402cc0  FrameTimer::initialize  (99 байт)  [high: src/app/App_menu_userdata.cpp:1430 — Вызывается с 60 из 0x40eb00; QueryPerformanceFrequency с запасным 1000 и окно 0.5 с; начало из 0x402da0]

@@ -1,5 +1,5 @@
 // Загрузка tricks.xml, level.xml, объектов
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x436020–0x439fe0, функций: 77.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x436020–0x439fe0, функций: 78.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
@@ -449,6 +449,22 @@ FUN_00436a30(void *this,undefined4 *param_1,void *param_2,undefined4 *param_3)
   }
   *param_1 = 0;
   return param_1;
+}
+
+// ===== 0x436b20  World::setMusicRequest  (133 байт)  [high: vtable+0x20, retain/release обеих веток; WORLD_MUSIC_B84.md]
+// В экспортированной базе Ghidra функция пропущена; восстановлена по
+// дизассемблеру от 0x436b20 до ret 0x8 по адресу 0x436ba2.
+// ECX = World. Stack: borrowed ref word, then 32-bit flag (test low byte).
+void __thiscall World::setMusicRequest(void *self, int *track, unsigned flag)
+{
+    auto& slot = *reinterpret_cast<int **>(
+        reinterpret_cast<char *>(self) + ((flag & 0xff) ? 0x40 : 0x3c));
+    using RefOp = void (__thiscall *)(int *);
+    if (track != nullptr)
+        (*reinterpret_cast<RefOp **>(track))[0](track);
+    if (slot != nullptr)
+        (*reinterpret_cast<RefOp **>(slot))[1](slot);
+    slot = track;
 }
 
 // ===== 0x436bb0  World::computeMode  (978 байт)  [high: Level_data_loading.cpp:454. Сверяет комнаты woody/neighbor, флаг 4, заморозку, прогресс и часы; возвращает 3 при поимке, 5 при победе, 4 при провале по времени. См. score-endconditions.md §3.]
@@ -1638,8 +1654,10 @@ void __fastcall World::postComboState(int param_1)
   return;
 }
 
-// ===== 0x438280  FUN_00438280  (239 байт)
-void __fastcall FUN_00438280(int param_1)
+// ===== 0x438280  World::postMusicStateIfDue  (239 байт)  [high: unsigned +0x44 < +0x54; queued 500 ms crossfade; WORLD_MUSIC_B84.md]
+// +0x40 overrides +0x3c. The explicit queue is World+0x08, not +0x0c.
+// Initializes the native 16-byte message (vtable 0x4e0a10, refcount at +0xc).
+void __fastcall World::postMusicStateIfDue(int param_1)
 
 {
   int *piVar1;

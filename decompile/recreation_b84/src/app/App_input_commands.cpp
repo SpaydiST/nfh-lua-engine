@@ -1,5 +1,5 @@
 // Ввод, курсоры, камера, обработка команд игры (shortcuts)
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x404000–0x408c50, функций: 70.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x404000–0x408c50, функций: 71.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
@@ -1469,40 +1469,89 @@ void Input::releaseNamedCursorsPart(void)
   return;
 }
 
-// ===== 0x405dd0  FUN_00405dd0  (65 байт)
-void FUN_00405dd0(int *param_1)
+// Ручное чтение x86: INPUT_ROUTING_B84.md. Ниже псевдокод, не ABI заголовок.
+// V(obj, byteOffset, ...) = __thiscall через слот vtable; временный out для
+// Point/Ref вынесен в возвращаемое значение. Ref<T> занимает 4 байта, копия
+// удерживает (+0), замена/конец области освобождает (+4). Name = Ref<Wide>.
+// Неизвестные участки структур намеренно не типизированы.
+struct Point84 { int32_t x, y; };
+struct Mouse84 {                           // 0x412ad0, 0x14 байт
+  uint32_t kind;                           // +00, здесь не участвует в кликах
+  uint16_t down, changed;                  // +04/+06, биты L=1 R=2 M=4
+  int32_t x, y;                            // +08/+0c, из 0x412dbe (zero extend)
+  int32_t signedHighWord;                  // +10, sign extend HIWORD(wParam)
+};
+struct Region84 {
+  void *vptr;
+  int32_t x, y, width, height;             // +04..+10 GFX 0x100258b0
+  Name room;                               // +14
+  Point84 hotspot;                         // +18, координаты внутри комнаты
+  uint8_t wall;                            // +20; конец структуры не установлен
+};
+struct PointerContext84 {                  // 0x1c байт, два экземпляра в 0x407dc0
+  Name target, room;                       // +00/+04, обе ссылки освобождает 0x4081b0
+  Point84 worldPoint;                      // +08, после GFX[20]
+  Point84 hotspot;                         // +10, только при floor
+  uint8_t object, floor, roomGoto, illegal; // +18..+1b; четыре байта, не enum
+};
+struct Input84 {                           // вариант с vtable 0x4e79c0, размер 0x60
+  void *vptr, *app, *gui, *unknown0c;       // +00/+04/+08/+0c
+  void *queue10, *logicQueue;              // +10/+14, обе создаются createMsgList
+  uint8_t unknown18[0x0c];
+  void *gfx;                               // +24
+  uint8_t unknown28[8];
+  void *world, *hud;                       // +30/+34
+  int32_t mouseX, mouseY;                  // +38/+3c
+  uint8_t guiRoute;                        // +40
+  uint8_t unknown41[0x10];
+  uint8_t waitGate, unknown52, inactive;   // +51/+52/+53
+  uint8_t unknown54[4];
+  uint32_t lastLeftUp;                     // +58; zeroed at 0x4062d2, not proven for 0x4063d0
+  uint32_t unknown5c;
+};
 
+// Контроль размеров по конструкторам 0x409760/0x4097a0/0x4097e0/0x409820.
+// Смещения полей подтверждаются отдельно посетителями GameLogicLog и самими записями.
+// Последние 4 байта оставлены непрозрачными, как и выравнивание.
+struct CombineMsg {                       // 0x20, vptr 0x4e7a14
+  void *vptr;
+  Name object, object2, text;
+  Point84 offset;
+  uint8_t sneaking, unknown19[7];
+};
+struct UseObjectMsg {                     // 0x14, vptr 0x4e77e4
+  void *vptr;
+  Name name, text;
+  uint8_t sneaking, unknown0d[7];
+};
+struct GoToPosMsg {                       // 0x1c, vptr 0x4e79fc
+  void *vptr;
+  Name room, text;
+  Point84 position;
+  uint8_t sneaking, door, unknown16[6];
+};
+struct Msg4e7a08 {                        // 0x14; наблюдаемая ветка sfx/illegal.wav
+  void *vptr;
+  Name name;
+  uint32_t field08, field0c, unknown10;
+};
+
+// ===== 0x405dd0  FUN_00405dd0  (65 байт)
+void __thiscall FUN_00405dd0(UseObjectMsg *m /* ECX */, void *sink)
 {
-  undefined1 local_14 [4];
-  undefined1 *local_10;
-  
-  local_10 = local_14;
-  (**(code **)(*param_1 + 0x7c))();
-  return;
+  V(sink, 0x7c, m);  // vtable 0x4e77e4 + 8, ret 4; результат в этом месте не используется
 }
 
 // ===== 0x405e20  FUN_00405e20  (65 байт)
-void FUN_00405e20(int *param_1)
-
+void __thiscall FUN_00405e20(GoToPosMsg *m /* ECX */, void *sink)
 {
-  undefined1 local_14 [4];
-  undefined1 *local_10;
-  
-  local_10 = local_14;
-  (**(code **)(*param_1 + 0x78))();
-  return;
+  V(sink, 0x78, m);  // vtable 0x4e79fc + 8, ret 4; результат в этом месте не используется
 }
 
 // ===== 0x405e70  FUN_00405e70  (68 байт)
-void FUN_00405e70(int *param_1)
-
+void __thiscall FUN_00405e70(CombineMsg *m /* ECX */, void *sink)
 {
-  undefined1 local_14 [4];
-  undefined1 *local_10;
-  
-  local_10 = local_14;
-  (**(code **)(*param_1 + 0x108))();
-  return;
+  V(sink, 0x108, m);  // vtable 0x4e7a14 + 8, ret 4; результат в этом месте не используется
 }
 
 // ===== 0x405ec0  FUN_00405ec0  (68 байт)
@@ -1542,15 +1591,9 @@ void FUN_00405f60(int *param_1)
 }
 
 // ===== 0x405fb0  FUN_00405fb0  (68 байт)
-void FUN_00405fb0(int *param_1)
-
+void __thiscall FUN_00405fb0(Msg4e7a08 *m /* ECX */, void *sink)
 {
-  undefined1 local_14 [4];
-  undefined1 *local_10;
-  
-  local_10 = local_14;
-  (**(code **)(*param_1 + 0xa8))();
-  return;
+  V(sink, 0xa8, m);  // vtable 0x4e7a08 + 8, ret 4; результат в этом месте не используется
 }
 
 // ===== 0x406000  FUN_00406000  (68 байт)
@@ -2041,29 +2084,18 @@ void __fastcall FUN_00406900(int param_1)
 }
 
 // ===== 0x406940  FUN_00406940  (4 байт)
-void __fastcall FUN_00406940(undefined1 param_1)
-
+void FUN_00406940(Input84 *s /* EAX */, uint8_t inactive /* CL */)
 {
-  int in_EAX;
-  
-  *(undefined1 *)(in_EAX + 0x53) = param_1;
-  return;
+  s->inactive = inactive;
 }
 
 // ===== 0x406950  FUN_00406950  (32 байт)
-undefined4 FUN_00406950(void)
-
+uint32_t FUN_00406950(Input84 *s /* EAX */)
 {
-  char cVar1;
-  int in_EAX;
-  
-  if ((*(char *)(in_EAX + 0x53) == '\0') && (*(int **)(in_EAX + 0x30) != (int *)0x0)) {
-    cVar1 = (**(code **)(**(int **)(in_EAX + 0x30) + 0x3c))();
-    if (cVar1 == '\0') {
-      return 0;
-    }
-  }
-  return 1;
+  // 0x407095, 0x408dea. Не является общей проверкой null для всего маршрута:
+  // 0x407028 уже вызвал world[10] до входа сюда.
+  if (s->inactive || !s->world) return 1;
+  return (uint8_t)V(s->world, 0x3c) != 0;  // 0x4397f0: world+0x89
 }
 
 // ===== 0x406970  FUN_00406970  (1544 байт)
@@ -2343,868 +2375,253 @@ void FUN_00406970(int param_1)
   return;
 }
 
-// ===== 0x406fb0  Input::buildPointerContext  (644 байт)  [high: src/app/App_input_commands.cpp:2346 — 0x407dc0 передаёт координаты; заполняет +8/+0xc и флаги +0x18…+0x1b для 0x407240]
-/* WARNING: Restarted to delay deadcode elimination for space: stack */
-
-void __fastcall Input::buildPointerContext(int param_1,undefined4 param_2,void *param_3,undefined4 param_4)
-
+// ===== 0x406f80  Input::onWindowActivation  (38 байт)  [high: Восстановлено по x86, пропуск экспорта. 0x4e79b4 / 0x4e79d8; 0x40fdcd → слот +0x18. Код 1/2 меняет +0x53 через 0x406940.]
+bool __thiscall Input::onWindowActivation(Input84 *s, const uint32_t *windowEvent)
 {
-  bool bVar1;
-  undefined4 *puVar2;
-  undefined4 uVar3;
-  int iVar4;
-  int *unaff_EBP;
-  int unaff_EDI;
-  int *unaff_retaddr;
-  undefined1 *puStack_54;
-  undefined4 *puStack_44;
-  int *piStack_30;
-  int *piStack_2c;
-  undefined1 auStack_24 [4];
-  undefined1 uStack_20;
-  undefined4 local_1c;
-  undefined4 local_18;
-  void *local_14;
-  int *piStack_4;
-  
-  piStack_4 = (int *)0xffffffff;
-  puStack_44 = &local_1c;
-  local_1c = param_4;
-  local_18 = param_2;
-  puVar2 = (undefined4 *)(**(code **)(**(int **)(param_1 + 0x24) + 0x20))();
-  *(undefined4 *)((int)param_3 + 8) = *puVar2;
-  *(undefined4 *)((int)param_3 + 0xc) = puVar2[1];
-  if (*(char *)(param_1 + 0x40) != '\0') {
-    return;
-  }
-  puStack_54 = (undefined1 *)0x407016;
-  (**(code **)(**(int **)(param_1 + 0x24) + 0x28))();
-  puStack_54 = &stack0xffffffcc;
-  local_14 = (void *)0x0;
-  (**(code **)(**(int **)(param_1 + 0x30) + 0x10))();
-  local_18 = CONCAT31(local_18._1_3_,1);
-  (**(code **)(**(int **)(param_1 + 0x24) + 0x30))();
-  uStack_20 = 2;
-  (**(code **)(**(int **)(param_1 + 0x24) + 0x30))(&puStack_44);
-  (**(code **)(**(int **)(param_1 + 0x24) + 0x24))(&puStack_54,(undefined4 *)((int)param_3 + 8));
-  piStack_30 = (int *)CONCAT31(piStack_30._1_3_,4);
-  (**(code **)(**(int **)(param_1 + 0x34) + 0x18))(auStack_24);
-  uVar3 = FUN_00406950();
-  if ((char)uVar3 != '\0') goto LAB_0040719a;
-  if ((piStack_4 == (int *)0x0) && (unaff_EBP != (int *)0x0)) {
-    RefSlot::assignRetaining(&piStack_4,unaff_EBP + 5);
-  }
-  puStack_54 = (undefined1 *)0x4070de;
-  bVar1 = wstring_equals(piStack_4,piStack_30);
-  if (&stack0x00000000 == (undefined1 *)0x58) {
-LAB_0040712d:
-    if ((piStack_4 != (int *)0x0) && (unaff_EBP != (int *)0x0)) {
-      if ((char)unaff_EBP[8] == '\0') {
-        *(undefined1 *)((int)param_3 + 0x19) = 1;
-        RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
-        RefSlot::assignRetaining(param_3,&STR_floor);
-        *(int *)((int)param_3 + 0x10) = unaff_EBP[6];
-        *(int *)((int)param_3 + 0x14) = unaff_EBP[7];
-      }
-      else {
-        if (bVar1) {
-          if (unaff_retaddr == (int *)0x0) goto LAB_0040719a;
-        }
-        else if (unaff_retaddr == (int *)0x0) {
-          *(undefined1 *)((int)param_3 + 0x1a) = 1;
-          RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
-          goto LAB_0040719a;
-        }
-        *(undefined1 *)((int)param_3 + 0x1b) = 1;
-      }
+  // 0x412c60 → 0x4124d0 → 0x40fd80 → activeView[18]. Только первое слово.
+  // 0x406f95 возвращает CL после 0x406940 (CL не затронут).
+  if (windowEvent[0] == 2) FUN_00406940(s, 1);
+  else if (windowEvent[0] == 1) FUN_00406940(s, 0);
+  return true;                             // AL; ret 4
+}
+
+// ===== 0x406fb0  Input::buildPointerContext  (644 байт)  [high: src/app/App_input_commands.cpp:2346 — 0x407dc0 передаёт координаты; заполняет +8/+0xc и флаги +0x18…+0x1b для 0x407240]
+void __fastcall Input::buildPointerContext(Input84 *s /* ECX */, int32_t y /* EDX */,
+                                           PointerContext84 *c, int32_t x) // ret 8
+{
+  // Оба вызывающих участка передают уже обнулённый контекст.
+  Point84 screen = {x, y};
+  c->worldPoint = V(s->gfx, 0x20, &screen);
+  if (s->guiRoute) return;
+
+  // Смещения от ESP после сохранения EDI, без временных push.
+  Name object = V(s->gfx, 0x28, &c->worldPoint);                  // +14
+  Name player = V(s->world, 0x10);                               // +1c
+  Name room = V(s->gfx, 0x30, object);                          // +44
+  Name playerRoom = V(s->gfx, 0x30, player);                    // +18
+  Ref<Region84> region = V(s->gfx, 0x24, &c->worldPoint);        // +10
+  Name held = V(s->hud, 0x18);                                  // +48
+  if (FUN_00406950(s)) return;
+
+  if (!room && region) room = region->room;                     // 0x4070a2
+  bool same = wstring_equals(room, playerRoom);                  // null == null here
+  if (object && (same || !V(s->world, 0x14, object, 2) || held)) {
+    c->object = 1;                                              // 0x407116
+    c->room = room;
+    c->target = object;
+  } else if (room && region) {
+    if (!region->wall) {
+      c->floor = 1;                                             // 0x40714c
+      c->room = room;
+      c->target = STR_floor;
+      c->hotspot = region->hotspot;
+    } else if (!same && !held) {
+      c->roomGoto = 1;                                          // 0x407187
+      c->room = room;
+    } else if (held) {
+      c->illegal = 1;                                           // 0x407196
     }
   }
-  else {
-    if (!bVar1) {
-      puStack_54 = (undefined1 *)0x407102;
-      iVar4 = (**(code **)(**(int **)(param_1 + 0x30) + 0x14))();
-      if ((iVar4 != 0) && (unaff_retaddr == (int *)0x0)) goto LAB_0040712d;
-    }
-    *(undefined1 *)((int)param_3 + 0x18) = 1;
-    RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
-    RefSlot::assignRetaining(param_3,(int *)&stack0xffffffcc);
-  }
-LAB_0040719a:
-  pvStack_c._0_1_ = 4;
-  if (unaff_retaddr != (int *)0x0) {
-    (**(code **)(*unaff_retaddr + 4))();
-  }
-  pvStack_c._0_1_ = 3;
-  if (unaff_EBP != (int *)0x0) {
-    (**(code **)(*unaff_EBP + 4))();
-  }
-  pvStack_c._0_1_ = 2;
-  if (piStack_30 != (int *)0x0) {
-    (**(code **)(*piStack_30 + 4))();
-  }
-  pvStack_c._0_1_ = 1;
-  if (piStack_4 != (int *)0x0) {
-    (**(code **)(*piStack_4 + 4))();
-  }
-  piStack_4 = (int *)0x0;
-  if (piStack_2c != (int *)0x0) {
-    (**(code **)(*piStack_2c + 4))();
-  }
-  if (&stack0x00000000 != (undefined1 *)0x58) {
-    (**(code **)(unaff_EDI + 4))();
-  }
-  return;
+  // 0x40719a: held, region, playerRoom, room, player, object (в этом порядке).
 }
 
 // ===== 0x407240  Input::resolveCursorAction  (1363 байт)  [high: src/app/App_input_commands.cpp:2459 — В 0x407dc0 после 0x406fb0; выбор goto/use/look и курсоров doorup/usewith/wait]
-void __fastcall Input::resolveCursorAction(int *param_1)
-
+void Input::resolveCursorAction(PointerContext84 *c /* ECX */, Input84 *s /* EDI */)
 {
-  int *piVar1;
-  undefined1 uVar2;
-  bool bVar3;
-  int *piVar4;
-  int **ppiVar5;
-  int *unaff_EBP;
-  int unaff_EDI;
-  int iStack_40;
-  undefined1 auStack_24 [3];
-  char cStack_21;
-  int *local_20;
-  int *local_1c;
-  int *local_18;
-  int *local_14;
-  int *piStack_10;
-  
-  local_20 = (int *)0x0;
-  local_1c = (int *)0x0;
-  local_18 = (int *)*param_1;
-  uStack_3 = 0;
-  if (local_18 != (int *)0x0) {
-    (**(code **)*local_18)();
-  }
-  uVar2 = local_4;
-  if (*(char *)(unaff_EDI + 0x51) == '\0') {
-    if (*(char *)(unaff_EDI + 0x40) == '\0') {
-      if (*(int **)(unaff_EDI + 0x30) != (int *)0x0) {
-        piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x30) + 0x44))();
-        cStack_21 = *piVar4 != 0;
-        if (local_14 != (int *)0x0) {
-          (**(code **)(*local_14 + 4))();
-        }
-        if (cStack_21 != '\0') {
-          piVar4 = FUN_00413f70((int *)&local_14,L"camera");
-          RefSlot::assignRetaining(&local_20,piVar4);
-          if (local_14 != (int *)0x0) {
-            (**(code **)(*local_14 + 4))();
-          }
-          if (local_18 != (int *)0x0) {
-            (**(code **)(*local_18 + 4))();
-          }
-          local_18 = (int *)0x0;
-          goto LAB_00407715;
-        }
-      }
-      if (*(char *)((int)param_1 + 0x1b) == '\0') {
-        if ((char)param_1[6] == '\0') {
-          if (*(char *)((int)param_1 + 0x19) == '\0') {
-            if (*(char *)((int)param_1 + 0x1a) != '\0') {
-              piVar4 = FUN_00413f70((int *)&piStack_10,L"move");
-              RefSlot::assignRetaining(&local_20,piVar4);
-              FUN_0044bb80((int *)&piStack_10);
-              piStack_10 = (int *)&stack0xffffffc8;
-              bVar3 = FUN_00413840((undefined4 *)param_1[1],(ushort *)&DAT_4e7c34);
-              if (bVar3) {
-                piVar4 = FUN_00413f70((int *)&piStack_10,(short *)&DAT_4e7c2c);
-                RefSlot::assignRetaining(&local_1c,piVar4);
-                FUN_0044bb80((int *)&piStack_10);
-                RefSlot::assignRetaining(&local_18,param_1 + 1);
-              }
-              else {
-                RefSlot::assignRetaining(&local_1c,&STR_goto);
-                RefSlot::assignRetaining(&local_18,param_1 + 1);
-              }
-              goto LAB_00407715;
-            }
-            piVar4 = FUN_00413f70((int *)&piStack_10,L"arrow");
-            _local_4 = CONCAT31(uStack_3,0x14);
-            goto LAB_004076fe;
-          }
-          piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x34) + 0x18))();
-          cStack_21 = *piVar4 != 0;
-          FUN_0044bb80((int *)&piStack_10);
-          if (cStack_21 != '\0') {
-            piVar4 = FUN_00413f70((int *)&piStack_10,L"usewith");
-            RefSlot::assignRetaining(&local_20,piVar4);
-            FUN_0044bb80((int *)&piStack_10);
-            RefSlot::assignRetaining(&local_1c,&STR_use);
-            RefSlot::assignRetaining(&local_18,&STR_floor);
-            goto LAB_00407715;
-          }
-          piVar4 = FUN_00413f70((int *)&piStack_10,L"move");
-          RefSlot::assignRetaining(&local_20,piVar4);
-          FUN_0044bb80((int *)&piStack_10);
-          RefSlot::assignRetaining(&local_1c,&STR_goto);
-          piVar4 = FUN_00413cd0(&piStack_10);
-          _local_4 = CONCAT31(uStack_3,0x11);
-          ppiVar5 = &local_18;
-LAB_00407702:
-          RefSlot::assignRetaining(ppiVar5,piVar4);
-          ppiVar5 = &piStack_10;
-        }
-        else {
-          piStack_10 = (int *)&stack0xffffffcc;
-          piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x30) + 0x18))();
-          pvStack_c._0_1_ = 7;
-          iStack_40 = 0x4073cf;
-          RefSlot::assignRetaining(auStack_24,piVar4);
-          if (local_1c != (int *)0x0) {
-            (**(code **)(*local_1c + 4))();
-          }
-          iStack_40 = 0x4073ea;
-          RefSlot::assignRetaining(&local_20,param_1);
-          local_18 = &iStack_40;
-          iStack_40 = *param_1;
-          local_20 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x30) + 0x14))();
-          piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x34) + 0x18))(auStack_24);
-          cStack_21 = *piVar4 != 0;
-          if (local_14 != (int *)0x0) {
-            (**(code **)(*local_14 + 4))();
-          }
-          if (cStack_21 == '\0') {
-            if (((uint)piStack_10 & 0x200) == 0) {
-              if (((uint)piStack_10 & 0x400) == 0) {
-                if (((uint)piStack_10 & 0x800) == 0) {
-                  if (((uint)piStack_10 & 0x1000) == 0) {
-                    if (((uint)piStack_10 & 2) == 0) {
-                      if (((uint)piStack_10 & 0x40) == 0) {
-                        piStack_10 = (int *)&stack0xffffffc8;
-                        bVar3 = wstring_equals(local_1c,STR_look);
-                        if (bVar3) {
-                          RefSlot::assignRetaining(&local_20,(int *)&STR_look);
-                        }
-                        else {
-                          RefSlot::assignRetaining(&local_20,&STR_use);
-                        }
-                        goto LAB_00407715;
-                      }
-                      piVar4 = FUN_00413f70((int *)&piStack_10,L"hide");
-                      _local_4 = CONCAT31(uStack_3,0xe);
-                    }
-                    else {
-                      piVar4 = FUN_00413f70((int *)&piStack_10,L"move");
-                      _local_4 = CONCAT31(uStack_3,0xd);
-                    }
-                  }
-                  else {
-                    piVar4 = FUN_00413f70((int *)&piStack_10,L"doorright");
-                    _local_4 = CONCAT31(uStack_3,0xc);
-                  }
-                }
-                else {
-                  piVar4 = FUN_00413f70((int *)&piStack_10,L"doorleft");
-                  _local_4 = CONCAT31(uStack_3,0xb);
-                }
-              }
-              else {
-                piVar4 = FUN_00413f70((int *)&piStack_10,L"doordown");
-                _local_4 = CONCAT31(uStack_3,10);
-              }
-            }
-            else {
-              piVar4 = FUN_00413f70((int *)&piStack_10,L"doorup");
-              _local_4 = CONCAT31(uStack_3,9);
-            }
-LAB_004076fe:
-            ppiVar5 = &local_20;
-            goto LAB_00407702;
-          }
-          piVar4 = FUN_00413f70((int *)&local_14,L"usewith");
-          _local_4 = CONCAT31(uStack_3,8);
-          RefSlot::assignRetaining(&local_20,piVar4);
-          ppiVar5 = &local_14;
-        }
-        FUN_0044bb80((int *)ppiVar5);
-        goto LAB_00407715;
-      }
-      piVar4 = FUN_00413f70((int *)&local_14,L"nocombine");
-      _local_4 = CONCAT31(uStack_3,6);
-      RefSlot::assignRetaining(&local_20,piVar4);
+  // Пользовательское соглашение по регистрам; EDI не является аргументом стека.
+  // L"..." ниже сокращает 0x413f70(out, literal), присвоение и снятие временной ссылки.
+  Name cursor = nullptr, verb = nullptr, target = c->target;
+  if (s->waitGate) {
+    cursor = L"wait";
+  } else if (s->guiRoute) {
+    cursor = V(s->hud, 0x3c);
+  } else if (s->world && V(s->world, 0x44)) {
+    cursor = L"camera";
+    target = nullptr;
+  } else if (c->illegal) {                                      // 0x407370
+    cursor = L"nocombine";
+  } else if (c->object) {
+    verb = V(s->world, 0x18, c->target);
+    target = c->target;
+    uint32_t bits = V(s->world, 0x14, c->target, 0xffffffffu);
+    if      (V(s->hud, 0x18)) cursor = L"usewith";
+    else if (bits & 0x0200)   cursor = L"doorup";                // 0x40745a
+    else if (bits & 0x0400)   cursor = L"doordown";
+    else if (bits & 0x0800)   cursor = L"doorleft";
+    else if (bits & 0x1000)   cursor = L"doorright";
+    else if (bits & 0x0002)   cursor = L"move";
+    else if (bits & 0x0040)   cursor = L"hide";
+    else cursor = wstring_equals(verb, STR_look) ? STR_look : STR_use;
+  } else if (c->floor) {
+    if (V(s->hud, 0x18)) {
+      cursor = L"usewith"; verb = STR_use; target = STR_floor;
+    } else {
+      cursor = L"move"; verb = STR_goto;
+      target = FUN_00413cd0(/* out */);                        // создаёт объект строки (0x4dc3d8)
     }
-    else {
-      piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x34) + 0x3c))();
-      _local_4 = CONCAT31(uStack_3,4);
-      if ((undefined4 *)*piVar4 != (undefined4 *)0x0) {
-        (*(code *)**(undefined4 **)*piVar4)();
-      }
-      local_20 = (int *)*piVar4;
-    }
+  } else if (c->roomGoto) {
+    cursor = L"move";
+    if (FUN_00413840(c->room, L"fro")) verb = L"end";           // 0x4e7c34 / 0x4e7c2c
+    else verb = STR_goto;
+    target = c->room;
+  } else {
+    cursor = L"arrow";
   }
-  else {
-    piVar4 = FUN_00413f70((int *)&local_14,L"wait");
-    _local_4 = CONCAT31(uStack_3,3);
-    if ((undefined4 *)*piVar4 != (undefined4 *)0x0) {
-      (*(code *)**(undefined4 **)*piVar4)();
-    }
-    local_20 = (int *)*piVar4;
-  }
-  if (local_14 != (int *)0x0) {
-    (**(code **)(*local_14 + 4))();
-  }
-LAB_00407715:
-  local_14 = (int *)&stack0xffffffcc;
-  (**(code **)(**(int **)(unaff_EDI + 8) + 0x20))();
-  piVar1 = local_1c;
-  piVar4 = local_20;
-  local_18 = (int *)&stack0xffffffc4;
-  iStack_40 = 0x40774c;
-  (**(code **)(**(int **)(unaff_EDI + 0x34) + 0x1c))();
-  piStack_10._0_1_ = 1;
-  if (piVar1 != (int *)0x0) {
-    iStack_40 = 0x40775c;
-    (**(code **)(*piVar1 + 4))();
-  }
-  piStack_10 = (int *)((uint)piStack_10._1_3_ << 8);
-  if (piVar4 != (int *)0x0) {
-    iStack_40 = 0x40776c;
-    (**(code **)(*piVar4 + 4))();
-  }
-  piStack_10 = (int *)0xffffffff;
-  if (unaff_EBP != (int *)0x0) {
-    iStack_40 = 0x407781;
-    (**(code **)(*unaff_EBP + 4))();
-  }
-  return;
+  V(s->gui, 0x20, cursor);                                     // 0x407727
+  V(s->hud, 0x1c, target, verb);                               // 0x407749; именно такой порядок
 }
 
 // ===== 0x4077a0  Input::dispatchClickAction  (1555 байт)  [medium: src/app/App_input_commands.cpp:2680 — 0x407dc0 вызывает при отпускании кнопки; ветки STR_use и STR_sfx_illegal_wav]
-void __thiscall Input::dispatchClickAction(void *this,int param_1)
-
+void __thiscall Input::dispatchClickAction(PointerContext84 *c /* ECX */,
+                                            Input84 *s, uint8_t sneaking) // ret 8
 {
-  int *piVar1;
-  int *piVar2;
-  int iVar3;
-  undefined4 *puVar4;
-  int *piVar5;
-  int iVar6;
-  int *unaff_EBX;
-  int *unaff_EDI;
-  undefined1 uVar7;
-  int *unaff_retaddr;
-  undefined4 uStack_70;
-  undefined4 uStack_6c;
-  undefined4 uStack_68;
-  undefined1 *puStack_64;
-  int iStack_60;
-  int *piStack_4c;
-  int *piVar8;
-  undefined1 *puStack_3c;
-  int *piStack_38;
-  int *piStack_1c;
-  int *piStack_14;
-  int *piStack_4;
-  
-  iVar6 = param_1;
-  piStack_4 = (int *)0xffffffff;
-  piStack_38 = &param_1;
-  puStack_3c = (undefined1 *)0x4077cf;
-  (**(code **)(**(int **)(param_1 + 0x34) + 0x18))();
-  puStack_3c = (undefined1 *)0x0;
-  (**(code **)(**(int **)(iVar6 + 0x34) + 0x14))();
-  uVar7 = SUB41(unaff_retaddr,0);
-  if (*(char *)((int)this + 0x18) == '\0') {
-    if (*(char *)((int)this + 0x19) == '\0') {
-      if (*(char *)((int)this + 0x1a) == '\0') {
-        if (*(char *)((int)this + 0x1b) == '\0') goto LAB_00407d89;
-        puVar4 = FUN_00409820((undefined4 *)&stack0x00000000);
-        piVar1 = (int *)*puVar4;
-        pvStack_c._0_1_ = 0x1a;
-        if (piVar1 != (int *)0x0) {
-          (**(code **)*piVar1)();
-        }
-        if (unaff_retaddr != (int *)0x0) {
-          (**(code **)(*unaff_retaddr + 4))();
-        }
-        piVar1[3] = 0x3f000000;
-        piVar1[2] = 0x3f800000;
-        RefSlot::assignRetaining(piVar1 + 1,&STR_sfx_illegal_wav);
-        piVar2 = *(int **)(iVar6 + 0x10);
+  // 0x4077ba: старый ESP+4 → EBP. Выход getter занимает освободившийся слот
+  // первого аргумента (+38 в текущем кадре); второй аргумент (+3c) не адрес возврата!
+  Name held = V(s->hud, 0x18);                                 // 0x4077cc
+  V(s->hud, 0x14, nullptr);                                    // 0x4077e3, до любого выбора
+
+  // Макросы псевдокода: методы 0x4097xx получают слот результата в ECX, возвращают его
+  // адрес в EAX. Ref<Msg> удерживается на время queue[8], затем снимается перед held.
+  if (c->object) {
+    if (held || V(s->world, 0x14, c->target, 0x80)) {
+      // held: inline 0x4077f9..0x40784d; иначе 0x407922. Одинаковая vtable.
+      Ref<CombineMsg> m = held ? new CombineMsg /* 0x20, vptr 0x4e7a14 */
+                               : FUN_00409760(/* out */);
+      m->object = c->target;                                    // +04
+      m->object2 = held;                                        // +08, null при singleuse
+      m->offset = {0, 0};                                       // +10
+      m->sneaking = sneaking;                                   // +18
+      m->text = V(s->hud, 0x40, held, c->target, STR_use, 0);   // +0c
+      V(s->logicQueue, 8, m);
+    } else {
+      Ref<UseObjectMsg> m = FUN_004097a0(/* out */);            // 0x4079ed
+      m->name = c->target;                                      // +04
+      if (V(s->world, 0x14, c->target, 2)) {
+        m->text = nullptr;
+      } else {
+        Name action = V(s->world, 0x18, c->target);             // 0x407a70
+        m->text = V(s->hud, 0x40, nullptr, c->target, action, 0);
       }
-      else {
-        piStack_4c = (int *)0x407ca2;
-        (**(code **)(**(int **)(iVar6 + 0x24) + 0x2c))();
-        puVar4 = FUN_004097e0((undefined4 *)&stack0xffffffd8);
-        piVar1 = (int *)*puVar4;
-        pvStack_c._0_1_ = 0x17;
-        if (piVar1 != (int *)0x0) {
-          (**(code **)*piVar1)();
-        }
-        if (unaff_EBX != (int *)0x0) {
-          (**(code **)(*unaff_EBX + 4))();
-        }
-        RefSlot::assignRetaining(piVar1 + 1,(int *)((int)this + 4));
-        piVar1[3] = (int)&puStack_3c;
-        piVar1[4] = 0;
-        *(undefined1 *)(piVar1 + 5) = uVar7;
-        *(undefined1 *)((int)piVar1 + 0x15) = 1;
-        if ((int *)piVar1[2] != (int *)0x0) {
-          (**(code **)(*(int *)piVar1[2] + 4))();
-        }
-        piVar1[2] = 0;
-        piVar2 = *(int **)(iVar6 + 0x14);
-      }
+      m->sneaking = sneaking;                                   // +0c
+      V(s->logicQueue, 8, m);
     }
-    else {
-      if (piStack_4 != (int *)0x0) {
-        puVar4 = FUN_00409760((undefined4 *)&stack0xffffffd8);
-        piVar1 = (int *)*puVar4;
-        pvStack_c._0_1_ = 0x10;
-        if (piVar1 != (int *)0x0) {
-          (**(code **)*piVar1)();
-        }
-        if (unaff_EBX != (int *)0x0) {
-          (**(code **)(*unaff_EBX + 4))();
-        }
-        RefSlot::assignRetaining(piVar1 + 2,(int *)((int)this + 4));
-        if (piStack_4 != (int *)0x0) {
-          (**(code **)*piStack_4)();
-        }
-        if ((int *)piVar1[1] != (int *)0x0) {
-          (**(code **)(*(int *)piVar1[1] + 4))();
-        }
-        piVar1[1] = (int)piStack_4;
-        piVar1[4] = *(int *)((int)this + 0x10);
-        piVar1[5] = *(int *)((int)this + 0x14);
-        *(undefined1 *)(piVar1 + 6) = uVar7;
-        piStack_4c = piStack_4;
-        piVar2 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))();
-        RefSlot::assignRetaining(piVar1 + 3,piVar2);
-        goto LAB_00407bb9;
-      }
-      piStack_4c = (int *)0x407c00;
-      (**(code **)(**(int **)(iVar6 + 0x24) + 0x2c))();
-      piVar1 = FUN_004097e0((undefined4 *)&stack0xffffffd8);
-      piVar1 = (int *)*piVar1;
-      pvStack_c._0_1_ = 0x14;
-      if (piVar1 != (int *)0x0) {
-        (**(code **)*piVar1)();
-      }
-      if (unaff_EBX != (int *)0x0) {
-        (**(code **)(*unaff_EBX + 4))();
-      }
-      RefSlot::assignRetaining(piVar1 + 1,(int *)((int)this + 4));
-      *(undefined1 *)((int)piVar1 + 0x15) = 0;
-      if ((int *)piVar1[2] != (int *)0x0) {
-        (**(code **)(*(int *)piVar1[2] + 4))();
-      }
-      piVar1[2] = 0;
-      piVar1[3] = (int)&puStack_3c;
-      piVar1[4] = 0;
-      *(undefined1 *)(piVar1 + 5) = uVar7;
-      piVar2 = *(int **)(iVar6 + 0x14);
-    }
-    (**(code **)(*piVar2 + 8))();
-    iVar6 = *piVar1;
+  } else if (c->floor && held) {
+    Ref<CombineMsg> m = FUN_00409760(/* out */);                // 0x407afd
+    m->object2 = c->room;
+    m->object = held;                                           // не STR_floor
+    m->offset = c->hotspot;                                     // не точка клика
+    m->sneaking = sneaking;
+    m->text = V(s->hud, 0x40, held, c->target, STR_use, 0);
+    V(s->logicQueue, 8, m);
+  } else if (c->floor || c->roomGoto) {
+    // 0x407bfd/0x407c9f: [ESP+1c,+20] после возврата. Y явно перезаписывается!
+    Point84 pos = V(s->gfx, 0x2c, c->room, &c->worldPoint);
+    pos.y = 0;                                                 // 0x407c04 / 0x407ca6
+    Ref<GoToPosMsg> m = FUN_004097e0(/* out */);
+    m->room = c->room;                                         // +04
+    m->text = nullptr;                                         // +08
+    m->position = pos;                                         // +0c
+    m->sneaking = sneaking;                                    // +14
+    m->door = c->floor ? 0 : 1;                                // +15, см. 0x407c41 / 0x407cf8
+    V(s->logicQueue, 8, m);
+  } else if (c->illegal) {
+    Ref<Msg4e7a08> m = FUN_00409820(/* out */);                // 0x407d22
+    m->field0c = 0x3f000000;                                   // 0.5f, назначение не уточнено
+    m->field08 = 0x3f800000;                                   // 1.0f
+    m->name = STR_sfx_illegal_wav;
+    V(s->queue10, 8, m);                                       // не logicQueue
   }
-  else {
-    if (piStack_4 == (int *)0x0) {
-      piVar1 = *(int **)this;
-      iVar3 = (**(code **)(**(int **)(iVar6 + 0x30) + 0x14))();
-      if (iVar3 == 0) {
-        puVar4 = FUN_004097a0((undefined4 *)&stack0xffffffcc);
-        piVar2 = (int *)*puVar4;
-        if (piVar2 != (int *)0x0) {
-          (**(code **)*piVar2)();
-        }
-        piStack_14 = (int *)CONCAT31(piStack_14._1_3_,0xb);
-        if (unaff_EDI != (int *)0x0) {
-          (**(code **)(*unaff_EDI + 4))();
-        }
-        piStack_4c = (int *)0x407a26;
-        RefSlot::assignRetaining(piVar2 + 1,this);
-        piStack_4c = *(int **)this;
-        iVar3 = (**(code **)(**(int **)(iVar6 + 0x30) + 0x14))();
-        if (iVar3 == 0) {
-          piVar8 = &iStack_60;
-          iStack_60 = *(int *)this;
-          puStack_64 = &stack0xffffffc0;
-          uStack_68 = 0x407a73;
-          puVar4 = (undefined4 *)(**(code **)(**(int **)(iVar6 + 0x30) + 0x18))();
-          uStack_68 = *puVar4;
-          uStack_6c = *(undefined4 *)this;
-          puStack_3c = (undefined1 *)&uStack_70;
-          uStack_70 = 0;
-          piVar5 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))(&piStack_4c);
-          iStack_60 = 0x407ab2;
-          RefSlot::assignRetaining(piVar2 + 2,piVar5);
-          if (piVar1 != (int *)0x0) {
-            (**(code **)(*piVar1 + 4))();
-          }
-          if (piVar8 != (int *)0x0) {
-            (**(code **)(*piVar8 + 4))();
-          }
-          *(undefined1 *)(piVar2 + 3) = piStack_1c._0_1_;
-        }
-        else {
-          if ((int *)piVar2[2] != (int *)0x0) {
-            (**(code **)(*(int *)piVar2[2] + 4))();
-          }
-          piVar2[2] = 0;
-          *(undefined1 *)(piVar2 + 3) = piStack_1c._0_1_;
-        }
-      }
-      else {
-        piVar2 = FUN_00409760((undefined4 *)&stack0xffffffcc);
-        piVar2 = (int *)*piVar2;
-        if (piVar2 != (int *)0x0) {
-          (**(code **)*piVar2)();
-        }
-        piStack_14 = (int *)CONCAT31(piStack_14._1_3_,7);
-        if (unaff_EDI != (int *)0x0) {
-          (**(code **)(*unaff_EDI + 4))();
-        }
-        piStack_4c = (int *)0x40795b;
-        RefSlot::assignRetaining(piVar2 + 1,this);
-        if ((int *)piVar2[2] != (int *)0x0) {
-          (**(code **)(*(int *)piVar2[2] + 4))();
-        }
-        piVar2[2] = 0;
-        piVar2[5] = 0;
-        piVar2[4] = 0;
-        *(undefined1 *)(piVar2 + 6) = puStack_8._0_1_;
-        piStack_4c = STR_use;
-        piVar1 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))();
-        iStack_60 = 0x4079ba;
-        RefSlot::assignRetaining(piVar2 + 3,piVar1);
-        if (piStack_1c != (int *)0x0) {
-          (**(code **)(*piStack_1c + 4))();
-        }
-      }
-      iStack_60 = 0x4079dd;
-      (**(code **)(**(int **)(iVar6 + 0x14) + 8))();
-      iStack_60 = 0x4079e8;
-      (**(code **)(*piVar2 + 4))();
-      goto LAB_00407d89;
-    }
-    piVar1 = operator_new(0x20);
-    if (piVar1 == (int *)0x0) {
-      piVar1 = (int *)0x0;
-    }
-    else {
-      piVar1[1] = 0;
-      piVar1[2] = 0;
-      piVar1[3] = 0;
-      *piVar1 = (int)&PTR_FUN_004e7a14;
-      piVar1[7] = 0;
-    }
-    if (piVar1 != (int *)0x0) {
-      (**(code **)*piVar1)();
-    }
-    pvStack_c._0_1_ = 1;
-    if (piVar1 != (int *)0x0) {
-      (**(code **)*piVar1)();
-    }
-    if (piVar1 != (int *)0x0) {
-      (**(code **)(*piVar1 + 4))();
-    }
-    if (*(undefined4 **)this != (undefined4 *)0x0) {
-      (**(code **)**(undefined4 **)this)();
-    }
-    if ((int *)piVar1[1] != (int *)0x0) {
-      (**(code **)(*(int *)piVar1[1] + 4))();
-    }
-    piVar1[1] = *(int *)this;
-    if (piStack_4 != (int *)0x0) {
-      (**(code **)*piStack_4)();
-    }
-    if ((int *)piVar1[2] != (int *)0x0) {
-      (**(code **)(*(int *)piVar1[2] + 4))();
-    }
-    piVar1[2] = (int)piStack_4;
-    *(undefined1 *)(piVar1 + 6) = uVar7;
-    piVar1[5] = 0;
-    piVar1[4] = 0;
-    piStack_4c = piStack_4;
-    piVar2 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))();
-    if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
-      (*(code *)**(undefined4 **)*piVar2)();
-    }
-    if ((int *)piVar1[3] != (int *)0x0) {
-      (**(code **)(*(int *)piVar1[3] + 4))();
-    }
-    piVar1[3] = *piVar2;
-LAB_00407bb9:
-    if (piStack_14 != (int *)0x0) {
-      (**(code **)(*piStack_14 + 4))();
-    }
-    piStack_14 = (int *)&stack0xffffffac;
-    (**(code **)(**(int **)(iVar6 + 0x14) + 8))();
-    iVar6 = *piVar1;
-  }
-  (**(code **)(iVar6 + 4))();
-LAB_00407d89:
-  if (piStack_4 != (int *)0x0) {
-    (**(code **)(*piStack_4 + 4))();
-  }
-  return;
+  // Если флагов нет, сообщения нет, но выбранный слот всё равно был сброшен.
 }
 
 // ===== 0x407dc0  Input::onMouseEvent  (977 байт)  [high: src/app/App_input_commands.cpp:2952 — Поля +4/+6/+8/+0xc совпадают с 0x412ad0; GetDoubleClickTime и цепочка 0x406fb0 → 0x407240 → 0x4077a0]
-undefined4 __thiscall Input::onMouseEvent(void *this,int param_1)
-
+bool __thiscall Input::onMouseEvent(Input84 *s /* ECX */, const Mouse84 *e)
 {
-  ushort uVar1;
-  char cVar2;
-  bool bVar3;
-  UINT UVar4;
-  int *piVar5;
-  int *piStack_b8;
-  int **ppiStack_b4;
-  int *piStack_b0;
-  int **ppiStack_ac;
-  int **ppiStack_a8;
-  int local_84 [6];
-  undefined1 local_6c;
-  undefined1 local_6b;
-  undefined1 local_6a;
-  undefined1 local_69;
-  int local_68 [6];
-  undefined1 local_50;
-  undefined1 local_4f;
-  undefined1 local_4e;
-  undefined1 local_4d;
-  void *local_44;
-  undefined4 local_40;
-  int *local_3c;
-  int *local_38;
-  undefined1 *local_34;
-  int *local_30;
-  int *local_2c;
-  int *local_28;
-  int *local_24;
-  int *local_20;
-  int *local_1c;
-  char local_15;
-  undefined1 *local_14;
-  void *local_10;
-  undefined1 *puStack_c;
-  uint local_8;
-  
-  puStack_c = &LAB_00496c5b;
-  local_10 = ExceptionList;
-  local_34 = (undefined1 *)0x0;
-  piVar5 = *(int **)(param_1 + 8);
-  local_14 = &stack0xffffff70;
-  *(int **)((int)this + 0x38) = piVar5;
-  local_8 = 0;
-  *(undefined4 *)((int)this + 0x3c) = *(undefined4 *)(param_1 + 0xc);
-  if (*(char *)((int)this + 0x51) != '\0') goto LAB_00407ece;
-  local_44 = this;
-  cVar2 = (**(code **)(**(int **)((int)this + 8) + 0x14))();
-  if (cVar2 == '\0') {
-    piVar5 = (int *)(**(code **)(**(int **)((int)this + 0x30) + 0x44))();
-    local_15 = *piVar5 != 0;
-    if (local_30 != (int *)0x0) {
-      piVar5 = (int *)(**(code **)(*local_30 + 4))();
+  // [EBP+8] = событие; EDI = s. 0x407ed3 устанавливает только AL, ret 4.
+  // released(mask) ниже — повторное чтение changed/down при каждой проверке.
+  auto released = [e](uint16_t mask) {
+    return (e->changed & mask) != 0 && (e->down & mask) == 0;
+  };
+  s->mouseX = e->x;
+  s->mouseY = e->y;
+  if (s->waitGate) return true;                                // 0x407e00
+
+  if ((uint8_t)V(s->gui, 0x14, e)) {
+    V(s->hud, 0x1c, nullptr, nullptr);                          // 0x407e2b
+    s->guiRoute = 1;
+    PointerContext84 c = {};                                   // EBP-80
+    Input::buildPointerContext(s, e->y, &c, e->x);
+    Input::resolveCursorAction(&c, s);
+    Input::releasePointerContextRefs(&c);
+    // Даже при отпускании кнопки нет dispatch; переход к проверке краёв.
+  } else {
+    // Результат [+44] освобождается ещё до проверки кнопок.
+    bool hasFocus = V(s->world, 0x44) != nullptr;
+    if (hasFocus) {
+      s->guiRoute = 0;
+      if (released(1) || released(2)) V(s->world, 0x40, nullptr, 0);
+      return true;                                             // без обработки краёв
     }
-    if (local_15 != '\0') {
-      *(undefined1 *)((int)this + 0x40) = 0;
-      uVar1 = *(ushort *)(param_1 + 6);
-      piVar5 = (int *)CONCAT22((short)((uint)piVar5 >> 0x10),uVar1);
-      if ((((uVar1 & 1) != 0) && ((*(byte *)(param_1 + 4) & 1) == 0)) ||
-         (((uVar1 & 2) != 0 && ((*(byte *)(param_1 + 4) & 2) == 0)))) {
-        piVar5 = (int *)(**(code **)(**(int **)((int)this + 0x30) + 0x40))();
-      }
-      goto LAB_00407ece;
+
+    if (released(1)) {
+      uint32_t now = GetTickCount();                            // 0x407eef
+      uint32_t limit = s->lastLeftUp + GetDoubleClickTime();
+      if (limit > now) return true;                            // unsigned JA, не разность
+      s->lastLeftUp = now;
     }
-    if (((*(byte *)(param_1 + 6) & 1) != 0) && ((*(byte *)(param_1 + 4) & 1) == 0)) {
-      local_30 = (int *)GetTickCount();
-      UVar4 = GetDoubleClickTime();
-      piVar5 = local_30;
-      if (local_30 < (int *)(*(int *)((int)this + 0x58) + UVar4)) goto LAB_00407ece;
-      *(int **)((int)this + 0x58) = local_30;
-    }
-    local_40 = *(undefined4 *)(param_1 + 8);
-    local_3c = *(int **)(param_1 + 0xc);
-    (**(code **)(**(int **)((int)this + 0x24) + 0x20))();
-    ppiStack_a8 = &local_1c;
-    ppiStack_ac = (int **)0x407f37;
-    (**(code **)(**(int **)((int)this + 0x24) + 0x28))();
-    ppiStack_ac = &local_2c;
-    local_8._0_1_ = 3;
-    piStack_b0 = (int *)0x407f47;
-    (**(code **)(**(int **)((int)this + 0x30) + 0x10))();
-    local_3c = (int *)&piStack_b0;
-    piStack_b0 = local_1c;
-    ppiStack_b4 = &local_20;
-    local_8._0_1_ = 4;
-    piStack_b8 = (int *)0x407f62;
-    (**(code **)(**(int **)((int)this + 0x24) + 0x30))();
-    local_3c = (int *)&piStack_b8;
-    piStack_b8 = local_2c;
-    local_8._0_1_ = 5;
-    (**(code **)(**(int **)((int)this + 0x24) + 0x30))();
-    local_8._0_1_ = 6;
-    (**(code **)(**(int **)((int)this + 0x24) + 0x24))();
-    local_8._0_1_ = 7;
-    if (local_24 == (int *)0x0) {
-      local_30 = (int *)0x0;
-      local_3c = (int *)&local_30;
-      local_8._0_1_ = 8;
-      local_34 = (undefined1 *)0x1;
-    }
-    else {
-      local_3c = local_24 + 5;
-    }
-    piVar5 = local_30;
-    local_3c = (int *)*local_3c;
-    if (local_3c != (int *)0x0) {
-      (**(code **)*local_3c)();
-    }
-    local_8 = 10;
-    if ((((uint)local_34 & 1) != 0) && (piVar5 != (int *)0x0)) {
-      (**(code **)(*piVar5 + 4))();
-    }
-    *(undefined1 *)((int)this + 0x40) = 0;
-    local_68[0] = 0;
-    local_68[1] = 0;
-    local_50 = 0;
-    local_4f = 0;
-    local_4e = 0;
-    local_4d = 0;
-    local_68[3] = 0;
-    local_68[2] = 0;
-    local_68[5] = 0;
-    local_68[4] = 0;
-    local_8 = CONCAT31(local_8._1_3_,0xb);
-    if (local_1c == (int *)0x0) {
-LAB_00408041:
-      local_1c = (int *)0x0;
-    }
-    else {
-      if ((local_20 == (int *)0x0) || (local_28 == (int *)0x0)) {
-LAB_00408038:
-        if (local_1c != (int *)0x0) {
-          (**(code **)(*local_1c + 4))();
-        }
-        goto LAB_00408041;
-      }
-      local_34 = &stack0xffffff34;
-      bVar3 = wstring_equals(local_20,local_28);
-      if (!bVar3) goto LAB_00408038;
-    }
-    local_34 = &stack0xffffff38;
-    (**(code **)(**(int **)((int)this + 0x30) + 0x18))();
-    local_8 = CONCAT31(local_8._1_3_,0xc);
-    ppiStack_a8 = (int **)0x408074;
-    Input::buildPointerContext((int)this,*(undefined4 *)(param_1 + 0xc),local_68,*(undefined4 *)(param_1 + 8));
-    Input::resolveCursorAction(local_68);
-    if (((*(ushort *)(param_1 + 6) & 1) == 0) || ((*(byte *)(param_1 + 4) & 1) != 0)) {
-      bVar3 = false;
-    }
-    else {
-      bVar3 = true;
-    }
-    if ((((*(ushort *)(param_1 + 6) & 2) != 0) && ((*(byte *)(param_1 + 4) & 2) == 0)) || (bVar3)) {
-      ppiStack_a8 = (int **)0x4080ac;
-      Input::dispatchClickAction(local_68,(int)this);
-    }
-    local_8._0_1_ = 0xb;
-    if (local_38 != (int *)0x0) {
-      (**(code **)(*local_38 + 4))();
-    }
-    local_38 = (int *)0x0;
-    local_8._0_1_ = 10;
-    Input::releasePointerContextRefs(local_68);
-    local_8._0_1_ = 7;
-    if (local_3c != (int *)0x0) {
-      (**(code **)(*local_3c + 4))();
-    }
-    local_8._0_1_ = 6;
-    if (local_24 != (int *)0x0) {
-      (**(code **)(*local_24 + 4))();
-    }
-    local_24 = (int *)0x0;
-    local_8._0_1_ = 5;
-    if (local_28 != (int *)0x0) {
-      (**(code **)(*local_28 + 4))();
-    }
-    local_28 = (int *)0x0;
-    local_8._0_1_ = 4;
-    if (local_20 != (int *)0x0) {
-      (**(code **)(*local_20 + 4))();
-    }
-    local_20 = (int *)0x0;
-    local_8._0_1_ = 3;
-    if (local_2c != (int *)0x0) {
-      (**(code **)(*local_2c + 4))();
-    }
-    local_2c = (int *)0x0;
-    local_8 = (uint)local_8._1_3_ << 8;
-    if (local_1c != (int *)0x0) {
-      (**(code **)(*local_1c + 4))();
-    }
-    local_1c = (int *)0x0;
+
+    // 0x407f0b..0x408058: первый проход без подстановки комнаты из region.
+    // Держать эти ссылки до окончания dispatch. activeAction не читается
+    // после вызова, но сам вызов присутствует и не должен исчезнуть.
+    Point84 screen = {e->x, e->y};
+    Point84 point = V(s->gfx, 0x20, &screen);                  // EBP-48
+    Name object = V(s->gfx, 0x28, &point);                     // EBP-18
+    Name player = V(s->world, 0x10);                            // EBP-28
+    Name room = V(s->gfx, 0x30, object);                       // EBP-1c
+    Name playerRoom = V(s->gfx, 0x30, player);                 // EBP-24
+    Ref<Region84> region = V(s->gfx, 0x24, &point);             // EBP-20
+    Name regionRoom = region ? region->room : nullptr;         // EBP-38; только удержание
+    s->guiRoute = 0;
+    PointerContext84 c = {};                                   // EBP-64
+    if (object && (!room || !playerRoom || !wstring_equals(room, playerRoom)))
+      object = nullptr;
+    Name activeAction = V(s->world, 0x18, object);              // EBP-34; даже для null
+
+    // Второй независимый проход; он читает исходные координаты, а не object выше.
+    Input::buildPointerContext(s, e->y, &c, e->x);
+    Input::resolveCursorAction(&c, s);
+    bool leftUp = released(1);                                 // 0x40807c..0x40808e
+    if (released(2)) Input::dispatchClickAction(&c, s, 1);      // 0x40809a
+    else if (leftUp) Input::dispatchClickAction(&c, s, 0);      // 0x4080a2
+
+    activeAction = nullptr;                                    // 0x4080ac
+    Input::releasePointerContextRefs(&c);
+    // Остальные ссылки: regionRoom, region, playerRoom, room, player, object.
   }
-  else {
-    local_8 = local_8 & 0xffffff00;
-    (**(code **)(**(int **)((int)this + 0x34) + 0x1c))();
-    *(undefined1 *)((int)this + 0x40) = 1;
-    local_84[0] = 0;
-    local_84[1] = 0;
-    local_6c = 0;
-    local_6b = 0;
-    local_6a = 0;
-    local_69 = 0;
-    local_84[3] = 0;
-    local_84[2] = 0;
-    local_84[5] = 0;
-    local_84[4] = 0;
-    local_8._0_1_ = 2;
-    ppiStack_a8 = (int **)0x407e66;
-    Input::buildPointerContext((int)this,*(undefined4 *)(param_1 + 0xc),local_84,*(undefined4 *)(param_1 + 8));
-    Input::resolveCursorAction(local_84);
-    local_8 = (uint)local_8._1_3_ << 8;
-    Input::releasePointerContextRefs(local_84);
-  }
-  if (*(int *)(param_1 + 0xc) < 8) {
-    ppiStack_a8 = (int **)0x408171;
-    piVar5 = (int *)(**(code **)(**(int **)((int)this + 0x24) + 0xc))();
-  }
-  else {
-    ppiStack_a8 = (int **)0x40818c;
-    piVar5 = (int *)(**(code **)(**(int **)((int)this + 0x24) + 0xc))();
-  }
-LAB_00407ece:
-  return CONCAT31((int3)((uint)piVar5 >> 8),1);
+
+  // 0x40813d..0x40818c: нижняя граница 592, не 504. Также посылается (0,0).
+  int32_t dx = e->x < 8 ? 2 : (uint32_t(e->x) > 792 ? -2 : 0);
+  int32_t dy = e->y < 8 ? 2 : (uint32_t(e->y) > 592 ? -2 : 0);
+  V(s->gfx, 0x0c, dx, dy);
+  return true;
 }
 
 // ===== 0x408191  FUN_00408191  (21 байт)
-undefined4 Catch_00408191(void)
-
+uint32_t Catch_00408191(void)
 {
-  int unaff_EBP;
-  
-  if (*(int *)(*(int *)(unaff_EBP + -0x40) + 4) != 0) {
-    FUN_0040fde0();
-  }
-  return 0x407ece;
+  // EBP исходного кадра 0x407dc0. Тип исключения не подменён догадкой.
+  Input84 *s = *(Input84 **)(unaff_EBP - 0x40);
+  if (s->app) FUN_0040fde0(s->app /* EAX */);                  // [EAX+0xc] = 1
+  return 0x407ece;                                             // продолжение -> AL=1
 }
 
 // ===== 0x4081b0  Input::releasePointerContextRefs  (96 байт)  [high: src/app/App_input_commands.cpp:3194 — Уменьшает счётчики и обнуляет первые два поля контекста после 0x407240 в 0x407dc0 и 0x408c50]
-void Input::releasePointerContextRefs(int *param_1)
-
+void __stdcall Input::releasePointerContextRefs(PointerContext84 *c)
 {
-  
-  if ((int *)param_1[1] != (int *)0x0) {
-    (**(code **)(*(int *)param_1[1] + 4))();
-  }
-  param_1[1] = 0;
-  if ((int *)*param_1 != (int *)0x0) {
-    (**(code **)(*(int *)*param_1 + 4))();
-  }
-  *param_1 = 0;
-  return;
+  if (c->room)   V(c->room, 4);
+  rawSlot(c->room) = nullptr;                                  // 0x4081de
+  if (c->target) V(c->target, 4);
+  rawSlot(c->target) = nullptr;                                // 0x4081fc
 }
 
 // ===== 0x408210  FUN_00408210  (297 байт)
@@ -3719,7 +3136,7 @@ undefined4 __fastcall FUN_00408c50(int param_1)
     }
   }
   piStack_60 = (int *)0x408def;
-  uVar8 = FUN_00406950();
+  uVar8 = FUN_00406950((Input84 *)param_1 /* EDI → EAX, 0x408de8 */);
   iVar5 = DAT_513cc4;
   if ((char)uVar8 == '\0') {
     uVar1 = *(int *)(param_1 + 0x48) + DAT_513cc4;
@@ -3795,11 +3212,13 @@ undefined4 __fastcall FUN_00408c50(int param_1)
       puStack_30 = (undefined1 *)0x0;
       local_34 = (int *)0x0;
       iStack_20._0_1_ = 0x11;
-      Input::buildPointerContext(param_1,*(undefined4 *)(param_1 + 0x3c),&local_44,*(undefined4 *)(param_1 + 0x38)
-                  );
-      Input::resolveCursorAction((int *)&local_44);
+      // 0x408ff0..0x40901b: ECX/EDI как в 0x407dc0. Только обновление, не клик.
+      Input84 *input = (Input84 *)param_1;
+      PointerContext84 *ctx = (PointerContext84 *)&local_44;
+      Input::buildPointerContext(input, input->mouseY, ctx, input->mouseX);
+      Input::resolveCursorAction(ctx, input);
       iStack_20._0_1_ = 1;
-      piVar9 = (int *)Input::releasePointerContextRefs((int *)&local_44);
+      Input::releasePointerContextRefs(ctx);
       uVar2 = (undefined1)iStack_20;
     }
   }
