@@ -61,3 +61,32 @@ portable `engine_ui` case asserts live hit regions, accurate decoded
 art pixels, font box and hover text, paired mute, endpoints and
 draft/commit/cancel. These checks do not substitute for Win32 GDI or
 real audio hardware verification.
+
+## Sound quality: source data and output format are different
+
+Run `python3 -BO rebuild_host/verify_quality_b84.py GAME_AND_GFX_DIR PATH_TO_SFXENGINE_DLL [DATA_DIR]`.
+Only input files are read. The verifier pins all three image hashes. Optional
+WAV-header counts describe the supplied archives, not in-game playback.
+
+* GFXEngine 0x1001fb8c flips the draft +0x20, updates the speaker images
+  and checkbox, then publishes a quality event. Cancel at 0x10020583 copies
+  saved +0x1c back to +0x20 and republishes that value at 0x10020688.
+  Event dispatch slot +0x2c reaches game.exe 0x402790.
+* Game.exe 0x402818 / 0x402839 calls file-system slot +0x34 with 1 or 0.
+  Its 0x402ec0 implementation only sets +0x414; 0x403961 selects +8 or +4
+  based on that flag. At 0x40316a, initialization uses `sfxdata.bnd`,
+  then 0x40323f aliases +8 to +4. The adjacent `sfxdatahigh.bnd` string
+  is not proof that a toggle remounts this archive in this supplied image.
+* At 0x402853 the game queries the SFX engine (+8), and invokes +0xc only
+  if the value changed. SFXEngine.dll vtable 0x10014300 sends this to
+  0x100074e0: quality 0 selects 22050 Hz and 1 selects 44100 Hz. The
+  Miles backend slot +0x4c at 0x100035b0 reaches 0x100020b0; the call
+  at 0x1000215b requests the chosen rate, 16 bits, two channels, flags 0.
+* Supplied BND census: all 276 WAVs in the standard pack are mono PCM16
+  at 22050 Hz. The high pack has 275 at 44100 Hz and one at 22050 Hz.
+  These are source rates, not the driver's output configuration.
+
+The host checkbox remains noninteractive. Enabling it requires a live
+output-rate switch including currently playing music, effect and jingle
+lifetime, rollback after Cancel, and no loss of explicitly supplied packs.
+A checkbox-only change or picking a different BND is not this behavior.
