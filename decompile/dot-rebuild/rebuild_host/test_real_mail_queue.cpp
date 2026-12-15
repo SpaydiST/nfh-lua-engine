@@ -35,7 +35,7 @@ struct Bridge final:mtick::TickHost {
     bool route_behavior(mtick::WorldTick& world,jt::EntityId id,const jt::Name& message,
                         const jt::Name& target,std::uint32_t flags) override {
         assert(message==u"dirty_microwave" && target==u"kit/microwavedirty" && flags==0x1002u);
-        assert(world.scripts().pending().size()==1 && world.scripts().watches().size()==1);
+        assert(world.scripts().pending().size()==1 && world.scripts().watches().size()==4);
         assert(!host.routeBehavior(id+1,message,target,flags));
         assert(!host.routeBehavior(id,u"mum_smeared",target,flags));
         assert(!host.routeBehavior(id,message,u"anc/mum_smeared",flags));
@@ -62,7 +62,7 @@ void run(const HostSession& session,Case test){
         assert(host->observation().fault==mail::Fault::none);
     };
     tick();
-    assert(!bridge.deliveries && world.scripts().watches().size()==2);
+    assert(!bridge.deliveries && world.scripts().watches().size()==5);
     assert(world.mark_level_ready(bridge));
     const auto near=[&]{return evaluate_behavior_gate(bridge,u"neighbor",u"kit/microwavedirty",0x1002u);};
     for(unsigned i=0;i<600 && host->observation().actor.room!="anc";++i)tick();

@@ -41,6 +41,7 @@ public:
     std::optional<mail::Motion> motionFor(Id,mail::SharedTrick,mail::Identity) const override;
     Job makeBehaviorMove(const mail::BehaviorMove&) override;
     bool arrived(const mail::BehaviorMove&) const override;
+    bool removeSoap(Id,mail::SharedTrick,mail::Identity) override;
     Job makeApproach(const mail::ContactRequest&) override;
     bool atContact(const mail::ContactRequest&) const override;
     std::shared_ptr<door_timing::UseTimingJob> makeUse(const mail::UseRequest&) override;
@@ -84,6 +85,9 @@ private:
     std::weak_ptr<mail::StockScript> script_;
     mail::OnceNear mum_{profile_,mail::SharedTrick::mum};
     mail::OnceNear microwave_{profile_,mail::SharedTrick::microwave};
+    mail::OnceNear toiletSoap_{profile_,mail::SharedTrick::toiletSoap};
+    mail::OnceNear kitchenSoap_{profile_,mail::SharedTrick::kitchenSoap};
+    mail::OnceNear clogged_{profile_,mail::SharedTrick::toilet};
     std::weak_ptr<door_timing::ActorJob> approachOwner_,walkLeaf_;
     std::optional<mail::Identity> used_;
     bool context80_=false;

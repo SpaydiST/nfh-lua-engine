@@ -14,6 +14,9 @@ using Notice=NoticeKind;
 constexpr sv neighbor="neighbor";
 constexpr SharedDescriptor mum{"mum_smeared","anc/mum_smeared","anc/mum","anc",10,1};
 constexpr SharedDescriptor microwave{"dirty_microwave","kit/microwavedirty","kit/microwave","kit",10,1};
+constexpr SharedDescriptor toiletSoap{"soap_on_floor","toi/groundsoap","","toi",10,0};
+constexpr SharedDescriptor kitchenSoap{"soap_on_floor","kit/groundsoap","","kit",10,0};
+constexpr SharedDescriptor toilet{"stuffed_toilet","toi/toiletstuffed","toi/toilet","toi",10,1};
 bool equal(config::Point a,config::Point b) noexcept {return a.x==b.x && a.y==b.y;}
 
 // 0x47c7f0; indexes 0..6 in each column are move modes. The comparisons
@@ -52,11 +55,12 @@ struct Flow {
 
     std::optional<Motion> live(const jt::TimingHost& host) const {
         if(failed || !accepted() || host.name(actor())!=jt::Name{u"neighbor"}) return {};
-        const auto guy=runtime.observe(neighbor), replace=runtime.observe(spec.variant), base=runtime.observe(spec.normal);
+        const auto guy=runtime.observe(neighbor), replace=runtime.observe(spec.variant);
+        const auto base=spec.normal.empty()?std::optional<Record>{}:runtime.observe(spec.normal);
         const auto now=runtime.motionFor(actor(),kind,pre.variant);
         if(!guy || !guy->active || guy->identity!=pre.actor ||
            !replace || !replace->active || replace->identity!=pre.variant ||
-           !base || base->active || base->identity!=ordinary ||
+           (!spec.normal.empty() && (!base || base->active || base->identity!=ordinary)) ||
            !now || now->actor!=pre.actor || !matches(*now,actor(),pre.variant,spec) ||
            !equal(now->contact,pre.contact)) return {};
         return now;
@@ -128,8 +132,8 @@ Job actualUse(F flow,const TimedAction& action,Identity object,bool requireConta
         return result;
     });
 }
-Job award(F flow) {
-    return std::make_shared<Child>([flow,started=false](auto& queue,auto& host) mutable {
+Job award(F flow,const TimedAction* action=nullptr) {
+    return std::make_shared<Child>([flow,action,started=false](auto& queue,auto& host) mutable {
         if(started) return Step::complete;
         if(!flow->live(host)) {flow->failed=true;return Step::complete;}
         const auto combo=flow->runtime.combo();
@@ -141,8 +145,15 @@ Job award(F flow) {
             flow->failed=true;return Step::complete;
         }
         std::vector<Job> nested;
+        if(action){
+            auto use=newUse(flow,*action,flow->pre.actor);
+            if(!use) {flow->failed=true;return Step::complete;}
+            nested.push_back(actualUse(flow,*action,flow->pre.actor,false,std::move(use)));
+        }
         if(quote->award.base!=0) {
-            const auto* shout=flow->profile.action(neighbor,combo->active ? "shout2_extra" : "shout0_medium",neighbor);
+            // Soap raw selector 2 is normalized to alternate (1) by 47baf0.
+            const auto* shout=flow->profile.action(neighbor,combo->active ? "shout2_extra" :
+                action ? "shout2" : "shout0_medium",neighbor);
             if(!shout) {flow->failed=true;return Step::complete;}
             auto use=newUse(flow,*shout,flow->pre.actor);
             if(!use) {flow->failed=true;return Step::complete;}
@@ -165,14 +176,14 @@ Job award(F flow) {
             flow->emit(Notice::extendCombo,{}, {},duration,combo->active);
             flow->emit(Notice::eventSfx,{}, {},combo->active ? 4u : 2u);
             flow->emit(Notice::musicCue,"music/jingle_joke.mp3");
-            queue.push(sequence(flow,std::move(nested)));
         }
+        if(!nested.empty())queue.push(sequence(flow,std::move(nested)));
         started=true;
         return Step::running;
     });
 }
 
-Job build(F flow,const TimedAction& doubletake,const TimedAction& clean) {
+Job build(F flow,const TimedAction& first,const TimedAction* clean) {
     std::vector<Job> jobs;
     jobs.push_back(std::make_shared<Child>([flow](auto&,auto& host){
         if(!flow->live(host)) {flow->failed=true;return Step::complete;}
@@ -182,12 +193,24 @@ Job build(F flow,const TimedAction& doubletake,const TimedAction& clean) {
         if(!legacy) flow->emit(Notice::unresolvedPreludeCondition);
         return Step::complete;
     }));
-    jobs.push_back(movement(flow,MoveKind::objectX));
-    jobs.push_back(actualUse(flow,doubletake,flow->pre.actor,false));
+    if(isSoap(flow->kind)){
+        jobs.push_back(award(flow,&first));
+        jobs.push_back(std::make_shared<Child>([flow](auto&,auto& h) {
+            // 47df40/7b -> 47b610 -> RemoveObject (479560 -> 438c80).
+            if(!flow->live(h) || !flow->runtime.removeSoap(flow->actor(),flow->kind,flow->pre.variant))
+                flow->failed=true;
+            return Step::complete;
+        }));
+        return sequence(flow,std::move(jobs));
+    }
+    const bool atContact=equal(flow->pre.actorPoint,flow->pre.contact);
+    if(flow->kind!=SharedTrick::toilet || !atContact){
+        jobs.push_back(movement(flow,MoveKind::objectX));
+        jobs.push_back(actualUse(flow,first,flow->pre.actor,false));
+    }
     jobs.push_back(award(flow));
-    if(!equal(flow->pre.actorPoint,flow->pre.contact))
-        jobs.push_back(movement(flow,MoveKind::fullContact));
-    jobs.push_back(actualUse(flow,clean,flow->pre.variant,true));
+    if(!atContact)jobs.push_back(movement(flow,MoveKind::fullContact));
+    jobs.push_back(actualUse(flow,*clean,flow->pre.variant,true));
     jobs.push_back(std::make_shared<Child>([flow](auto&,auto& host) {
         const auto at=flow->live(host);
         const auto& s=flow->spec;
@@ -207,7 +230,17 @@ Job build(F flow,const TimedAction& doubletake,const TimedAction& clean) {
 }
 
 const SharedDescriptor& descriptor(SharedTrick kind) noexcept {
-    return kind==SharedTrick::mum ? mum : microwave;
+    switch(kind){
+    case SharedTrick::mum:return mum;
+    case SharedTrick::microwave:return microwave;
+    case SharedTrick::toiletSoap:return toiletSoap;
+    case SharedTrick::kitchenSoap:return kitchenSoap;
+    case SharedTrick::toilet:return toilet;
+    }
+    return mum;
+}
+bool isSoap(SharedTrick kind) noexcept {
+    return kind==SharedTrick::toiletSoap || kind==SharedTrick::kitchenSoap;
 }
 struct OnceNear::State {
     const Profile& profile;
@@ -241,23 +274,52 @@ bool OnceNear::poll(jt::EntityId actor,const BehaviorRuntime& rt) {
 std::optional<OnceNear::Prepared> OnceNear::prepare(jt::EntityId actor,BehaviorRuntime& rt,ReactionScorer& scorer) const {
     const auto& s=*state_;
     if(s.status!=TriggerStatus::pending || s.actor.id!=actor) return {};
-    const auto& spec=descriptor(s.kind);
-    const auto guy=rt.observe(neighbor), target=rt.observe(spec.variant), normal=rt.observe(spec.normal);
-    if(!guy || !guy->active || guy->identity!=s.actor || !target || !target->active || target->identity!=s.target ||
-       !normal || normal->active || !normal->identity.id || normal->identity.id==actor ||
-       normal->identity.id==target->identity.id) return {};
-    const auto now=rt.motionFor(actor,s.kind,s.target);
-    if(!now || now->actor!=s.actor || !matches(*now,actor,s.target,spec)) return {};
-    const auto direction=motionClass(*now);
-    if(!direction) return {};
-    const auto* doubletake=s.profile.action(neighbor,*direction==1 ? "doubletake1" : "doubletake3",neighbor);
-    const auto* clean=s.profile.action(spec.variant,"clean",neighbor);
-    if(!doubletake || doubletake->logicDelay!=14 || !clean || clean->logicDelay!=23) return {};
+    const auto guy=rt.observe(neighbor);
+    if(!guy || !guy->active || guy->identity!=s.actor)return {};
     auto permit=std::make_shared<Permit>();
-    auto flow=std::make_shared<Flow>(Flow{s.profile,s.kind,spec,rt,scorer,*now,normal->identity,[permit]{
-        return permit->accepted;
-    }});
-    return Prepared(state_,std::move(permit),build(std::move(flow),*doubletake,*clean));
+    F firstFlow;
+    const auto plan=[&](SharedTrick kind,const Record& variant,bool first)->Job {
+        const auto& spec=descriptor(kind);
+        if(!variant.active || !variant.identity.id || variant.identity.id==actor)return {};
+        const auto now=rt.motionFor(actor,kind,variant.identity);
+        if(!now || now->actor!=s.actor || !matches(*now,actor,variant.identity,spec))return {};
+        const auto direction=motionClass(*now);
+        if(!direction)return {};
+        const bool soap=isSoap(kind);
+        const auto* opening=s.profile.action(neighbor,soap?(*direction==1?"slip1":"slip3"):
+                                               (*direction==1?"doubletake1":"doubletake3"),neighbor);
+        if(!opening || opening->logicDelay!=(soap?30:14))return {};
+        std::optional<Record> normal;
+        const TimedAction* clean=nullptr;
+        if(!soap){
+            normal=rt.observe(spec.normal);
+            if(!normal || normal->active || !normal->identity.id || normal->identity.id==actor ||
+               normal->identity.id==variant.identity.id)return {};
+            clean=s.profile.action(spec.variant,"clean",neighbor);
+            if(!clean || clean->logicDelay!=(kind==SharedTrick::toilet?47:23))return {};
+        }
+        auto flow=std::make_shared<Flow>(Flow{s.profile,kind,spec,rt,scorer,*now,
+            normal?normal->identity:Identity{},[permit]{return permit->accepted;}});
+        if(first)firstFlow=flow;
+        return build(std::move(flow),*opening,clean);
+    };
+    const auto initiating=rt.observe(descriptor(s.kind).variant);
+    if(!initiating || !initiating->active || initiating->identity!=s.target)return {};
+    const auto soap=rt.observe(descriptor(SharedTrick::toiletSoap).variant);
+    const auto clogged=rt.observe(descriptor(SharedTrick::toilet).variant);
+    if((s.kind==SharedTrick::toiletSoap || s.kind==SharedTrick::toilet) &&
+       soap && soap->active && clogged && clogged->active){
+        // 47e000 builds both children before either runs, always in this
+        // order. The other object need not have crossed its own X gate yet.
+        auto takeSoap=plan(SharedTrick::toiletSoap,*soap,true);
+        auto repairToilet=plan(SharedTrick::toilet,*clogged,false);
+        if(!takeSoap || !repairToilet)return {};
+        return Prepared(state_,std::move(permit),
+                        sequence(std::move(firstFlow),{std::move(takeSoap),std::move(repairToilet)}));
+    }
+    auto job=plan(s.kind,*initiating,false);
+    if(!job)return {};
+    return Prepared(state_,std::move(permit),std::move(job));
 }
 Job OnceNear::accept(Prepared&& handoff) {
     if(handoff.owner_!=state_ || state_->status!=TriggerStatus::pending || !handoff.permit_ ||

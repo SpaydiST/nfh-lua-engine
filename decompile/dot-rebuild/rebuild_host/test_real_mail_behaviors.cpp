@@ -40,6 +40,9 @@ int main(int argc,char** argv){
         };
         if(mum)expect(u"mum_smeared",u"anc/mum_smeared");
         if(microwave)expect(u"dirty_microwave",u"kit/microwavedirty");
+        expect(u"soap_on_floor",u"toi/groundsoap");
+        expect(u"soap_on_floor",u"kit/groundsoap");
+        expect(u"stuffed_toilet",u"toi/toiletstuffed");
         assert(it==scripts.watches().end());
     };
     watches(true,true);

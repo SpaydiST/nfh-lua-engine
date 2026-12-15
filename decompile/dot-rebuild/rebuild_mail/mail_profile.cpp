@@ -76,6 +76,8 @@ constexpr Binding bindings[]{
     {aid,"take3",stock,2},{aid,"put_plaster",stock,23},
     {"anc/mum_smeared","clean",stock,23},{"kit/microwavedirty","clean",stock,23},
     {stock,"doubletake1",stock,14},{stock,"doubletake3",stock,14},
+    {stock,"slip1",stock,30},{stock,"slip3",stock,30},
+    {"toi/toiletstuffed","clean",stock,47},
     {stock,"shout0",stock,25},{stock,"shout0_medium",stock,44},{stock,"shout2",stock,25},{stock,"shout2_extra",stock,91},
 };
 }

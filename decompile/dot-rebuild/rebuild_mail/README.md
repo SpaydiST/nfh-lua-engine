@@ -148,8 +148,29 @@ occurs; unlike the original's possible remote movement no-op, this
 bounded adapter rejects different-room dispatch or a stale incarnation.
 `BehaviorRuntime` must observe the exact target flags/rooms/points and
 provide successful actual local movement, real Uses and atomic restores.
-Cross-room dispatch parity and unrelated soap/toilet cases are not
-represented by this two-rule port.
+Cross-room dispatch parity is not asserted. The active World ScriptQueue
+also loads the authored kitchen/bathroom soap and blocked-toilet watches
+in file order. Details: [MAIL_NEIGHBOR_HAZARDS_B84](../../recreation_b84/MAIL_NEIGHBOR_HAZARDS_B84.md).
+The active TOI pair is built as soap then toilet at receipt. Soap reaction
+uses the nested Slip and the selector-1 shout, then removes only the soap.
+The toilet uses the usual repair exchange; it retains the original contact
+and restores layer 1. An inactive secondary pending TOI target is rejected
+by the proved receiver gate and consumed. Other episodes are not affected.
+
+The portable scene exercises all four combinations using player controls:
+kitchen soap alone, bathroom soap alone, clog alone, and both together.
+In the last run both TOI watches are removed on frame 775; the queue
+retains a single blocked toilet message during the chained reaction.
+The soap awards at 778, the toilet at 927, then resolves the duplicate
+and resumes the first-aid route. Repeating the simulation for 500 additional
+ticks does not score either reaction again. To repeat with actual media:
+
+```sh
+python3 -B verify_three_stage_runtime.py data --episodes mail_hazards
+```
+
+These are deterministic reconstruction observations, not measurements from
+running the original Win32 files.
 
 ### Host queue and regression checks
 

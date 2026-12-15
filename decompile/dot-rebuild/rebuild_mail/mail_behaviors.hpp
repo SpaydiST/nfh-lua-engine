@@ -6,12 +6,13 @@
 
 namespace nfh84::mail {
 
-enum class SharedTrick { mum, microwave };
+enum class SharedTrick { mum, microwave, toiletSoap, kitchenSoap, toilet };
 struct SharedDescriptor {
     std::string_view behavior, variant, normal, room;
     std::int32_t firstAward, restoreLayer;
 };
 [[nodiscard]] const SharedDescriptor& descriptor(SharedTrick) noexcept;
+[[nodiscard]] bool isSoap(SharedTrick) noexcept;
 enum class MoveKind { objectX, fullContact };
 struct Motion {
     Identity actor, variant;
@@ -34,6 +35,7 @@ public:
     virtual std::optional<Motion> motionFor(jt::EntityId actor,SharedTrick,Identity variant) const = 0;
     virtual jt::ActorJobQueue::Job makeBehaviorMove(const BehaviorMove&) = 0;
     virtual bool arrived(const BehaviorMove&) const = 0;
+    virtual bool removeSoap(jt::EntityId, SharedTrick, Identity) {return false;}
 };
 
 enum class TriggerStatus { armed, pending, spent };

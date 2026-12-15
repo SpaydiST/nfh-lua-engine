@@ -6,7 +6,8 @@ namespace jt=door_timing;
 namespace nm=b84::motion;
 namespace {
 constexpr std::uint32_t nearOnce=0x1002u;
-constexpr mail::SharedTrick localWatches[]={mail::SharedTrick::mum,mail::SharedTrick::microwave};
+constexpr mail::SharedTrick localWatches[]={mail::SharedTrick::mum,mail::SharedTrick::microwave,
+    mail::SharedTrick::toiletSoap,mail::SharedTrick::kitchenSoap,mail::SharedTrick::toilet};
 std::string text(const bnd::Bytes& bytes){return {bytes.begin(),bytes.end()};}
 class Continuation final:public jt::ActorJob {
 public:
@@ -106,7 +107,8 @@ std::optional<nm::StockNeighborGoal> MailStockHost::behaviorGoal(const mail::Beh
     const auto* object=live(move.target,true);
     if(used_ || move.actor!=actorId() || !object || object->name!=move.targetName ||
        (object->name!=mail::descriptor(mail::SharedTrick::mum).variant &&
-        object->name!=mail::descriptor(mail::SharedTrick::microwave).variant) ||
+        object->name!=mail::descriptor(mail::SharedTrick::microwave).variant &&
+        object->name!=mail::descriptor(mail::SharedTrick::toilet).variant) ||
        object->room!=move.room || actor_.snapshot().room!=move.room)return {};
     const auto item=target(*object);
     if(!item)return {};
@@ -130,7 +132,7 @@ bool MailStockHost::arrived(const mail::BehaviorMove& move) const {
            at.failure==nm::StockNeighborFailure::none;
 }
 std::optional<b84::rebuild::GateObject> MailStockHost::scriptObject(const jt::Name& name) const {
-    // Only the two verified replacements can be nearobj targets here.
+    // Only the five profile-verified targets can be nearobj targets here.
     // motionFor resolves the live neighbor hotspot, not the sprite anchor.
     b84::rebuild::GateObject result;
     std::optional<std::string> room;
@@ -164,12 +166,20 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
                                   std::uint32_t flags){
     if(!world_.updates_enabled() || recipient!=actorId() || flags!=nearOnce)return false;
     mail::OnceNear* rule=nullptr;
+    auto activeKind=mail::SharedTrick::mum;
     for(const auto kind:localWatches){
         const auto& spec=mail::descriptor(kind);
-        if(message==PeepSceneRecords::toName(spec.behavior) && targetName==PeepSceneRecords::toName(spec.variant))
-            rule=kind==mail::SharedTrick::mum?&mum_:&microwave_;
+        if(message!=PeepSceneRecords::toName(spec.behavior) || targetName!=PeepSceneRecords::toName(spec.variant))continue;
+        activeKind=kind;
+        switch(kind){
+        case mail::SharedTrick::mum:rule=&mum_;break;
+        case mail::SharedTrick::microwave:rule=&microwave_;break;
+        case mail::SharedTrick::toiletSoap:rule=&toiletSoap_;break;
+        case mail::SharedTrick::kitchenSoap:rule=&kitchenSoap_;break;
+        case mail::SharedTrick::toilet:rule=&clogged_;break;
+        }
     }
-    if(!rule || rule->status()==mail::TriggerStatus::spent)return false;
+    if(!rule)return false;
     // 472390 removes a matched once watch before 472620 delivers it.
     // Never mint a ticket on an out-of-band call or a direct send_behavior.
     const auto& scripts=world_.scripts();
@@ -179,6 +189,17 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
     };
     if(std::any_of(scripts.watches().begin(),scripts.watches().end(),matches) ||
        std::none_of(scripts.pending().begin(),scripts.pending().end(),matches))return false;
+    if(rule->status()==mail::TriggerStatus::spent)return true;
+    // The pair is one accepted job, but the other independent XML watch
+    // can already be pending. Once it is removed/cleaned, 47d410 rejects
+    // toiletSoap/stuffed_toilet, and 447d90 treats no acceptor as consumed.
+    if(activeKind==mail::SharedTrick::toiletSoap || activeKind==mail::SharedTrick::toilet){
+        const auto liveTarget=observe(mail::descriptor(activeKind).variant);
+        if(!liveTarget || !liveTarget->active){
+            rule->consumeUnhandled();
+            return true;
+        }
+    }
     // Capture identities on first dispatch, even if a prefix blocks it.
     // On retry prepare() checks those incarnations but never samples dx.
     if(rule->status()==mail::TriggerStatus::armed && !rule->poll(actorId(),*this))return false;
@@ -307,6 +328,14 @@ bool MailStockHost::restore(const mail::RestoreRequest& req){
        !records_.replace(old->id,old->incarnation,next->id,next->incarnation,std::nullopt,req.layer,u"ms"))return false;
     if(visuals_)visuals_({PeepSceneRecords::toName(req.incoming),u"ms",0});
     return true;
+}
+bool MailStockHost::removeSoap(Id actor,mail::SharedTrick kind,mail::Identity identity){
+    if(actor!=actorId() || !mail::isSoap(kind))return false;
+    const auto* soap=live(identity,true);
+    const auto& spec=mail::descriptor(kind);
+    // Keep the registered logical name and anchor; drop only this GFX placement.
+    return soap && soap->name==spec.variant && soap->room==spec.room &&
+           actor_.snapshot().room==spec.room && records_.remove(identity.id,identity.incarnation);
 }
 bool MailStockHost::setMotionMode(Id id,std::uint32_t mode){return id==actorId() && actor_.setNativeMotionMode(mode);}
 bool MailStockHost::setContext80ToOne(Id id){if(id!=actorId())return false;context80_=true;return true;}
