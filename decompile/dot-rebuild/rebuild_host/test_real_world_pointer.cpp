@@ -124,6 +124,59 @@ int main(int argc,char** argv){
         assert(s.actor()->room()=="room1" && !s.playerSneaking());
         assert((s.actor()->actor()->location.position==nfh::b84::routing::Point{757,420}));
     }
+    // A real open has begun: the new command must not cancel the protected
+    // use, disappear, or leave stale input for the next interaction.
+    for(const std::string stage:{"level_mail","level_sofa","level_peep"}){
+        auto h=bind(stage);
+        const bool peep=stage=="level_peep";
+        const auto chest=peep?Point{450,545}:Point{985,517};
+        const auto key=peep?"egg":stage=="level_sofa"?"saw":"mousetrap";
+        const auto count=[&](TraceKind kind){
+            return std::count_if(s.trace().begin(),s.trace().end(),
+                [&](const auto& e){return e.kind==kind;});
+        };
+        assert(retarget(*h,chest)==Result::action);
+        for(unsigned n=0;n<500 && !count(TraceKind::ark_open_started);++n)tick(s,1);
+        assert(count(TraceKind::ark_open_started)==1 && s.arkCommandPending() && !s.actor()->target());
+        const auto here=s.actor()->actor()->location.position;
+        const auto floor=localFloor(s,*h,80);
+        // Older command, then a later right-button floor from the same
+        // frame. Non-world releases must not clear the single retained order.
+        assert(retarget(*h,chest)==Result::action);
+        assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
+        assert(retarget(*h,{99999,0})==Result::no_action);
+        assert(s.heldItem(key)==0 && !s.actor()->target() && !s.playerSneaking());
+        for(unsigned n=0;n<120 && !count(TraceKind::ark_take_started);++n)tick(s,1);
+        assert(count(TraceKind::ark_take_started)==1 && !s.actor()->target());
+        assert(s.heldItem(key)==0 && s.actor()->actor()->location.position==here);
+        if(peep){
+            // Check replacement across ticks in the protected transfer.
+            assert(retarget(*h,chest)==Result::action);
+            tick(s,1);
+            assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
+        }
+        for(unsigned n=0;n<120 && s.arkCommandPending();++n)tick(s,1);
+        assert(!s.arkCommandPending() && s.heldItem(key)==1 && s.actor()->target());
+        assert(s.actor()->actor()->location.position==here && count(TraceKind::ark_transfer)==1);
+        tick(s,1);
+        assert(s.playerSneaking());
+        drain(s);
+        assert(count(TraceKind::ark_open_started)==1 && count(TraceKind::ark_finished)==1 &&
+               s.heldItem(key)==1 && !s.playerSneaking());
+        // 43f6e8 does not suppress the empty object. Only the diagnostic
+        // take list should stop advertising a transfer.
+        const auto actions=diagnosticActions(s);
+        assert(std::none_of(actions.begin(),actions.end(),[](const auto& a){
+            return a.kind==DiagnosticActionKind::take && a.target=="anc/ark";
+        }));
+        assert(h->worldPointerTarget(chest).object=="anc/ark");
+        assert(retarget(*h,chest)==Result::action);
+        drain(s);
+        assert(count(TraceKind::ark_open_started)==2 && count(TraceKind::ark_finished)==2 &&
+               count(TraceKind::ark_surprise_started)==1 && count(TraceKind::ark_transfer)==1 &&
+               s.heldItem(key)==1);
+    }
+    std::cout<<"PROTECTED_CONTAINER_OK peep+mail+sofa last-floor+pace transfer-once empty-surprise\n";
     std::cout<<"ACTIVE_RETARGET_OK local-floor/local-approach/remote-floor/remote-object, rejected-keeps-old, pace-reset\n";
     {
         // Use the same shipped resources and normal pointer path, with
@@ -151,7 +204,15 @@ int main(int argc,char** argv){
         assert(t.activeLookDescription().empty());
         drain(t);
         assert(t.heldItem("mousetrap")==1);
+        // On the empty-box branch, keep the newer ordinary UseObject
+        // through Woody's surprise. Do not apply a second inventory grant.
+        assert(h->worldPointerTarget(chest).object=="anc/ark");
+        assert(dispatchWorldPointer(t,*h,chest).result==Result::action);
+        for(unsigned n=0;n<100 && t.trace().back().kind!=TraceKind::ark_surprise_started;++n)tick(t,1);
+        assert(t.trace().back().kind==TraceKind::ark_surprise_started);
+        assert(dispatchWorldPointer(t,*h,localFloor(t,*h,80)).result==Result::walk);
         assert(dispatchWorldPointer(t,*h,mailbox).result==Result::action);
+        assert(t.arkCommandPending() && !t.lookCommandPending() && !t.actor()->target());
         for(unsigned n=0;n<150 && t.activeLookDescription().empty();++n)tick(t,1);
         const auto start=t.sceneFrame();
         assert(t.activeLookDescription()=="anc/mailbox" && t.actor()->actor()->animation=="ms2");
@@ -165,6 +226,19 @@ int main(int argc,char** argv){
         assert(t.sceneFrame()==start+121 && !t.lookCommandPending() &&
                t.activeLookDescription().empty() && t.actor()->target());
         assert(t.heldItem("mousetrap")==1);
+        // A stage restart must retire the old protected order even if
+        // its coordinates are equally valid in the new instance.
+        h=open("level_mail");
+        assert(dispatchWorldPointer(t,*h,chest).result==Result::action);
+        const auto opened=[&]{return std::any_of(t.trace().begin(),t.trace().end(),
+            [](const auto& row){return row.kind==TraceKind::ark_open_started;});};
+        for(unsigned n=0;n<120 && !opened();++n)tick(t,1);
+        assert(opened() && t.arkCommandPending());
+        assert(dispatchWorldPointer(t,*h,localFloor(t,*h,80)).result==Result::walk);
+        h=open("level_mail");
+        assert(dispatchWorldPointer(t,*h,chest).result==Result::action);
+        for(unsigned n=0;n<120 && t.arkCommandPending();++n)tick(t,1);
+        assert(t.heldItem("mousetrap")==1 && !t.actor()->target() && !t.lookCommandPending());
         h=open("level_sofa");
         constexpr Point microwave{917,215};
         const auto hit=h->worldPointerTarget(microwave);
@@ -267,6 +341,9 @@ int main(int argc,char** argv){
     for(unsigned n=0;n<80 && !s.inDoorPair();++n)tick(s,1);
     assert(s.inDoorPair() && !s.actor() && s.data().observedRoom()->name=="room3");
     assert(s.doorBusy("room3/room2") && s.doorBusy("room2/room3"));
+    assert(dispatchWorldPointer(s,*m,one).result==Result::walk);
+    tick(s,1); // retained across ticks; a fresh pair then supersedes it
+    assert(s.inDoorPair() && !s.actor());
     assert(dispatchWorldPointer(s,*m,one).result==Result::walk);
     assert(dispatchWorldPointer(s,*m,last,{},WorldButton::right).result==Result::walk);
     // Invalid releases cannot overwrite a valid buffer.

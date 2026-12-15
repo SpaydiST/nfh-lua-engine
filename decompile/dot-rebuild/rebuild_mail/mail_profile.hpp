@@ -49,6 +49,7 @@ public:
     const std::array<Container,4>& containers() const noexcept { return containers_; }
     const std::array<Recipe,4>& supportedRecipes() const noexcept;
     const Recipe* recipe(std::string_view source, std::string_view item) const noexcept;
+    std::string_view wrongFloorKey(std::string_view room,std::string_view item) const noexcept;
     const TimedAction* action(std::string_view target, std::string_view action,
                               std::string_view actor) const noexcept;
 

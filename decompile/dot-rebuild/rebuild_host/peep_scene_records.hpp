@@ -8,7 +8,8 @@
 namespace nfh::rebuild {
 class PeepSceneRecords {
 public:
-    enum class Trap { binoculars, sofa, microwave, antenna };
+    enum class Trap { binoculars, sofa, microwave, antenna, ancySwitch, room2Overlay };
+    static constexpr std::string_view overlaySource="room2/6cc79edfcdccb61c78965abe7e6f16324ce04eb1";
     struct Record {
         door_timing::EntityId id;
         std::string name;
@@ -44,7 +45,7 @@ public:
                 result.records_.at(p.name).gfxOrder=++result.lastOrder_;
             }
         }
-        for(const std::string_view variant:{"kit/binoculars_glue","lir/sofa_fartbag","lir/twistedantenna","kit/microwavedirty"}) {
+        for(const std::string_view variant:{"kit/binoculars_glue","lir/sofa_fartbag","lir/twistedantenna","kit/microwavedirty","gey","invsg"}) {
             const auto* def=local.object(variant);
             if(!def || def->kind!=nfh84::assets::DefKind::object || result.find(variant) ||
                !result.add(variant,std::nullopt,std::nullopt,std::nullopt,false,std::nullopt))return std::nullopt;
@@ -86,13 +87,13 @@ public:
         // The native GL record isn't destroyed or relocated when removed.
         // Clear its activation/animation and keep its last room and point.
         product->second.room=std::move(room);
+        // The separate legacy antenna-repair model still requires the TV anchor.
+        // Other products use the actual CombineMsg point, not the approach point.
         product->second.point=trap==Trap::antenna?*normal->second.point:directClickPoint;
-        // Loader 0x10009f8d defaults omitted combination layers to 1.
-        // 0x10009fd5..fa clamps authored values to [0,3] (Peep antenna
-        // authors 12). World 0x44a243 -> 0x43ab40 activates ms at zero
-        // for these four exact recipes with no explicit animation override.
-        product->second.layer=trap==Trap::antenna?3:1;
-        product->second.animation=u"ms";
+        // Loader 0x10009f8d defaults to 1; 0x10009fd5..fa clamps 12/13 to 3.
+        // 0x449f80 first adds the object, then applies any explicit animation.
+        product->second.layer=trap==Trap::antenna || trap==Trap::room2Overlay?3:1;
+        product->second.animation=trap==Trap::room2Overlay?u"msi":u"ms";
         product->second.active=true;
         ++product->second.incarnation;
         product->second.gfxOrder=++lastOrder_;
@@ -142,6 +143,8 @@ private:
         case Trap::sofa:return {"lir/sofa","lir/sofa_fartbag"};
         case Trap::microwave:return {"kit/microwave","kit/microwavedirty"};
         case Trap::antenna:return {"lir/tv","lir/twistedantenna"};
+        case Trap::ancySwitch:return {"demon","gey"};
+        case Trap::room2Overlay:return {overlaySource,"invsg"};
         }
         return {};
     }

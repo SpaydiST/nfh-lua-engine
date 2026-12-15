@@ -95,8 +95,10 @@ class GuardedUse final : public jt::ActorJob {
 public:
     using Permit = std::function<bool(jt::TimingHost&)>;
     GuardedUse(jt::EntityId actor, jt::ResolvedAction a, Permit permit, std::shared_ptr<bool> done)
-        : ActorJob({1, 2}), permit_(std::move(permit)), completed_(std::move(done)),
-          timer_(actor, 0, false, {1, 2},
+        // Open passes zero at 4751fb; take/surprise inherit the
+        // noninterruptible Transfer byte at 47efe5 / 47f03e.
+        : ActorJob({0, 2}), permit_(std::move(permit)), completed_(std::move(done)),
+          timer_(actor, 0, false, {0, 2},
                  [phase = jt::ResolvedUsePhase{{std::move(a)}, {}}](bool) { return phase; }) {}
     bool started() const noexcept { return started_; }
     jt::Step run(jt::ActorJobQueue& q, jt::TimingHost& host) override {

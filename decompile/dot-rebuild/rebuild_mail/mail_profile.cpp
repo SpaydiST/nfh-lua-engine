@@ -49,7 +49,7 @@ struct Binding {
 // Delay is the native AddActionMsg field. UseJob queues and resumes, even for
 // a literal 0; this is not a wall-clock duration or a synthetic sleep.
 constexpr Binding bindings[]{
-    {player,"start",player,8},{player,"surprise",player,13},
+    {player,"start",player,8},{player,"surprise",player,13},{player,"declinetext",player,120},
     {"fro/anc","enter",player,18},{"fro/anc","leave",player,23},
     {"anc/fro","enter",player,18},{"anc/fro","leave",player,23},
     {"anc/ark","open",player,0},{"anc/ark","take",player,18},{"anc/ark","close",player,0},
@@ -157,6 +157,12 @@ const std::array<Recipe,4>& Profile::supportedRecipes() const noexcept { return 
 const Recipe* Profile::recipe(sv source, sv item) const noexcept {
     const auto it=std::find_if(recipes.begin(),recipes.end(),[&](const auto& r){return r.source==source && r.ingredient==item;});
     return it==recipes.end() ? nullptr : &*it;
+}
+sv Profile::wrongFloorKey(sv room,sv item) const noexcept {
+    // The pinned combine.xml has exactly these two wrong=true rows. Both
+    // operands have remove=false. kit and toi are successful recipes instead.
+    if(item=="soap" && (room=="anc" || room=="lir"))return "wrong_soap";
+    return {};
 }
 const TimedAction* Profile::action(sv target, sv actionName, sv actor) const noexcept {
     const auto it=std::find_if(actions_.begin(),actions_.end(),[&](const auto& use) {

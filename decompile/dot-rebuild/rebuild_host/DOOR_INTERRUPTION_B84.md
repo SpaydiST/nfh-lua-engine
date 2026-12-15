@@ -8,7 +8,7 @@ native branches. No original executable or DLL was loaded as code.
 Verify from the rebuild root:
 
 ```text
-python3 verify_native_door_input.py game.exe data/gamedata.bnd
+python3 verify_native_door_input.py game.exe data/gamedata.bnd Loader.dll
 ```
 
 The optional data path checks timing pairs in real, physically placed doors.
@@ -47,6 +47,56 @@ is not a dynamic equivalence test.
    invoke virtual interrupt slot +0x0c, detach old jobs, install the new
    order and returned continuations. Simply clearing the job list omits
    those continuations.
+
+## Why the last blocked order wins
+
+The optional third argument pins the supplied Loader.dll, SHA-256
+`14f4a18e498f14ecdcb928b70ac8b58a03e18a32019416155ff1500d4677866f`.
+World constructs +0x0c via Loader!createMsgList at 43ba18/43ba60/43ba85.
+The concrete list (vtable 100275c4) appends *before* its sentinel at
+10009076–100090a8 (slot +8), takes *sentinel.next* at 100090f3–10009134
+(slot +0x0c), and checks size at 100091a0 (slot +0x10). This is FIFO,
+not a stack. The retry at 43b120 precedes the 43b148→43b1d6 drain;
+43b2d9 increments the frame, 43b2f5 updates actors **after** input.
+Thus two blocked movement orders received in one drain overwrite +0x50
+in order. This does not imply that every mouse release becomes an order,
+nor that a previously accepted interrupt can be coalesced away.
+
+For a regular container, Open explicitly passes two zero arguments
+(4751fb/4751fd → 475223 → 477f60 → 477ed0 → 477d50); +4 is zero and
++8 is 2. Transfer also receives a zero interruption byte
+(475274 → 47529d → 47ea40 → 47e9b0 → 47e910 → 47e650), priority 3.
+Take and the empty-case Surprise copy that byte into their Use jobs
+(47efe5 and 47f03e). These block priority-1 movement and ordinary Use;
+the approach alone does not. After positive transfer at 47f139 the
+no-close job enters state 4 and still needs its completing update.
+
+The portable host coalesces supported GoToPos / regular container or Look
+orders while the stock container child owns Woody. It stores a value
+snapshot, not a command that re-picks at a new camera offset. It stages the
+winner when the old queue retires, without running a movement step until
+the next tick. Stage replacement, terminal outcome and caught reset drop
+the value. The projection deliberately does **not** implement a native raw
+message list, per-tick re-dispatch while blocked, held-item combinations
+during container use, or all mixed accepted/blocked releases within a tick.
+The normal `world_pointer` tests check blocked replacement in a door and
+a container, an outside pixel, previous pace, a single transfer, an
+ordinary Use after Surprise and restart isolation.
+
+### Empty is not unclickable
+
+On the ordinary no-item path, 43f6e8 looks up the first content, but
+43f6f1–43f6ff tests the object's **container bit 0x10**, not that result.
+43f712 still makes OpenObjectJob. Only Transfer checks stock at
+47efc9; the zero branch at 47efd0 leads to Surprise at 47f079, with
+no second credit. See the [transfer evidence](../rebuild_peep/container_flow.md).
+
+The host distinguishes pointer lookups from the diagnostic menu. Reusing
+an empty, already bound stock container schedules its original Open and
+Surprise; it neither reseeds stock nor adds a Take hint to the menu.
+The pointer regression reopens anc/ark in Peep, Mail and Sofa, asserting
+two openings and completions, one surprise and one transfer. Pie's
+diagnostic profile and unsupported objects are not enabled by this rule.
 
 ## Door approach, waiting and crossing are different states
 

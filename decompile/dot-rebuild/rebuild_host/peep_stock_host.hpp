@@ -53,7 +53,13 @@ public:
     bool canInstall(PeepSceneRecords::Trap trap,std::string_view room) const noexcept {return records_.canInstall(trap,room);}
     bool install(PeepSceneRecords::Trap trap,std::string room,b84::routing::Point point) {
         if(!records_.placeVariant(trap,std::move(room),point))return false;
-        if(animation_)animation_({PeepSceneRecords::toName(PeepSceneRecords::variantName(trap)),u"ms",0});
+        if(animation_){
+            const auto name=PeepSceneRecords::variantName(trap);
+            const auto key=PeepSceneRecords::toName(name);
+            animation_({key,u"ms",0});
+            const auto& pose=records_.find(name)->animation;
+            if(pose && pose!=u"ms")animation_({key,pose,0});
+        }
         return true;
     }
     Observation observation() const;

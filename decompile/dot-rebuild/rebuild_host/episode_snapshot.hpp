@@ -25,6 +25,9 @@ inline Snapshot snapshot(State& state,const RunSession& session,const std::strin
     out.items=nfh::rebuild::diagnosticItems(session);
     out.bindings=session.bindings();
     out.neighborTopic=session.neighborTopic();
+    const auto wrong=session.activeWrongThought();
+    out.wrongThought=!wrong.empty();
+    out.lookTarget=out.wrongThought?wrong:session.activeLookDescription();
     state.reconcile(out.items);
     if(const auto* report=session.terminalReport(); report && session.resultReady()) {
         using Mode=nfh84::rules::Mode;

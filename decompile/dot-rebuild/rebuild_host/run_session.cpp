@@ -324,7 +324,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     ++sceneSerial_;
     pointerRoute_.reset();
     doorPointer_.reset();
-    lookPointer_.reset();
+    protectedPointer_.reset();
     look_.reset();
     pendingIntro_=gate==IntroGate::waitForPresentation;
     interactionSneak_=false;
@@ -808,24 +808,7 @@ bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,Flo
            actor_->actor()->location.position!=current.contact.contact ||
            !prepareLook(current.contact.room,current.contact.object,current.incarnation))
             return jt::Step::complete;
-        // 473555: UseJob is queued non-immediately. Its flag byte is
-        // zero, so a newer pointer order waits while this use is live.
-        const jt::ResolvedUsePhase phase{{current.definition},std::nullopt};
-        auto use=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{0,2},
-            [this,phase](bool finishing){
-                auto& live=*look_;
-                if(finishing){
-                    live.visible=false;
-                    append(TraceKind::look_finished,live.contact.contact);
-                }else if(actor_ && actor_->setScheduledPose(std::string(
-                            live.definition.actor_begin->begin(),live.definition.actor_begin->end()))){
-                    live.visible=true;
-                    append(TraceKind::look_started,live.contact.contact);
-                }
-                return phase;
-            });
-        q.push(std::move(use));
-        current.childQueued=true;
+        pushThoughtUse(q);
         return jt::Step::running;
     });
     auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
@@ -835,6 +818,67 @@ bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,Flo
     walker_->jobs.push(std::move(approach));
     walker_->jobs.push(std::move(walk));
     append(TraceKind::path_request,actor_->target());
+    return true;
+}
+// 47351a (Look) and 4404ba (declinetext) build the same protected
+// UseJob with different action / auxiliary string pairs. Only its begin
+// and resume phases change the visible thought, never the mouse release.
+void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
+    const jt::ResolvedUsePhase phase{{look_->definition},std::nullopt};
+    auto use=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{0,2},
+        [this,phase](bool finishing){
+            auto& live=*look_;
+            const auto& pose=finishing?live.definition.actor_after:live.definition.actor_begin;
+            const bool applied=actor_ && pose && actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
+            if(finishing || applied){
+                live.visible=!finishing;
+                append(finishing?TraceKind::look_finished:TraceKind::look_started,live.contact.contact);
+            }
+            return phase;
+        });
+    q.push(std::move(use));
+    look_->childQueued=true;
+}
+std::string_view RunSession::wrongFloorKey(std::string_view room,std::string_view item) const {
+    if(!mailStock_ || !bindings_ || hidePhase()!=b84::motion::HidePhase::free || heldItem(item)<=0)return {};
+    const auto key=mailStock_->profile().wrongFloorKey(room,item);
+    if(key.empty())return {};
+    const auto* use=mailStock_->profile().action("woody","declinetext","woody");
+    if(!use || !use->definition.actorBegin || !use->definition.actorAfter ||
+       !bindings_->frame("woody",*use->definition.actorBegin,0) ||
+       !bindings_->frame("woody",*use->definition.actorAfter,0))return {};
+    return key;
+}
+bool RunSession::queueWrongFloor(std::string_view item,FloorPace pace,bool arrived){
+    const auto* room=host_.observedRoom();
+    if(commandPending() || !room || !actor_ || !actor_->actor() || room->name!=actor_->room() ||
+       !walker_ || walker_->jobs.size()!=0 || actor_->target() ||
+       (pace==FloorPace::sneak && !actor_->canSneak()))return false;
+    const auto key=wrongFloorKey(room->name,item);
+    if(key.empty())return false;
+    const auto& use=*mailStock_->profile().action("woody","declinetext","woody");
+    jt::ResolvedAction action;
+    action.actor_begin=actorName(*use.definition.actorBegin);
+    action.actor_after=actorName(*use.definition.actorAfter);
+    action.duration=use.logicDelay;
+    const auto at=actor_->actor()->location.position;
+    look_=LookState{{{},room->name,at,std::nullopt,at},std::move(action),0,false,false,key};
+    interactionSneak_=pace==FloorPace::sneak;
+    // 4405ad..440606: WalkToRoom, then Use. Arrival from the door
+    // chain already completes the room leg, never walk to the floor pixel.
+    if(arrived)pushThoughtUse(walker_->jobs);
+    else walker_->jobs.push(std::make_shared<DoorContinuation>(
+        [this,held=std::string(item),phase=0](jt::ActorJobQueue& q,jt::TimingHost&) mutable {
+            if(look_->childQueued)return jt::Step::complete;
+            // Sequence queues its first child non-immediately (4765d4).
+            // WalkToRoom submits the same-room move immediately, then
+            // resumes on the next update (476363/47637e).
+            if(phase++<2)return jt::Step::running;
+            if(!actor_ || actor_->room()!=look_->contact.room ||
+               wrongFloorKey(look_->contact.room,held)!=look_->wrongKey)return jt::Step::complete;
+            pushThoughtUse(q);
+            return jt::Step::running;
+        }));
     return true;
 }
 bool RunSession::useNamedDoor(std::string_view departure){return scheduleDoor(departure,false);}
@@ -1024,6 +1068,8 @@ void RunSession::continuePointerRoute(){
         if(const auto row=diagnosticClickAction(*this,route.object,route.item))
             (void)dispatchDiagnosticAction(*this,*row,route.pace);
         else if(route.item.empty())(void)queueLook(route.object,route.incarnation,route.pace);
+    }else if(!route.item.empty()){
+        (void)queueWrongFloor(route.item,route.pace,true);
     }else if(route.floor){
         (void)clickWalk(*route.floor,route.pace);
     }
@@ -1062,7 +1108,7 @@ bool RunSession::useNamedArk(){
             auto& current=*arkJob_;
             const auto start=[&](unsigned index,TraceKind trace){
                 const jt::ResolvedUsePhase phase{{current.actions[index]},std::nullopt};
-                auto use=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{1,2},
+                auto use=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{0,2},
                                                            [phase](bool){return phase;});
                 q.queue_and_run_immediately(std::move(use),h);
                 append(trace,current.contact.contact);
@@ -1309,7 +1355,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
     const auto recipe=std::find_if(peepRecipes.begin(),peepRecipes.end(),[trap](const auto& r){return r.trap==trap;});
     if(recipe==peepRecipes.end())return false;
     const auto ingredient=recipe->target,product=PeepSceneRecords::variantName(trap),item=recipe->item;
-    const std::string_view actionName=trap==Trap::antenna?"use":item;
+    const std::string_view actionName=item.empty()?"use":item;
     const auto* room=host_.observedRoom();
     // Same-room named command, not the native mouse hit test. Both recipe
     // definition and the actual live object incarnation must authorize it.
@@ -1325,7 +1371,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
         if(!normal || !replacement || replacement->kind!=nfh84::assets::DefKind::object)return false;
         const auto* use=normal->uniqueAction(actionName,"woody");
         if(!use)return false;
-        if(trap==Trap::antenna && (normal->defaultActions!=std::vector<std::string>{"use"} ||
+        if(item.empty() && (normal->defaultActions!=std::vector<std::string>{"use"} ||
            std::count(normal->flags.begin(),normal->flags.end(),"singleuse")!=1))return false;
         std::optional<std::int32_t> autoTime;
         if(!use->explicitTicks){
@@ -1340,7 +1386,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
         auto action=bindQuietAction(*use,debugDepartureId,autoTime);
         if(!action)return false;
         CombineJobState job{std::nullopt,false,*action,{},*reach->approach};
-        if(trap!=Trap::antenna){
+        if(!item.empty()){
             job.action.emplace(nfh84::episodes::Peep{},peepRecipeSet());
             if(trap!=Trap::sofa){
                 job.action->handle({ingredient,"present",{}});
@@ -1379,8 +1425,9 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
                    final.events[3].kind!=Kind::soundRequest || final.events[3].action!="install")
                     return jt::Step::complete;
             }
-            // Inventory-selected click submits point (0,0). Native single-use
-            // passes the target's authored position instead.
+            // Direct world clicks zero both coordinates (407897,40796e).
+            // Preserve the legacy TV repair contract until its separate
+            // neighbor contact and timing model can be migrated together.
             const auto point=trap==Trap::antenna?current.contact.anchor:b84::routing::Point{0,0};
             auto placed=InstalledBinoculars{current.contact.room,point};
             if(!stock_->install(trap,placed.room,placed.point))return jt::Step::complete;
@@ -1419,7 +1466,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             // old actor continuations must not commit inventory or score.
             captureAudio(std::nullopt,terminalReport()->notice.musicCue);
             doorPointer_.reset();
-            lookPointer_.reset();
+            protectedPointer_.reset();
             look_.reset();
             door_.reset();arkJob_.reset();classicBox_.reset();combineJob_.reset();
             classicInstall_.reset();hideJob_.reset();
@@ -1486,14 +1533,19 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     const bool doorFinished=door_ && walker_->jobs.size()==0;
     const bool doorCommitted=doorFinished && door_->committed;
     if(doorFinished)door_.reset();
-    if(arkJob_ && walker_->jobs.size()==0)arkJob_.reset();
-    if(classicBox_ && walker_->jobs.size()==0)classicBox_.reset();
+    const bool containerFinished=arkCommandPending() && walker_->jobs.size()==0;
+    if(containerFinished){
+        arkJob_.reset();
+        classicBox_.reset();
+    }
     if(combineJob_ && walker_->jobs.size()==0)combineJob_.reset();
     if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
-    if(look_ && walker_->jobs.size()==0){
+    if(containerFinished || (look_ && walker_->jobs.size()==0)){
+        // 43b0fd precedes the next actor update. Stage the latest order
+        // after both old owners have retired; do not run the new job here.
         look_.reset();
-        if(auto click=std::exchange(lookPointer_,std::nullopt);click && !terminalReport())
+        if(auto click=std::exchange(protectedPointer_,std::nullopt);click && !terminalReport())
             (void)WorldPointer::afterDoor(*this,*click);
     }
 
@@ -1501,7 +1553,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(terminalReport()){
         pointerRoute_.reset();
         doorPointer_.reset();
-        lookPointer_.reset();
+        protectedPointer_.reset();
     }else if(doorFinished && doorPointer_){
         auto click=std::move(*doorPointer_);
         doorPointer_.reset();

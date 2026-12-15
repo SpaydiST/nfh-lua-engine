@@ -26,6 +26,7 @@ CASES = {
     "world_pointer": "rebuild_host/test_real_world_pointer.cpp",
     "pointer": "rebuild_host/test_real_pointer.cpp",
     "engine_lifecycle": "rebuild_host/test_real_engine_lifecycle.cpp",
+    "engine_negative": "rebuild_host/test_parity_negative.cpp",
     "engine_ui": "rebuild_host/test_episode_ui.cpp",
     "engine_time_limit": "rebuild_host/test_real_engine_time_limit.cpp",
     "engine_caught": "rebuild_host/test_real_caught_presentation.cpp",
@@ -44,6 +45,7 @@ CASES = {
     "pie_swap_identity": "rebuild_host/test_pie_swap_identity.cpp",
     "pie_doors": "rebuild_host/test_real_pie_door_contention.cpp",
     "pie_open": "rebuild_host/test_pie_invalid_open.cpp",
+    "peep_singleuse": "rebuild_host/test_real_peep_singleuse.cpp",
     "peep_order": "rebuild_host/test_real_peep_gfx_order.cpp",
     "classic_order": "rebuild_host/test_classic_gfx_order.cpp",
 }

@@ -356,6 +356,7 @@ struct Snapshot {
     std::string neighborTopic;
     std::string lookTarget;
     std::optional<Point> lookAnchor;
+    bool wrongThought=false;
 };
 
 inline std::string attr(const Node& n,std::string_view key) {
@@ -529,10 +530,11 @@ class Screen {
         try {
             const auto strings=run.stage+"/strings.xml";
             // E:409110 loads generic strings first, then adds the level
-            // bundle to the same manager. Use the level description when
-            // supplied; a missing local key is not a missing bubble.
-            if(game_.contains(strings))textBlock.text=text(target,strings,"description");
-            if(textBlock.text.empty())textBlock.text=text(target,"generic/strings.xml","description");
+            // bundle. The inventory hint remains a description even
+            // while Woody is showing a wrong-combination thought.
+            const auto category=!hudBubble && run.wrongThought?"wrong":"description";
+            if(game_.contains(strings))textBlock.text=text(target,strings,category);
+            if(textBlock.text.empty())textBlock.text=text(target,"generic/strings.xml",category);
             if(textBlock.text.empty())return;
             const auto& font=child(xml("fonts.xml","fonts"),"font","ingame_bubble");
             textBlock.size=number(attr(font,"size"));

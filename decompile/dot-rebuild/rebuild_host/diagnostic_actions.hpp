@@ -10,7 +10,7 @@ namespace nfh::rebuild {
 // This is a list of named commands, not a reconstruction of cursor hit areas.
 // Keep only values here: opening another stage must not leave pointers to the
 // old stage's objects, layout or inventory in a native popup.
-enum class DiagnosticActionKind { route, approach, take, hide, leave, combine, antenna };
+enum class DiagnosticActionKind { route, approach, take, hide, leave, combine, antenna, singleUse };
 struct DiagnosticAction {
     DiagnosticActionKind kind;
     std::uint64_t scene;
@@ -44,10 +44,16 @@ inline std::string diagnosticInventory(const RunSession& s) {
 }
 
 struct DiagnosticActionQuery {
+    enum class Source { menu, pointer, doorPreview };
     // A door preview is a read-only preflight in a candidate room. It
     // never grants a submit() row while the actor queue has the pair open.
     static std::vector<DiagnosticAction> collect(const RunSession& s,std::string_view candidateRoom={},
-                                                 bool doorPreview=false) {
+                                                 Source source=Source::menu) {
+        const bool doorPreview=source==Source::doorPreview;
+        // 43f6e8 tests the container flag, not its first content. Empty
+        // boxes get a genuine Open/Surprise on direct use, but no menu
+        // hint promising a transfer. Keep diagnostic Pie out of this.
+        const bool allowEmpty=source!=Source::menu && !s.isPieDiagnostic();
         namespace cc=nfh84::classic_container;
         using Kind=DiagnosticActionKind;
         using Phase=b84::motion::HidePhase;
@@ -92,6 +98,7 @@ struct DiagnosticActionQuery {
         const auto recipe=[&](std::string_view target,std::string_view item) {
             if(item.empty()) {
                 if(target=="lir/tv")add(Kind::antenna,target,"Twist TV antenna");
+                else if(s.stock_)add(Kind::singleUse,target,"Use "+std::string(target));
             } else if(s.heldItem(item)>0) {
                 add(Kind::combine,target,"Use "+std::string(item)+" on "+std::string(target),item);
             }
@@ -99,9 +106,9 @@ struct DiagnosticActionQuery {
         if(s.stock_ && s.ledger_ && s.liveTimings_ &&
            s.peepRecipeSet()==nfh84::peep::RecipeSet::providedArchive) {
             const auto& stock=s.ledger_->stock.amounts;
-            if(std::any_of(stock.begin(),stock.end(),[](auto n){return n>0;}) &&
-               s.activePeepObject("anc/ark")==true && here("anc/ark"))
-                add(Kind::take,"anc/ark","Take from anc/ark");
+            const bool stocked=std::any_of(stock.begin(),stock.end(),[](auto n){return n>0;});
+            if((stocked || allowEmpty) && s.activePeepObject("anc/ark")==true && here("anc/ark"))
+                add(Kind::take,"anc/ark",stocked?"Take from anc/ark":"Open anc/ark");
             for(const auto& r:s.peepRecipes)
                 if(s.stock_->canInstall(r.trap,room->name) && here(r.target))recipe(r.target,r.item);
         }
@@ -110,11 +117,10 @@ struct DiagnosticActionQuery {
                 const auto& binding=box.binding;
                 if((box.flags&0x30u)!=0x30u || binding.contact().room!=room->name ||
                    !s.classicLedger_->seeded(binding))continue;
-                for(std::size_t i=0;i<binding.initialStock().size();++i) {
-                    if(s.classicLedger_->stock(binding.source(),static_cast<cc::Item>(i))<=0)continue;
-                    add(Kind::take,name,"Take from "+name);
-                    break;
-                }
+                bool stocked=false;
+                for(std::size_t i=0;i<binding.initialStock().size() && !stocked;++i)
+                    stocked=s.classicLedger_->stock(binding.source(),static_cast<cc::Item>(i))>0;
+                if(stocked || allowEmpty)add(Kind::take,name,(stocked?"Take from ":"Open ")+name);
             }
             for(std::size_t i=0;i<s.pieInstalls_.size();++i){
                 const auto& spec=s.pieInstalls_[i];
@@ -173,12 +179,14 @@ inline std::optional<DiagnosticAction> matchClickAction(std::vector<DiagnosticAc
 
 inline std::optional<DiagnosticAction> diagnosticClickAction(const RunSession& s,
         std::string_view target,std::string_view selectedItem={}) {
-    return matchClickAction(diagnosticActions(s),target,selectedItem);
+    return matchClickAction(DiagnosticActionQuery::collect(s,{},DiagnosticActionQuery::Source::pointer),
+                            target,selectedItem);
 }
 inline std::optional<DiagnosticAction> diagnosticRemoteClickAction(const RunSession& s,
         std::string_view room,std::string_view target,std::string_view selectedItem={}) {
     if(room.empty() || (!selectedItem.empty() && s.heldItem(selectedItem)<=0))return {};
-    return matchClickAction(DiagnosticActionQuery::collect(s,room),target,selectedItem);
+    return matchClickAction(DiagnosticActionQuery::collect(s,room,DiagnosticActionQuery::Source::pointer),
+                            target,selectedItem);
 }
 
 // Re-resolve the exact row. A stale selection must never turn into the same
@@ -187,7 +195,7 @@ inline bool DiagnosticActionQuery::submit(RunSession& s,const DiagnosticAction& 
     using Kind=DiagnosticActionKind;
     if(chosen.scene!=s.sceneSerial() || chosen.frame!=s.sceneFrame() || chosen.stage!=s.data().activeId())
         return false;
-    for(const auto& a:diagnosticActions(s)) {
+    for(const auto& a:collect(s,{},Source::pointer)) {
         if(chosen.kind!=a.kind || chosen.room!=a.room || chosen.target!=a.target ||
            chosen.item!=a.item || chosen.destination!=a.destination || chosen.label!=a.label)continue;
         if(a.kind==Kind::route)return s.routeToAdjacentRoom(a.destination,pace);
@@ -199,6 +207,10 @@ inline bool DiagnosticActionQuery::submit(RunSession& s,const DiagnosticAction& 
         case Kind::hide:case Kind::leave:started=s.useNamedHideout();break;
         case Kind::combine:started=s.combineNamed(a.target,a.item);break;
         case Kind::antenna:started=s.useNamedAntenna();break;
+        case Kind::singleUse:
+            for(const auto& r:s.peepRecipes)
+                if(r.item.empty() && r.target==a.target){started=s.installNamed(r.trap);break;}
+            break;
         case Kind::route:break;
         }
         if(started)s.interactionSneak_=pace==FloorPace::sneak;

@@ -112,6 +112,9 @@ public:
     bool useNamedHideout();
     b84::motion::HidePhase hidePhase() const noexcept {return hideState_.phase();}
     bool lookCommandPending() const noexcept {return look_.has_value();}
+    std::string_view activeWrongThought() const noexcept {
+        return look_ && look_->visible && !terminalReport()?look_->wrongKey:std::string_view{};
+    }
     std::string_view activeLookDescription() const noexcept {
         return look_ && look_->visible && !terminalReport()?look_->contact.object:std::string_view{};
     }
@@ -225,17 +228,21 @@ private:
         FloorPace pace;
         bool reverse=false;
     };
-    std::optional<DoorPointer> doorPointer_,lookPointer_;
+    std::optional<DoorPointer> doorPointer_,protectedPointer_;
     struct LookState {
         b84::motion::AuthoredApproach contact;
         door_timing::ResolvedAction definition;
         std::uint64_t incarnation;
         bool childQueued=false,visible=false;
+        std::string_view wrongKey{}; // Static key from the verified profile; no GLObject.
     };
     std::optional<LookState> look_;
     std::optional<LookState> prepareLook(std::string_view room,std::string_view target,
                                         std::uint64_t incarnation) const;
     bool queueLook(std::string_view target,std::uint64_t incarnation,FloorPace pace);
+    void pushThoughtUse(door_timing::ActorJobQueue&);
+    std::string_view wrongFloorKey(std::string_view room,std::string_view item) const;
+    bool queueWrongFloor(std::string_view item,FloorPace pace,bool arrived);
     void continuePointerRoute();
     bool replacePointerWalk(const std::function<bool()>& submit);
     struct OpenProbe {};
@@ -364,11 +371,13 @@ private:
     void finishVerifiedIntro();
     // A single table for both the named commands and the developer menu.
     struct PeepRecipe { PeepSceneRecords::Trap trap; std::string_view target, item; };
-    static constexpr std::array<PeepRecipe,4> peepRecipes{{
+    static constexpr std::array<PeepRecipe,6> peepRecipes{{
         {PeepSceneRecords::Trap::binoculars,"kit/binoculars","superglue"},
         {PeepSceneRecords::Trap::sofa,"lir/sofa","fartbag"},
         {PeepSceneRecords::Trap::microwave,"kit/microwave","egg"},
-        {PeepSceneRecords::Trap::antenna,"lir/tv",{}}
+        {PeepSceneRecords::Trap::antenna,"lir/tv",{}},
+        {PeepSceneRecords::Trap::ancySwitch,"demon",{}},
+        {PeepSceneRecords::Trap::room2Overlay,PeepSceneRecords::overlaySource,{}}
     }};
     bool installNamed(PeepSceneRecords::Trap);
     bool combineClassic(std::string_view,std::string_view);

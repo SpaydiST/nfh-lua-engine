@@ -87,6 +87,15 @@ struct WorldPointer {
         return rooms;
     }
 
+    static bool wrongFloor(const RunSession& s,const Hit& hit,std::string_view item){
+        return hit.status==Status::floor && !item.empty() && !s.wrongFloorKey(hit.room,item).empty();
+    }
+    static Hit routeTarget(Hit hit,bool decline){
+        // A wrong room recipe uses WalkToRoom, not the successful
+        // GoToThenJob's placement coordinates (4367ed..436828).
+        if(decline)hit.status=Status::roomGoto;
+        return hit;
+    }
     static DiagnosticPointerDispatch remote(RunSession& s,const Hit& hit,
                                              std::string_view item,FloorPace pace){
         const DiagnosticPointerDispatch rejected{Result::no_action,{}};
@@ -97,12 +106,14 @@ struct WorldPointer {
         const bool look=hit.status==Status::object && !row && item.empty() &&
             s.prepareLook(hit.room,hit.object,hit.incarnation).has_value();
         if(hit.status==Status::object && !row && !look)return rejected;
-        if(hit.status!=Status::object && !item.empty())return rejected;
+        const bool decline=wrongFloor(s,hit,item);
+        if(hit.status!=Status::object && !item.empty() && !decline)return rejected;
         RunSession::PointerRoute route;
-        try {route.rooms=path(s,hit,*s.actor_);}catch(const std::exception&){return rejected;}
+        try {route.rooms=path(s,routeTarget(hit,decline),*s.actor_);}catch(const std::exception&){return rejected;}
         if(route.rooms.empty())return rejected;
         route.pace=pace;
-        if(hit.status==Status::floor)route.floor=Point{hit.local.x,0};
+        if(decline)route.item=std::string(item);
+        else if(hit.status==Status::floor)route.floor=Point{hit.local.x,0};
         if(row || look){
             route.object=hit.object;
             route.item=std::string(item);
@@ -110,6 +121,7 @@ struct WorldPointer {
         }
         if(!s.routeToAdjacentRoom(route.rooms[1],pace))return rejected;
         s.pointerRoute_.emplace(std::move(route));
+        if(decline)return {Result::action,{}};
         return row?DiagnosticPointerDispatch{Result::action,row->label}:look?
                    DiagnosticPointerDispatch{Result::action,"Look at "+hit.object}:
                    DiagnosticPointerDispatch{Result::walk,{}};
@@ -127,9 +139,12 @@ struct WorldPointer {
         const bool sameRoom=hit.room==post.room();
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
+        const bool decline=wrongFloor(s,hit,item);
         std::string label;
         if(kind==Deferred::Kind::object){
-            const auto row=matchClickAction(DiagnosticActionQuery::collect(s,hit.room,true),hit.object,item);
+            const auto row=matchClickAction(
+                DiagnosticActionQuery::collect(s,hit.room,DiagnosticActionQuery::Source::doorPreview),
+                hit.object,item);
             if(row)label=row->label;
             else if(item.empty() && s.prepareLook(hit.room,hit.object,hit.incarnation))
                 label="Look at "+hit.object;
@@ -141,15 +156,15 @@ struct WorldPointer {
                 if(room==rooms.end() || !s.prepareDoor(*room,hit.object,false))return rejected;
                 label="Use door "+hit.object;
             }else return rejected;
-        }else if(!item.empty())return rejected;
+        }else if(!item.empty() && !decline)return rejected;
         bool reverse=false;
         try {
             reverse=reverseWins(s,hit.room);
-            if(!reverse && !sameRoom && path(s,hit,post).empty())return rejected;
+            if(!reverse && !sameRoom && path(s,routeTarget(hit,decline),post).empty())return rejected;
         }catch(const std::exception&){return rejected;}
         s.doorPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
             {hit.local.x,hit.local.y},hit.incarnation,pace,reverse});
-        return {kind==Deferred::Kind::object?Result::action:Result::walk,std::move(label)};
+        return {kind==Deferred::Kind::object || decline?Result::action:Result::walk,std::move(label)};
     }
 
     static DiagnosticPointerDispatch deliver(RunSession& s,const Hit& hit,std::string_view item,FloorPace pace){
@@ -167,6 +182,8 @@ struct WorldPointer {
             }else if(item.empty() && s.queueLook(hit.object,hit.incarnation,pace)){
                 return {Result::action,"Look at "+hit.object};
             }
+        }else if(wrongFloor(s,hit,item)){
+            if(s.queueWrongFloor(item,pace,false))return {Result::action,{}};
         }else if(hit.status==Status::floor && item.empty()){
             if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
         }else if(hit.status==Status::roomGoto && item.empty()){
@@ -208,15 +225,16 @@ struct WorldPointer {
     // All three original world receivers keep one message when a
     // protected queue prefix rejects priority 1. No UI/invalid pixel
     // overwrites this scope, and for this branch no door may be held.
-    static DiagnosticPointerDispatch deferLook(RunSession& s,const Hit& hit,
+    static DiagnosticPointerDispatch deferProtected(RunSession& s,const Hit& hit,
                                         std::string_view item,FloorPace pace){
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
-        if((!item.empty() && (kind!=Deferred::Kind::object || s.heldItem(item)<=0)) ||
+        const bool decline=wrongFloor(s,hit,item);
+        if((!item.empty() && ((kind!=Deferred::Kind::object && !decline) || s.heldItem(item)<=0)) ||
            (pace==FloorPace::sneak && !s.actor_->canSneak()))return {Result::no_action,{}};
-        s.lookPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
+        s.protectedPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
             {hit.local.x,hit.local.y},hit.incarnation,pace});
-        return {kind==Deferred::Kind::object?Result::action:Result::walk,{}};
+        return {kind==Deferred::Kind::object || decline?Result::action:Result::walk,{}};
     }
 
     static DiagnosticPointerDispatch dispatch(RunSession& s,const HostMedia& media,scene_media::PointI world,
@@ -231,7 +249,21 @@ struct WorldPointer {
         case Status::floor:case Status::object:case Status::roomGoto:break;
         }
         const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
-        if(s.look_ && s.look_->childQueued)return deferLook(s,hit,item,pace);
+        if(s.look_ && s.look_->childQueued)return deferProtected(s,hit,item,pace);
+        // 475223 -> protected Open; 47529d -> protected Transfer (including
+        // take/surprise). The walk *to* the container is still replaceable.
+        // Only project the regular stock GoToPos / UseObject paths here.
+        const bool protectedBox=(s.arkJob_ && s.arkJob_->phase!=RunSession::ArkJobState::Phase::approach) ||
+            (s.classicBox_ && s.classicBox_->child);
+        if(protectedBox && !s.isPieDiagnostic() && item.empty()){
+            if(hit.status==Status::object){
+                const auto* def=s.bindings_?s.bindings_->exactObject(hit.object):nullptr;
+                if(!def || (!(def->flags.size()==1 && def->flags.front()=="container") &&
+                            !s.prepareLook(hit.room,hit.object,hit.incarnation)))
+                    return {Result::no_action,{}};
+            }
+            return deferProtected(s,hit,item,pace);
+        }
         return s.inDoorPair()?defer(s,hit,item,pace):deliverWithRetarget(s,hit,item,pace);
     }
 };

@@ -243,6 +243,89 @@ void liveTextBubble(const std::filesystem::path& data,const std::filesystem::pat
     assert(captions.size()==2);
     std::cout<<"B84_LOOK_TEXT_LIVE_OK right mouse -> stock Approach -> authored Use text -> pan -> close\n";
 }
+void liveWrongFloor(const std::filesystem::path& data,const std::filesystem::path& gfx,ui::Screen& screen){
+    using Status=HostMedia::WorldTarget::Status;
+    using Result=DiagnosticPointerResult;
+    using Point=scene_media::PointI;
+    RunSession s(data,true);
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    auto media=HostMedia::bind(s,data,gfx);
+    assert(media && media->hasGraphicsArchive());
+    const auto ticks=[&](unsigned n){while(n--){assert(!s.terminalReport());s.advanceScene();}};
+    ticks(56);
+    const auto click=[&](Point p,std::string_view item={},WorldButton b=WorldButton::right){
+        return dispatchWorldPointer(s,*media,p,item,b).result;
+    };
+    constexpr Point dish{86,546},hall{362,538},living{146,266},bath{126,558},kitchen{886,286};
+    assert(media->worldPointerTarget(dish).object=="toi/soapbracket");
+    for(auto p:{hall,living,bath,kitchen})assert(media->worldPointerTarget(p,true).status==Status::floor);
+    assert(click(hall,"soap")==Result::no_action); // not acquired yet
+    assert(click(dish)==Result::action);
+    for(unsigned n=0;n<200 && (s.doorCommandPending() || s.arkCommandPending());++n)ticks(1);
+    assert(s.actor()->room()=="toi" && s.heldItem("soap")==1);
+    // Unsupported positive recipes and unrelated objects cannot produce
+    // wrong_soap. In particular this is NOT a fallback on failed Combine.
+    assert(click(bath,"soap")==Result::no_action && click(kitchen,"soap")==Result::no_action);
+    assert(click({1205,507},"soap")==Result::no_action && !s.lookCommandPending());
+    ui::State u;
+    u.open();
+    std::vector<std::uint8_t> bgra(ui::width*ui::worldHeight*4,84);
+    const auto model=ui::snapshot(u,s,"");
+    const ui::Point slot{178,554};
+    const auto selected=screen.render(u,s.data().catalog(),model,bgra).hit(slot);
+    assert(selected.command==Command::item && selected.name=="soap");
+    u.inventory(selected,model.items);
+    const auto item=takeWorldSelection(s,u.selectedItem);
+    assert(u.selectedItem.empty() && item=="soap");
+    assert(click(living,item)==Result::action && s.doorCommandPending());
+    for(unsigned n=0;n<220 && s.activeWrongThought().empty();++n){
+        assert(s.heldItem(item)==1 && s.activeLookDescription().empty());
+        ticks(1);
+    }
+    assert(s.activeWrongThought()=="wrong_soap" && s.actor()->room()=="lir" &&
+           s.playerSneaking() && !s.actor()->target() && s.actor()->actor()->animation=="decline");
+    const auto at=s.actor()->actor()->location.position;
+    assert(at.x!=184); // no extra GoToPos to the leftmost clamped pixel
+    const auto start=s.sceneFrame();
+    namespace draw=nfh::b84::scene_render;
+    const auto bound=media->synchronize(draw::Alpha::straight);
+    assert(bound && *bound);
+    auto pass=media->draw({true,{0,0},{ui::width,ui::worldHeight},
+        {bgra.data(),bgra.size(),0,ui::width*4},{0,0,ui::width,ui::worldHeight}});
+    assert(pass && *pass);
+    const auto woody=std::find_if(pass->frames.begin(),pass->frames.end(),[](const auto& f){
+        return f.instance=="woody" && f.queued && f.origin.has_value();
+    });
+    assert(woody!=pass->frames.end());
+    auto live=ui::snapshot(u,s,"");
+    assert(live.lookTarget=="wrong_soap" && live.wrongThought);
+    live.lookAnchor=ui::Point{woody->origin->x,woody->origin->y};
+    std::vector<ui::Label> labels;
+    const ui::SpeechText speech{[](const auto&){return 30;},
+        [&](auto&,const auto& label){labels.push_back(label);}};
+    u.mouse.hot=selected;
+    u.inventoryHint.sample(screen.frame(),slot,u.first,s.sceneSerial(),100);
+    assert(u.inventoryHint.poll(1101));
+    screen.render(u,s.data().catalog(),live,bgra,speech);
+    assert(labels.size()==2 && !labels[0].hudBubble && labels[1].hudBubble);
+    assert(labels[0].text=="This soap will only make tiled floors slippery.");
+    assert(labels[1].text=="This soap is a slippery bugger.");
+    // A second release is retained until the protected Use ends, then
+    // the local WalkToRoom sequence runs without moving to a floor hotspot.
+    assert(click(living,item,WorldButton::left)==Result::action);
+    ticks(120);
+    assert(s.sceneFrame()==start+120 && s.activeWrongThought()=="wrong_soap" && s.playerSneaking());
+    ticks(1);
+    assert(s.activeWrongThought().empty() && !s.playerSneaking() && s.lookCommandPending() &&
+           s.actor()->actor()->animation=="ms2" && s.heldItem(item)==1);
+    ticks(3);
+    assert(s.activeWrongThought().empty() && !s.actor()->target());
+    ticks(1);
+    assert(s.activeWrongThought()=="wrong_soap" && s.actor()->actor()->location.position==at);
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    assert(s.activeWrongThought().empty() && !s.lookCommandPending() && s.heldItem(item)==0);
+    std::cout<<"B84_WRONG_FLOOR_OK Mail live soap, room walk, Use+HUD thoughts, wait, queued retry, restart\n";
+}
 void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
     using Intro=ui::EpisodeIntro;
     using Phase=ui::IntroClock::Phase;
@@ -989,6 +1072,7 @@ int main(int argc,char** argv){
     ui::Screen screen(bnd,art);
     textBubble(screen,catalog);
     liveTextBubble(dir,argc==3?argv[2]:"",screen);
+    liveWrongFloor(dir,argc==3?argv[2]:"",screen);
     launchBoundary(screen,catalog);
     confirmations(screen,catalog);
     ui::State state;

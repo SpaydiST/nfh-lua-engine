@@ -753,7 +753,6 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
     ui::SpeechText speech;
     if(v.ui.page==ui::Page::play) {
         if(v.scenePixels && v.woodyOrigin){
-            model.lookTarget=v.session->activeLookDescription();
             model.lookAnchor=v.woodyOrigin;
         }
         // The HUD owns its own bubble even if no Woody sprite was emitted.

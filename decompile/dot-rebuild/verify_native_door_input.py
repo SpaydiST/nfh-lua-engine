@@ -1,4 +1,4 @@
-"""Static checks only: python verify_native_door_input.py game.exe [gamedata.bnd]."""
+"""Static checks only: python verify_native_door_input.py game.exe [gamedata.bnd [Loader.dll]]."""
 
 from collections import Counter
 import hashlib
@@ -12,11 +12,15 @@ import zipfile
 SHA256 = "21f845de109cb17698a6b55ed3b483cab2c4bcab42f53b5f12a7879c2388560f"
 
 
+LOADER_SHA256 = "14f4a18e498f14ecdcb928b70ac8b58a03e18a32019416155ff1500d4677866f"
+CREATE_LIST = b"?createMsgList@@YA?AV?$ref@UMsgList@@U1@@core@@XZ\0"
+
+
 class PE:
-    def __init__(self, path):
+    def __init__(self, path, expected_hash=SHA256):
         self.data = path.read_bytes()
         sha = hashlib.sha256(self.data).hexdigest()
-        if sha != SHA256:
+        if sha != expected_hash:
             raise ValueError(f"{path.name}: unknown Build 84 image: {sha}")
         pe, = struct.unpack_from("<I", self.data, 0x3c)
         if self.data[pe:pe+6] != b"PE\0\0L\1" or self.data[pe+24:pe+26] != b"\x0b\x01":
@@ -77,6 +81,63 @@ def verify_image(path):
         (0x43b148, "8b4e0c"),
     ):
         p.check(va, body)
+
+    # World+0x0c receives Loader!createMsgList. Its +0x0c pop repeats
+    # until +0x10 returns true. The blocked slot above runs before this;
+    # neither dispatch happens after the frame increment or actor update.
+    p.pointer(0x53f03c, 0xfb154)
+    p.pointer(0x53f048, 0xfb42a)
+    p.pointer(0x53f04c, 0xdc1b0)
+    p.check(0x4fb42a, b"Loader.dll\0")
+    p.pointer(0x4fb154, 0xfb388)
+    p.check(0x4fb38a, CREATE_LIST)
+    p.check(0x43ba18, "8b2d b0c14d00")
+    p.check(0x43ba60, "ffd5 83c404 8bf8")
+    p.check(0x43ba83, "8b0f 894e0c")
+    p.check(0x43b148, "8b4e0c 8b11 ff5210 84c0")
+    p.edge(0x43b152, "0f85", 0x43b1db)
+    p.check(0x43b158, "8b4e0c 8b01 8d542414 52 ff500c")
+    p.check(0x43b1a3, "ff5208 84c0")
+    p.edge(0x43b1d6, "e9", 0x43b148)
+    p.check(0x43b2d6, "41 84c0 894e54")
+    p.edge(0x43b2f5, "e8", 0x439cd0)
+
+    # Container Open child: the last argument controls byte +4. The
+    # initial approach is not protected by an as-yet nonexistent child.
+    # No stock predicate between first-content lookup and flag 0x10.
+    p.edge(0x43f6e8, "e8", 0x445500)
+    p.check(0x43f6ed, "8b4c2410 6a10 c644245008")
+    p.edge(0x43f6f8, "e8", 0x43c2b0)
+    p.check(0x43f6fd, "85c0 7444 8b5704 51 8bc4 8910 8d442420 8964243c 50")
+    p.edge(0x43f712, "e8", 0x4753e0)
+    p.check(0x4751fb, "6a00 6a00")
+    p.edge(0x475223, "e8", 0x477f60)
+    p.edge(0x47524c, "e8", 0x444d30)
+    p.check(0x477f82, "8d442438 50 8d4c2438 51")
+    p.edge(0x477f98, "e8", 0x477ed0)
+    p.check(0x477f08, "8b442420 8a08 8b54241c 33c0 8a02 51 8bce 50")
+    p.check(0x477d66, "8a442418")
+    p.check(0x477d78, "884604 c7460802000000")
+    # Open schedules Transfer with interrupt=0 and close=0, amount=1.
+    # Transfer remains ahead through the take/surprise and commit.
+    p.check(0x475274, "6a00 6a00 6a01")
+    p.edge(0x47529d, "e8", 0x47ea40)
+    p.edge(0x4752b8, "e8", 0x444d30)
+    p.check(0x47ea61, "8d442430 50 8d4c2430 51")
+    p.edge(0x47ea8b, "e8", 0x47e9b0)
+    p.edge(0x47ea03, "e8", 0x47e910)
+    p.check(0x47e910, "8b442418 8b542414 56 8bf1 33c9 8a08 33c0 8a02 51")
+    p.edge(0x47e97a, "e8", 0x47e650)
+    p.check(0x47e675, "8a442434 884604 c7460803000000")
+    p.pointer(0x4e5c00 + 8, 0x47ee40)
+    p.edge(0x47efc9, "e8", 0x47eb20)
+    p.check(0x47efce, "84c0 746a")  # empty -> 47f03c, not Take
+    for flags, use in ((0x47efe5, 0x47f007), (0x47f03e, 0x47f079)):
+        p.check(flags, "8a4604 50 6a00")
+        p.edge(use, "e8", 0x477f60)
+    p.edge(0x47f139, "e8", 0x47ec60)
+    p.check(0x47f1be, "83f804")
+    p.check(0x47f1db, "b001")
 
     # Active-job queue scans on priority 1, plus the paired transition flag.
     p.check(0x4454c0, "8b4808 397108 7c0d 8a5904 84db 7406 8b00 3bc2 75eb")
@@ -139,6 +200,30 @@ def verify_image(path):
     print(f"{p.checked} static checks; SHA-256 {SHA256}")
 
 
+def verify_loader(path):
+    p = PE(path, LOADER_SHA256)
+    # Loader export #2 creates the concrete list used by World.
+    p.pointer(0x1002b314, 0x2b392)
+    p.check(0x1002b392, CREATE_LIST)
+    p.check(0x1002b31a, "0100")
+    p.pointer(0x1002b30c, 0x9310)
+    p.edge(0x10009336, "e8", 0x10009380)
+    p.check(0x100093d1, "c706 c4750210")
+    for slot, method in ((8, 0x10009040), (12, 0x100090d0), (16, 0x100091a0)):
+        p.pointer(0x100275c4 + slot, method)
+    # Append before the sentinel: next=sentinel, prev=sentinel.prev.
+    p.check(0x10009076, "8b7e08 8b5704")
+    p.check(0x10009083, "51 52 57 56")
+    p.edge(0x1000908c, "e8", 0x100094d0)
+    p.check(0x10009512, "8b4d10 8b450c 8b5514 8906 894e04 8b0a 85c9 894e08")
+    p.check(0x100090a1, "896f04 8b4504 5f 8928")
+    # Pop sentinel.next, not sentinel.prev; empty tests list size.
+    p.check(0x100090f3, "8b4508 85c0 56 57 7402 8b00 8b7808")
+    p.check(0x10009122, "8b30 3bf0 7432 8b4604 8b0e 8908 8b16 8b4604 894204")
+    p.check(0x100091a0, "8b510c 33c0 85d2 0f94c0")
+    print(f"{p.checked} static Loader FIFO checks; SHA-256 {LOADER_SHA256}")
+
+
 def verify_asset_timing(data):
     with zipfile.ZipFile(data) as arc:
         for stage, expected in {
@@ -172,8 +257,10 @@ def verify_asset_timing(data):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (2, 3):
+    if len(sys.argv) not in (2, 3, 4):
         raise SystemExit(__doc__)
     verify_image(Path(sys.argv[1]))
-    if len(sys.argv) == 3:
+    if len(sys.argv) >= 3:
         verify_asset_timing(Path(sys.argv[2]))
+    if len(sys.argv) == 4:
+        verify_loader(Path(sys.argv[3]))
