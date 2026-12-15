@@ -237,12 +237,15 @@ private:
         std::uint64_t incarnation;
         bool childQueued=false,visible=false;
         std::string_view wrongKey{}; // Static key from the verified profile; no GLObject.
+        std::weak_ptr<door_timing::ActorJob> approach{},thought{};
+        std::optional<std::string> beforeThought{};
     };
     std::optional<LookState> look_;
     std::optional<LookState> prepareLook(std::string_view room,std::string_view target,
                                         std::uint64_t incarnation) const;
     bool queueLook(std::string_view target,std::uint64_t incarnation,FloorPace pace);
     void pushThoughtUse(door_timing::ActorJobQueue&);
+    bool dismissibleLook() const noexcept;
     std::string_view wrongFloorKey(std::string_view room,std::string_view item) const;
     bool queueWrongFloor(std::string_view item,FloorPace pace,bool arrived);
     bool canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point) const noexcept;

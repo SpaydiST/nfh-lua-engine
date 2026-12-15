@@ -259,7 +259,7 @@ struct WorldPointer {
         case Status::floor:case Status::object:case Status::roomGoto:break;
         }
         const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
-        if(s.look_ && s.look_->childQueued)return deferProtected(s,hit,item,pace);
+        if(s.look_ && s.look_->childQueued && !s.dismissibleLook())return deferProtected(s,hit,item,pace);
         // 475223 -> protected Open; 47529d -> protected Transfer (including
         // take/surprise). The walk *to* the container is still replaceable.
         // Only project the regular stock GoToPos / UseObject paths here.

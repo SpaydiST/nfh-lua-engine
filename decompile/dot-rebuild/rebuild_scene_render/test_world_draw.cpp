@@ -15,7 +15,8 @@ namespace bnd=nfh::bnd;
 static void synthetic(const bnd::Archive& archive) {
     constexpr auto objects="<actor name='actor' gfx='actorpaint' hotspot='2/8'>"
         "<hotspot name='woody' offset='999/999'/></actor><object name='table' gfx='nested/prop'/>";
-    constexpr auto anim="<all_objects><object name='actorpaint'><animation name='idle' type='loop'>"
+    constexpr auto anim="<all_objects><object name='actorpaint'>"
+        "<region position='11/13' size='0/0' type='text'/><animation name='idle' type='loop'>"
         "<frame gfx='A.tga' sfx='sfx/cue.wav'/><frame gfx='B.tga'/></animation></object></all_objects>";
     constexpr auto graphics="<object name='actorpaint'><gfxdata><file image='A.tga' offset='-1/4'/>"
         "<file image='B.tga' offset='-20/4'/></gfxdata></object>";
@@ -32,6 +33,12 @@ static void synthetic(const bnd::Archive& archive) {
     const DrawSubject actor{"actor",true,Residence::room,"meeting",PointI{22,-5},4};
     const DrawSubject table{"table",true,Residence::global,"",PointI{0,0},2};
 
+    // No loaded sprite or frame exists yet. The text region is not a
+    // pick region and follows the same signed camera and parent offsets.
+    const auto text=scene.text_origin(actor,{-1,-2});
+    CHECK(text && text->x==13 && text->y==10);
+    CHECK(!scene.hit_region(actor,"idle",{31,0}));
+    CHECK(!scene.text_origin(table,{}));
     DrawableClock actorAnim,tableAnim;
     CHECK(actorAnim.activate(scene,"actor","idle",0)==SelectionError::none);
     CHECK(!actorAnim.current().frame);
@@ -61,7 +68,9 @@ static void synthetic(const bnd::Archive& archive) {
 
     auto hidden=actor;hidden.active=false;
     CHECK(scene.plan(hidden,*first.frame,{}).error==DrawBindError::inactive);
+    CHECK(!scene.text_origin(hidden,{}));
     hidden.active=true;hidden.residence=Residence::roomless;
+    CHECK(!scene.text_origin(hidden,{}));
     CHECK(scene.plan(hidden,*first.frame,{}).error==DrawBindError::roomless);
     hidden.residence=Residence::room;hidden.room="unmapped";
     CHECK(scene.plan(hidden,*first.frame,{}).error==DrawBindError::unknown_room);

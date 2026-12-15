@@ -693,7 +693,19 @@ void RunSession::finishVerifiedIntro() {
         actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,"woody",pose);
     } catch (const std::exception&) { actor_.reset(); }
 }
+bool RunSession::dismissibleLook() const noexcept {
+    // Responsiveness override for pure descriptions: the original holds
+    // priority-1 input during this Use. Only admit our own approach, use
+    // and its optional timing child, never a similarly shaped other Use.
+    if(!look_ || !look_->childQueued || !look_->wrongKey.empty() || !walker_)return false;
+    const auto& jobs=walker_->jobs;
+    const auto approach=look_->approach.lock(), thought=look_->thought.lock(), head=jobs.head();
+    if(jobs.paused() || !jobs.contains(approach) || !jobs.contains(thought))return false;
+    return (jobs.size()==2 && head==thought) ||
+           (jobs.size()==3 && dynamic_cast<const jt::TimedWaitJob*>(head.get())!=nullptr);
+}
 bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
+    const bool narration=dismissibleLook();
     // Whitelist the model's interruptible leaf/approach chains. A known
     // door approach is safe until it starts its paired UseJob; the owner
     // waiting at a busy departure holds neither lease (47470e/474723).
@@ -703,7 +715,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
        (arkJob_ && arkJob_->phase!=ArkJobState::Phase::approach) ||
        (classicBox_ && classicBox_->child) || (combineJob_ && combineJob_->started) ||
        (classicInstall_ && classicInstall_->started) || (hideJob_ && hideJob_->started) ||
-       (look_ && look_->childQueued))
+       (look_ && look_->childQueued && !narration))
         return false;
     const auto approach=unsigned(arkJob_.has_value())+unsigned(classicBox_.has_value())+
                         unsigned(combineJob_.has_value())+unsigned(classicInstall_.has_value())+
@@ -715,10 +727,11 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
         if(approach || door_->paired || !walker_->jobs.whole_interruptible(1,1+unsigned(walking)) ||
            !walker_->jobs.has_interruptible_prefix(door_->owner,unsigned(walking)))return false;
     }else if(look_){
-        // A short first WalkStep may reach contact before its enclosing
-        // Approach is resumed. This still precedes the protected Use.
+        // Before the bubble, use normal interruption. Once it is active,
+        // require the exact narration chain and let the existing transaction
+        // restore it if the new world command is invalid.
         if(approach!=1 || doorPointer_ || pointerRoute_ ||
-           !walker_->jobs.whole_interruptible(1,1+unsigned(walking)))return false;
+           (!narration && !walker_->jobs.whole_interruptible(1,1+unsigned(walking))))return false;
     }else if(!actor_->target() || doorPointer_ || pointerRoute_ || approach>1 ||
              !walking || !walker_->jobs.whole_interruptible(1,1+approach))return false;
 
@@ -728,6 +741,13 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     // and never replace ActorLab, whose address the motion job references.
     jt::ActorJobQueue previous;
     auto& live=*actor_->live_;
+    // Replacing a displayed description must not leave the reading pose
+    // selected. Preserve it until commit so a rejected click is lossless.
+    std::optional<std::string> cancelledPose;
+    if(narration && look_->beforeThought && live.actor.animation!=*look_->beforeThought){
+        auto restore=*look_->beforeThought;
+        cancelledPose=std::exchange(live.actor.animation,std::move(restore));
+    }
     const auto priorLeg=std::exchange(live.pending,std::nullopt);
     const auto priorPace=std::exchange(live.pace,FloorPace::walk);
     const auto priorMode=std::exchange(live.actor.mode,b84::motion::MoveMode::normal);
@@ -744,7 +764,10 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     const auto traceSize=trace_.size();
     walker_->jobs.swap_orders(previous);
     try {
-        if(submit())return true; // enqueue only, do not advance the world
+        if(submit() && (!narration || walker_->jobs.size()!=0)){
+            if(cancelledPose)captureAnimation({u"woody",actorName(live.actor.animation),0});
+            return true; // enqueue only, do not advance the world
+        }
     } catch(const std::exception&) {
         // A failed binding/allocation must not abandon the old walk.
     }
@@ -755,6 +778,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     live.pending=priorLeg;
     live.pace=priorPace;
     live.actor.mode=priorMode;
+    if(cancelledPose)live.actor.animation=std::move(*cancelledPose);
     interactionSneak_=priorSneak;
     arkJob_=std::move(ark);
     classicBox_=std::move(box);
@@ -843,6 +867,7 @@ bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,Flo
     auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
     if(!actor_->walkToContact(ready->contact))return false;
     look_=std::move(ready);
+    look_->approach=approach;
     interactionSneak_=pace==FloorPace::sneak;
     walker_->jobs.push(std::move(approach));
     walker_->jobs.push(std::move(walk));
@@ -858,6 +883,8 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
         [this,phase](bool finishing){
             auto& live=*look_;
             const auto& pose=finishing?live.definition.actor_after:live.definition.actor_begin;
+            if(!finishing && live.wrongKey.empty() && actor_ && actor_->actor())
+                live.beforeThought=actor_->actor()->animation;
             const bool applied=actor_ && pose && actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
             if(finishing || applied){
                 live.visible=!finishing;
@@ -865,6 +892,7 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
             }
             return phase;
         });
+    look_->thought=use;
     q.push(std::move(use));
     look_->childQueued=true;
 }

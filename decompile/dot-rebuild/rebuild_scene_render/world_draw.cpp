@@ -55,10 +55,21 @@ SceneDrawCatalog::Scope SceneDrawCatalog::parse_scope(DrawScopeSource source) {
     md::scan_xml(source.animations,[&](const std::vector<md::Tag>& path){
         if(path.size()!=3 || path[0].name!="all_objects" || path[1].name!="object" || path[2].name!="region")return;
         const auto& tag=path[2];
-        if(const auto* type=tag.get("type");type && *type=="text")return;
         const auto* raw_position=tag.get("position");
         const auto* raw_size=tag.get("size");
         if(!raw_position || !raw_size)return;
+        if(const auto* type=tag.get("type");type && *type=="text"){
+            // Loader L:10001ca0..10001d6a sends this to the separate
+            // GFX text-region setter G:10028971 -> 10029eb0. The setter
+            // replaces the previous rect; no input region is created.
+            try {
+                (void)pair(*raw_size);
+                out.textRegions.insert_or_assign(md::required(path[1],"name"),pair(*raw_position));
+            } catch(const asset::Error&) {
+                // Optional visual anchor; malformed mod art doesn't break the scene.
+            }
+            return;
+        }
         const auto size=pair(*raw_size);
         if(size.x<0 || size.y<0)return;
         const auto& name=md::required(path[1],"name");
@@ -139,6 +150,35 @@ bool SceneDrawCatalog::hit_region(const DrawSubject& object,std::string_view cli
         return false;
     };
     return hit(*selected.scope);
+}
+
+std::optional<PointI> SceneDrawCatalog::text_origin(const DrawSubject& object,PointI adjustment) const noexcept {
+    if(subject_status(object)!=DrawBindError::none)return {};
+    const GraphicDefinition* def=nullptr;
+    for(const auto& scope:scopes_){
+        const auto it=scope.definitions.find(object.object);
+        if(it==scope.definitions.end())continue;
+        if(def && (def->gfx!=it->second.gfx || !same(def->pivot,it->second.pivot)))return {};
+        def=&it->second;
+    }
+    if(!def || !def->gfx)return {};
+    std::optional<PointI> region;
+    for(const auto& scope:scopes_){
+        const auto it=scope.textRegions.find(*def->gfx);
+        if(it==scope.textRegions.end())continue;
+        if(region && !same(*region,it->second))return {};
+        region=it->second;
+    }
+    if(!region)return {};
+    const auto parent=object.residence==Residence::room?rooms_.find(object.room)->second:PointI{};
+    // G:1002a801..0d first computes the shared actor base; 1002a931..61
+    // adds text-region XY instead of sprite-file offsets from 1002a871..83.
+    const auto x=std::int64_t{object.anchor->x}+parent.x+adjustment.x-def->pivot.x+region->x;
+    const auto y=std::int64_t{object.anchor->y}+parent.y+adjustment.y-def->pivot.y+region->y;
+    constexpr auto low=std::numeric_limits<std::int32_t>::min();
+    constexpr auto high=std::numeric_limits<std::int32_t>::max();
+    if(x<low || x>high || y<low || y>high)return {};
+    return PointI{static_cast<std::int32_t>(x),static_cast<std::int32_t>(y)};
 }
 
 DrawPlan SceneDrawCatalog::plan(const DrawSubject& object,const FrozenFrame& frozen,

@@ -301,7 +301,17 @@ void liveTextBubble(const std::filesystem::path& data,const std::filesystem::pat
         });
         assert(a!=p->frames.end());
         model.lookTarget=s.activeLookDescription();
-        model.lookAnchor=ui::Point{a->origin->x,a->origin->y};
+        const auto text=media->worldTextOrigin("woody",adjustment);
+        const auto at=s.actor()->actor()->location.position;
+        const auto& rooms=s.data().active()->layout.rooms;
+        const auto room=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){
+            return r.name==s.actor()->room();
+        });
+        assert(room!=rooms.end() && text);
+        assert(text->x==at.x+room->offset.x+adjustment.x+358-463 &&
+               text->y==at.y+room->offset.y+adjustment.y+330-419);
+        assert(text->x!=a->origin->x || text->y!=a->origin->y);
+        model.lookAnchor=ui::Point{text->x,text->y};
         screen.render(u,s.data().catalog(),model,bgra,speech);
         return *model.lookAnchor;
     };
@@ -373,7 +383,9 @@ void liveWrongFloor(const std::filesystem::path& data,const std::filesystem::pat
     assert(woody!=pass->frames.end());
     auto live=ui::snapshot(u,s,"");
     assert(live.lookTarget=="wrong_soap" && live.wrongThought);
-    live.lookAnchor=ui::Point{woody->origin->x,woody->origin->y};
+    const auto origin=media->worldTextOrigin("woody",{});
+    assert(origin && (origin->x!=woody->origin->x || origin->y!=woody->origin->y));
+    live.lookAnchor=ui::Point{origin->x,origin->y};
     std::vector<ui::Label> labels;
     const ui::SpeechText speech{[](const auto&){return 30;},
         [&](auto&,const auto& label){labels.push_back(label);}};

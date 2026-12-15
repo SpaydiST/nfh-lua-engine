@@ -162,7 +162,6 @@ struct View {
     std::unique_ptr<nfh::rebuild::HostMedia> media;
     static constexpr int canvasWidth=ui::width, canvasHeight=ui::worldHeight;
     std::vector<std::uint8_t> bgra;
-    std::optional<ui::Point> woodyOrigin;
     bool scenePixels=false;
     std::size_t decodedCues=0;
     nfh::b84::audio::WorldMusic worldMusic;
@@ -233,7 +232,6 @@ void advanceWorldMusic(View& v) {
 }
 void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,bool cameraOnly=false) {
     v.scenePixels=false;
-    v.woodyOrigin.reset();
     if(!v.media || !v.media->boundTo(*v.session))return;
     if(advance)drainSceneEvents(v);
     if(advance && v.screen && !v.diagnostics && v.ui.page==ui::Page::play)advanceWorldMusic(v);
@@ -262,10 +260,6 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,boo
         {0,0,View::canvasWidth,View::canvasHeight}};
     const auto composed=v.media->draw(pass);
     if(!composed || !*composed)return;
-    for(const auto& f:composed->frames)if(f.instance=="woody" && f.queued && f.origin){
-        v.woodyOrigin=ui::Point{f.origin->x,f.origin->y};
-        break;
-    }
     v.scenePixels=v.media->hasHouseBackground() ||
         std::any_of(v.bgra.begin(),v.bgra.end(),[](auto n){return n!=24;});
     v.audio.retire();
@@ -280,7 +274,6 @@ void bindLiveMedia(View& v) {
     v.media.reset();
     v.playbackSynced=false;
     v.bgra.clear();
-    v.woodyOrigin.reset();
     v.scenePixels=false;
     v.decodedCues=0;
     v.camera={};
@@ -758,8 +751,9 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
     }
     ui::SpeechText speech;
     if(v.ui.page==ui::Page::play) {
-        if(v.scenePixels && v.woodyOrigin){
-            model.lookAnchor=v.woodyOrigin;
+        if(v.scenePixels && v.media && !model.lookTarget.empty()){
+            if(const auto p=v.media->worldTextOrigin("woody",v.camera.adjustment()))
+                model.lookAnchor=ui::Point{p->x,p->y};
         }
         // The HUD owns its own bubble even if no Woody sprite was emitted.
         speech.measure=[&](const ui::Label& l){return worldSpeechGlyphs(dc,l,v.fonts.charset(),true);};

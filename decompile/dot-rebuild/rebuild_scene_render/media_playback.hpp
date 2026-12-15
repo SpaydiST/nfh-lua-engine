@@ -123,6 +123,8 @@ public:
     // Caller owns background initialization and both exact archive roles.
     const SceneDrawCatalog& catalog() const noexcept {return catalog_;}
 
+    std::optional<PointI> text_origin(std::string_view instance,PointI target_adjustment) const noexcept;
+
     // Opt in only for one immutable, scene-mounted archive whose contents
     // and identity the caller keeps stable until unmounted. Other sources
     // passed solely to render use the per-pass decoder, never these bytes.

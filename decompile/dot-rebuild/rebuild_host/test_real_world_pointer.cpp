@@ -218,13 +218,16 @@ int main(int argc,char** argv){
         assert(t.activeLookDescription()=="anc/mailbox" && t.actor()->actor()->animation=="ms2");
         assert(t.actor()->actor()->location.position==t.authoredReach("anc/mailbox","woody")->approach->contact);
         const auto floor=localFloor(t,*h,80);
-        assert(dispatchWorldPointer(t,*h,floor).result==Result::walk); // held during active look
-        assert(!t.actor()->target());
-        tick(t,120);
-        assert(t.activeLookDescription()=="anc/mailbox" && !t.actor()->target());
-        tick(t,1);
-        assert(t.sceneFrame()==start+121 && !t.lookCommandPending() &&
+        // A rejected command doesn't dismiss the existing description.
+        assert(dispatchWorldPointer(t,*h,floor,"invalid_item").result==Result::no_action);
+        assert(t.lookCommandPending() && t.activeLookDescription()=="anc/mailbox" && !t.actor()->target());
+        assert(dispatchWorldPointer(t,*h,floor).result==Result::walk);
+        assert(t.sceneFrame()==start && !t.lookCommandPending() &&
                t.activeLookDescription().empty() && t.actor()->target());
+        const auto before=t.actor()->actor()->location.position;
+        tick(t,1);
+        assert(t.sceneFrame()==start+1 && t.actor()->actor()->location.position!=before &&
+               t.activeLookDescription().empty());
         assert(t.heldItem("mousetrap")==1);
         // A stage restart must retire the old protected order even if
         // its coordinates are equally valid in the new instance.
@@ -256,7 +259,17 @@ int main(int argc,char** argv){
         assert(dispatchWorldPointer(t,*h,peepSofa).result==Result::action && t.doorCommandPending());
         for(unsigned n=0;n<1000 && t.activeLookDescription().empty();++n)tick(t,1);
         assert(t.actor()->room()=="lir" && t.activeLookDescription()=="lir/sofa");
-        std::cout<<"AUTHORED_LOOK_OK mail=retarget+hold+120+clear sofa=remote+no-stock peep=remote+reset\n";
+        h=open("level_peep");
+        const auto phone=Point{2895,270}; // room1 offset + phone placement + authored hit region
+        assert(h->worldPointerTarget(phone).object=="kit/binoculars");
+        assert(dispatchWorldPointer(t,*h,phone).result==Result::action);
+        for(unsigned n=0;n<1000 && t.activeLookDescription().empty();++n)tick(t,1);
+        assert(t.activeLookDescription()=="kit/binoculars" && t.actor()->room()=="room1");
+        assert(dispatchWorldPointer(t,*h,localFloor(t,*h,80),{},WorldButton::right).result==Result::walk);
+        assert(!t.lookCommandPending() && t.actor()->target());
+        tick(t,1);
+        assert(t.playerSneaking());
+        std::cout<<"AUTHORED_LOOK_OK mail=retarget+invalid-preserves+valid-dismisses sofa=remote peep=phone+right-walk\n";
     }
     auto m=bind("level_peep");
     assert(m->worldPointerTarget({-1,200}).status==Status::none);

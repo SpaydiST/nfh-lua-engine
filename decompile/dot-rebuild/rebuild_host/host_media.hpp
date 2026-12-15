@@ -16,6 +16,11 @@ public:
         std::string* bindError=nullptr);
     std::optional<scene_media::PlaybackUpdate> synchronize(std::optional<scene_media::Alpha> alpha={});
     std::optional<scene_media::PlaybackPass> draw(const scene_media::PlaybackDraw&);
+    std::optional<scene_media::PointI> worldTextOrigin(std::string_view speaker,
+        scene_media::PointI adjustment) const noexcept {
+        if(!boundTo(run_))return {};
+        return playback_.text_origin(speaker,adjustment);
+    }
     struct PointerTarget {
         enum class Status { unavailable, none, floor, object, ambiguous };
         Status status;

@@ -45,6 +45,12 @@ MediaPlayback::MediaPlayback(SceneDrawCatalog catalog,
             nfh84::assets::ArchiveNames sounds,PlaybackLimits limits)
     :catalog_(std::move(catalog)),sounds_(std::move(sounds)),limits_(limits) {}
 
+std::optional<PointI> MediaPlayback::text_origin(std::string_view instance,PointI adjustment) const noexcept {
+    const auto it=indices_.find(instance);
+    if(it==indices_.end())return {};
+    return catalog_.text_origin(borrowed(entries_[it->second].live),adjustment);
+}
+
 void MediaPlayback::cacheTexturesFrom(const bnd::Archive* mounted,std::size_t maxPixels,
                                       std::size_t maxMembers) noexcept {
     cachedTextures_.clear();

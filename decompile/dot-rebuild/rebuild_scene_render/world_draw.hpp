@@ -87,6 +87,8 @@ public:
                   PointI target_adjustment) const;
     // Authored pointer regions are independent of frame dimensions and image alpha.
     bool hit_region(const DrawSubject&,std::string_view clip,PointI room_local) const noexcept;
+    // A text region belongs to the GFX definition, not to an animation frame.
+    std::optional<PointI> text_origin(const DrawSubject&,PointI target_adjustment) const noexcept;
     // A cached world backdrop must not suppress a frame change or a cue.
     bool is_static_loop(std::string_view object,std::string_view clip) const noexcept;
 private:
@@ -97,6 +99,7 @@ private:
         std::map<std::string,GraphicDefinition,std::less<>> definitions;
         AnimationMedia animation;
         std::map<std::string,std::vector<Region>,std::less<>> regions;
+        std::map<std::string,PointI,std::less<>> textRegions;
         nfh84::assets::NativeGfxIndex offsets;
     };
     struct Selection {
