@@ -65,7 +65,8 @@ class SceneDrawCatalog;
 class DrawableClock {
 public:
     SelectionError activate(const SceneDrawCatalog&, std::string_view object,
-                            std::optional<std::string_view> clip, std::int32_t first);
+                            std::optional<std::string_view> clip, std::int32_t first,
+                            bool reverse_door_enter=false);
     FrameEntry render_pass(bool advance);
     FrameEntry current() const;
 private:

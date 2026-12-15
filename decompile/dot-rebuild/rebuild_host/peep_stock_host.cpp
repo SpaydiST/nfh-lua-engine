@@ -424,7 +424,7 @@ ptick::WorldTick::ActorRef PeepStockHost::schedule(){
     if(!script_.expired())return {};
     auto character=std::make_shared<ptick::TickActor>(actorId());
     auto job=std::make_shared<psn::StockPeepJob>(actorId(),observations(),
-        [this](const auto& req){return resolve(req);},psn::StockPeepJob::PublishTopic{},
+        [this](const auto& req){return resolve(req);},[this](std::string_view topic){topic_=topic;},
         [this]{return psn::buildGlueReactionBatch(actorId(),*this,scorer_);},
         [this]{return psn::buildFartbagReactionBatch(actorId(),*this,sofa_,scorer_);},
         [this]{return activeObject("lir/sofa");},

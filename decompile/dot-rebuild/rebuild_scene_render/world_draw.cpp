@@ -176,16 +176,36 @@ DrawPlan SceneDrawCatalog::plan(const DrawSubject& object,const FrozenFrame& fro
 }
 
 SelectionError DrawableClock::activate(const SceneDrawCatalog& scene,std::string_view object,
-        std::optional<std::string_view> clip,std::int32_t first) {
+        std::optional<std::string_view> clip,std::int32_t first,bool reverse_door_enter) {
     clock_.clear();
     object_.clear(); clip_.clear();
     if (!clip) return SelectionError::none;
     const auto selection=scene.track(object,*clip);
     if (selection.error!=SelectionError::none) return selection.error;
-    const auto status=clock_.activate(selection.scope->animation,*selection.definition->gfx,*clip,first);
+    const auto& gfx=*selection.definition->gfx;
+    const auto& media=selection.scope->animation;
+    // An early reverse mirrors the *longer* paired duration. Native
+    // 100298ec resets the shorter expired clip to frame zero; its baked
+    // character then reappears while the longer exit already shows Woody.
+    // Present the verified bare terminal frame instead, only on the
+    // exhausted reversed-enter track of an authored stock Woody door.
+    const auto* track=reverse_door_enter && *clip=="woody_enter" && first>0 &&
+        (gfx=="doorleft" || gfx=="doorright" || gfx=="doorback")
+        ?media.animations().find(gfx,*clip):nullptr;
+    const std::string_view terminal=gfx=="doorleft"?"w_enter_0024.tga":
+                                    gfx=="doorright"?"w_enter_0000.tga":"w_leave_0009.tga";
+    const std::size_t stockLength=gfx=="doorleft"?19u:gfx=="doorright"?16u:10u;
+    const bool settle=track && track->playback==asset::Playback::oneshot &&
+        track->frames.size()==stockLength && track->frames.back().gfx==terminal &&
+        static_cast<std::size_t>(first)>=stockLength;
+    if(settle)first=static_cast<std::int32_t>(track->frames.size()-1);
+    const auto status=clock_.activate(media,gfx,*clip,first);
     if (status==ActivationError::too_many_frames) return SelectionError::too_many_frames;
     if (status!=ActivationError::none) return SelectionError::no_animation;
     object_=object; clip_=*clip;
+    // Preselect it now, including repaint-only draws. This sample is
+    // intentionally silent; the exhausted action has no frame to replay.
+    if(settle)(void)clock_.render_pass(true);
     return SelectionError::none;
 }
 

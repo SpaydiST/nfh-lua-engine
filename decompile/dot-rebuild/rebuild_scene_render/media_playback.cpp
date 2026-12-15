@@ -110,7 +110,8 @@ PlaybackUpdate MediaPlayback::update(std::vector<PlaybackSubject> snapshot,
                 continue;
             }
             const auto selected=target.clock.activate(catalog_,event.object,
-                event.clip?std::optional<std::string_view>(*event.clip):std::nullopt,event.first);
+                event.clip?std::optional<std::string_view>(*event.clip):std::nullopt,
+                event.first,event.reverse_door_enter);
             result.journal.push_back({selected==SelectionError::none?JournalStatus::applied:
                                       JournalStatus::unresolved_selection,selected});
         }

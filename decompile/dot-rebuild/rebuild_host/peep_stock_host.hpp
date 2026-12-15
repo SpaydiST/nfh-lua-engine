@@ -57,6 +57,7 @@ public:
         return true;
     }
     Observation observation() const;
+    std::string_view neighborTopic() const noexcept {return topic_;}
     std::vector<PeepSceneRecords::Record> drawRecords() const;
     std::optional<bool> activeObject(std::string_view name) const noexcept {
         const auto* record=records_.find(name);return record?std::optional{record->active}:std::nullopt;
@@ -154,6 +155,7 @@ private:
     pmw::OnceNear nearMicrowave_;
     std::uint32_t microwaveSafeChecks_=0,microwavePlanChecks_=0,microwaveDispatches_=0;
     bool actorBit4_=false;
+    std::string topic_;
     std::weak_ptr<psn::StockPeepJob> script_;
     std::vector<Row> log_;
     std::optional<b84::rebuild::PeepTerminal> terminal_;

@@ -47,9 +47,9 @@ int main(int argc,char** argv){
     const auto retarget=[&](HostMedia& h, Point pt,std::string_view item={},WorldButton b=WorldButton::left){
         return dispatchWorldPointer(s,h,pt,item,b).result;
     };
-    const auto localFloor=[&](const HostMedia& h,int apart){
-        const auto* room=s.data().observedRoom();
-        const auto from=s.actor()->actor()->location.position;
+    const auto localFloor=[&](const RunSession& run,const HostMedia& h,int apart){
+        const auto* room=run.data().observedRoom();
+        const auto from=run.actor()->actor()->location.position;
         for(const auto& region:room->floors)if(!region.wall.value_or(false)){
             for(int y=1;y<region.size.y;y+=29)for(int x=1;x<region.size.x;x+=19){
                 const Point p{room->offset.x+region.offset.x+x,room->offset.y+region.offset.y+y};
@@ -63,7 +63,7 @@ int main(int argc,char** argv){
     };
     {
         auto h=bind("level_mail");
-        const auto floor=localFloor(*h,135);
+        const auto floor=localFloor(s,*h,135);
         constexpr Point chest{985,517}, mailbox{1205,507}, fridge{1270,220};
         assert(h->worldPointerTarget(chest).object=="anc/ark" && h->worldPointerTarget(fridge).room=="kit");
         // Actor is already moving on an R approach. Unsupported releases
@@ -101,7 +101,7 @@ int main(int argc,char** argv){
     }
     {
         auto h=bind("level_sofa");
-        const auto floor=localFloor(*h,85);
+        const auto floor=localFloor(s,*h,85);
         assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
         tick(s,1);
         assert(s.playerSneaking() && s.actor()->target() && s.heldItem("egg")==0);
@@ -113,7 +113,7 @@ int main(int argc,char** argv){
     }
     {
         auto h=bind("level_peep");
-        const auto floor=localFloor(*h,66);
+        const auto floor=localFloor(s,*h,66);
         const auto start=s.actor()->actor()->location.position;
         assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
         tick(s,1);
@@ -125,6 +125,65 @@ int main(int argc,char** argv){
         assert((s.actor()->actor()->location.position==nfh::b84::routing::Point{757,420}));
     }
     std::cout<<"ACTIVE_RETARGET_OK local-floor/local-approach/remote-floor/remote-object, rejected-keeps-old, pace-reset\n";
+    {
+        // Use the same shipped resources and normal pointer path, with
+        // scoring/punishment disabled so the full authored wait can be
+        // observed independently of the neighbor's schedule.
+        RunSession t(data,false);
+        const auto open=[&](std::string stage){
+            assert(t.openStage(stage)==OpenStage::opened);
+            auto view=HostMedia::bind(t,data,graphics,sound);
+            assert(view && view->hasGraphicsArchive());
+            tick(t,stage=="level_peep"?33:56);
+            return view;
+        };
+        auto h=open("level_mail");
+        constexpr Point mailbox{1205,507},chest{985,517};
+        assert(h->worldPointerTarget(mailbox).object=="anc/mailbox");
+        auto command=dispatchWorldPointer(t,*h,mailbox,{},WorldButton::right);
+        assert(command.result==Result::action && t.lookCommandPending() && t.actor()->target() &&
+               t.activeLookDescription().empty() && !t.playerSneaking());
+        tick(t,1);
+        assert(t.playerSneaking());
+        // Retarget before the real Use child; no description or residual lock.
+        assert(dispatchWorldPointer(t,*h,chest).result==Result::action &&
+               t.arkCommandPending() && !t.lookCommandPending() && !t.playerSneaking());
+        assert(t.activeLookDescription().empty());
+        drain(t);
+        assert(t.heldItem("mousetrap")==1);
+        assert(dispatchWorldPointer(t,*h,mailbox).result==Result::action);
+        for(unsigned n=0;n<150 && t.activeLookDescription().empty();++n)tick(t,1);
+        const auto start=t.sceneFrame();
+        assert(t.activeLookDescription()=="anc/mailbox" && t.actor()->actor()->animation=="ms2");
+        assert(t.actor()->actor()->location.position==t.authoredReach("anc/mailbox","woody")->approach->contact);
+        const auto floor=localFloor(t,*h,80);
+        assert(dispatchWorldPointer(t,*h,floor).result==Result::walk); // held during active look
+        assert(!t.actor()->target());
+        tick(t,120);
+        assert(t.activeLookDescription()=="anc/mailbox" && !t.actor()->target());
+        tick(t,1);
+        assert(t.sceneFrame()==start+121 && !t.lookCommandPending() &&
+               t.activeLookDescription().empty() && t.actor()->target());
+        assert(t.heldItem("mousetrap")==1);
+        h=open("level_sofa");
+        constexpr Point microwave{917,215};
+        const auto hit=h->worldPointerTarget(microwave);
+        assert(hit.object=="kit/microwave" && hit.room=="kit" && t.actor()->room()=="anc");
+        assert(dispatchWorldPointer(t,*h,microwave,"egg").result==Result::no_action &&
+               !t.doorCommandPending());
+        assert(dispatchWorldPointer(t,*h,microwave).result==Result::action &&
+               t.doorCommandPending() && t.activeLookDescription().empty());
+        for(unsigned n=0;n<500 && t.activeLookDescription().empty();++n)tick(t,1);
+        assert(t.actor()->room()=="kit" && t.activeLookDescription()=="kit/microwave" && t.heldItem("egg")==0);
+        h=open("level_peep");
+        assert(t.activeLookDescription().empty() && !t.lookCommandPending());
+        constexpr Point peepSofa{670,310};
+        assert(h->worldPointerTarget(peepSofa).object=="lir/sofa");
+        assert(dispatchWorldPointer(t,*h,peepSofa).result==Result::action && t.doorCommandPending());
+        for(unsigned n=0;n<1000 && t.activeLookDescription().empty();++n)tick(t,1);
+        assert(t.actor()->room()=="lir" && t.activeLookDescription()=="lir/sofa");
+        std::cout<<"AUTHORED_LOOK_OK mail=retarget+hold+120+clear sofa=remote+no-stock peep=remote+reset\n";
+    }
     auto m=bind("level_peep");
     assert(m->worldPointerTarget({-1,200}).status==Status::none);
     assert(m->worldPointerTarget({3526,200}).status==Status::none);
@@ -280,6 +339,98 @@ int main(int argc,char** argv){
     auto reverseSofa=bind("level_sofa");
     reverse(*reverseSofa,{1170,339},{1100,600},"anc","anc/kit","kit/anc",25);
 
+    // Stock toilet pair uses unequal baked-Woody clips. At an immediate
+    // reverse, shared logical start 23 is greater than the short enter's
+    // 16 frames. Repainting must show the bare registered terminal frame,
+    // not rewind to frame 0 while the opposite long leave shows Woody.
+    const auto visualReverse=[&](HostMedia& h,bool turnTwice){
+        namespace sr=nfh::b84::scene_render;
+        const Point toilet{190,600},hall{510,600};
+        const auto floor=h.worldPointerTarget(toilet);
+        assert(floor.room=="toi" && floor.status==Status::floor);
+        assert(dispatchWorldPointer(s,h,toilet).result==Result::walk);
+        for(unsigned n=0;n<150 && !s.inDoorPair();++n)tick(s,1);
+        assert(s.inDoorPair() && !s.actor());
+        const auto sync=[&]{const auto loaded=h.synchronize(sr::Alpha::straight);assert(loaded && *loaded);};
+        std::vector<std::uint8_t> pixels(1428u*736u*4u);
+        sr::PlaybackDraw pass{true,{0,-104},{1428,736},
+            {pixels.data(),pixels.size(),0,1428*4},{0,0,1428,736}};
+        const auto frame=[](const sr::PlaybackPass& draw,std::string_view name)->const sr::PlaybackFrame& {
+            const auto v=std::find_if(draw.frames.begin(),draw.frames.end(),[&](const auto& f){return f.instance==name;});
+            assert(v!=draw.frames.end());
+            return *v;
+        };
+        sync();
+        const auto original=h.draw(pass);
+        assert(original && *original && frame(*original,"anc/toi").frame &&
+               frame(*original,"anc/toi").frame->clip=="woody_enter" && frame(*original,"anc/toi").frame->index==0);
+        const auto now=s.sceneFrame();
+        const auto last=s.activations().size();
+        assert(dispatchWorldPointer(s,h,hall).result==Result::walk);
+        assert(dispatchWorldPointer(s,h,hall,{},WorldButton::right).result==Result::walk);
+        tick(s,1);
+        assert(s.inDoorPair() && s.sceneFrame()==now+1);
+        assert(std::count_if(s.activations().begin()+last,s.activations().end(),[](const auto& a){
+            return a.reverseDoorEnter && a.packet.object==u"toi/anc" &&
+                   a.packet.animation==u"woody_enter" && a.packet.frame==23;
+        })==1);
+        sync();
+        pass.advance=false;
+        for(bool advance:{false,true,false}){
+            pass.advance=advance;
+            const auto picture=h.draw(pass);
+            assert(picture && *picture);
+            const auto& shortEnter=frame(*picture,"toi/anc");
+            const auto& longLeave=frame(*picture,"anc/toi");
+            const auto& woody=frame(*picture,"woody");
+            assert(shortEnter.frame && shortEnter.frame->clip=="woody_enter" && shortEnter.frame->index==15);
+            assert(shortEnter.queued && shortEnter.media==sr::MediaError::none && shortEnter.member=="doorright/w_enter_0000.tga");
+            assert(!shortEnter.progressed && longLeave.frame && longLeave.frame->clip=="woody_leave" && longLeave.queued);
+            if(advance)assert(longLeave.frame->index==23 && longLeave.member=="doorleft/w_enter_0001.tga");
+            assert(woody.binding==sr::DrawBindError::roomless && !woody.queued && !woody.frame);
+            assert(std::none_of(picture->cues.begin(),picture->cues.end(),[](const auto& cue){return cue.instance=="toi/anc";}));
+        }
+        // Without the explicit reverse tag, the native rewind stays exact.
+        const auto xml=s.data().levelData().read("generic/anims.xml");
+        const auto media=sr::AnimationMedia::parse(std::string(xml.begin(),xml.end()));
+        sr::AnimationClock native;
+        assert(native.activate(media,"doorright","woody_enter",23)==sr::ActivationError::none);
+        assert(!native.current().index && native.render_pass(true).index==0);
+        if(turnTwice){
+            const auto repeated=s.activations().size();
+            assert(dispatchWorldPointer(s,h,toilet).result==Result::walk);
+            tick(s,1);
+            assert(s.inDoorPair() && s.sceneFrame()==now+2);
+            assert(std::count_if(s.activations().begin()+repeated,s.activations().end(),[](const auto& a){
+                return a.reverseDoorEnter && a.packet.object==u"anc/toi" && a.packet.frame==0;
+            })==1);
+            sync();
+            pass.advance=true;
+            const auto undo=h.draw(pass);
+            assert(undo && *undo && !frame(*undo,"woody").queued);
+            assert(frame(*undo,"anc/toi").frame->index==0 && frame(*undo,"toi/anc").frame->index==0);
+        }else{
+            tick(s,1);
+            sync();
+            pass.advance=true;
+            const auto follow=h.draw(pass);
+            assert(follow && *follow);
+            const auto& quiet=frame(*follow,"toi/anc");
+            const auto& visible=frame(*follow,"anc/toi");
+            assert(quiet.frame && quiet.frame->index==15 && quiet.member=="doorright/w_enter_0000.tga");
+            assert(quiet.queued && !quiet.progressed && visible.frame && visible.frame->index==24);
+            assert(!frame(*follow,"woody").queued);
+        }
+        drain(s);
+        assert(s.actor()->room()==(turnTwice?"toi":"anc") && !s.doorBusy("anc/toi") && !s.doorBusy("toi/anc"));
+        assert(std::count_if(s.trace().begin(),s.trace().end(),
+            [](const auto& r){return r.kind==TraceKind::door_committed;})==1);
+    };
+    auto visualMail=bind("level_mail");
+    visualReverse(*visualMail,false);
+    auto visualSofa=bind("level_sofa");
+    visualReverse(*visualSofa,true);
+
     m=bind("level_peep");
     // The buffered object is selected while there is no visible Woody.
     // The ordinary real-world route starts from the committed door exit.
@@ -379,5 +530,5 @@ int main(int argc,char** argv){
     assert(s.doorBusy("anc/kit") && s.doorBusy("kit/anc"));
     assert(std::none_of(s.trace().begin(),s.trace().end(),
         [](const auto& t){return t.kind==TraceKind::door_pair_started;}));
-    std::cout<<"WORLD_POINTER_OK multi-hop=4 take=347 combine=1 floor=sneak wall=room-only rebind=1 mouse+arrow=1 remote-fridge=mail,sofa door-buffer=1 native-reverse=peep,mail,sofa approach-cancel=peep,pie\n";
+    std::cout<<"WORLD_POINTER_OK multi-hop=4 take=347 combine=1 floor=sneak wall=room-only rebind=1 mouse+arrow=1 remote-fridge=mail,sofa door-buffer=1 native-reverse=peep,mail,sofa approach-cancel=peep,pie visual-fast-reverse=mail,sofa\n";
 }

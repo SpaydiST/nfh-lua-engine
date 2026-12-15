@@ -25,7 +25,7 @@
 namespace nfh::rebuild {
 enum class TraceKind { stage_open, path_request, walk_update, door_pair_started, door_committed,
                        ark_open_started, ark_take_started, ark_surprise_started, ark_transfer, ark_finished,
-                       combine_started, combine_committed };
+                       combine_started, combine_committed, look_started, look_finished };
 struct TraceRow {
     TraceKind kind;
     std::uint64_t update;
@@ -36,6 +36,7 @@ struct SceneActivation {
     std::uint32_t logicFrame;
     door_timing::AnimationActivation packet;
     std::uint64_t incarnation;
+    bool reverseDoorEnter=false; // Presentation-only treatment of an exhausted short clip.
 };
 struct SceneSoundRequest {
     std::uint32_t logicFrame;
@@ -110,6 +111,10 @@ public:
     bool useClassicContainer(std::string_view target);
     bool useNamedHideout();
     b84::motion::HidePhase hidePhase() const noexcept {return hideState_.phase();}
+    bool lookCommandPending() const noexcept {return look_.has_value();}
+    std::string_view activeLookDescription() const noexcept {
+        return look_ && look_->visible && !terminalReport()?look_->contact.object:std::string_view{};
+    }
     bool hideCommandPending() const noexcept {return hideJob_.has_value();}
     bool arkCommandPending() const noexcept { return arkJob_.has_value()||classicBox_.has_value(); }
     int heldItem(std::string_view key) const noexcept;
@@ -127,6 +132,12 @@ public:
     }
     std::optional<SofaStockHost::Observation> sofaNeighbor() const {
         return sofaStock_?std::optional{sofaStock_->observation()}:std::nullopt;
+    }
+    std::string neighborTopic() const {
+        if(stock_)return std::string(stock_->neighborTopic());
+        if(mailStock_)return std::string(mailStock_->neighborTopic());
+        if(sofaStock_)return std::string(sofaStock_->observation().topic);
+        return {}; // The diagnostic Pie script does not use this HUD.
     }
     std::optional<bool> activeSofaObject(std::string_view name) const {
         const auto record=sofaStock_?sofaStock_->object(name):std::nullopt;
@@ -214,7 +225,17 @@ private:
         FloorPace pace;
         bool reverse=false;
     };
-    std::optional<DoorPointer> doorPointer_;
+    std::optional<DoorPointer> doorPointer_,lookPointer_;
+    struct LookState {
+        b84::motion::AuthoredApproach contact;
+        door_timing::ResolvedAction definition;
+        std::uint64_t incarnation;
+        bool childQueued=false,visible=false;
+    };
+    std::optional<LookState> look_;
+    std::optional<LookState> prepareLook(std::string_view room,std::string_view target,
+                                        std::uint64_t incarnation) const;
+    bool queueLook(std::string_view target,std::uint64_t incarnation,FloorPace pace);
     void continuePointerRoute();
     bool replacePointerWalk(const std::function<bool()>& submit);
     struct OpenProbe {};
@@ -318,7 +339,7 @@ private:
     std::optional<b84::motion::HideActorLive> hideActor_;
     std::optional<HideJobState> hideJob_;
     std::optional<InstalledBinoculars> installed_;
-    bool commandPending() const noexcept { return door_ || arkJob_ || classicBox_ || combineJob_ || classicInstall_ ||
+    bool commandPending() const noexcept { return look_ || door_ || arkJob_ || classicBox_ || combineJob_ || classicInstall_ ||
         hideJob_ || hidePhase()!=b84::motion::HidePhase::free || terminalReport(); }
     // World queue must be destroyed before its callbacks, ledger and leases.
     std::optional<b84::rebuild::ShowcaseCampaign> classicCampaign_;

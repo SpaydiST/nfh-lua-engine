@@ -137,6 +137,10 @@ public:
         std::memcpy(bits_,pixels.data(),pixels.size());
         return dc_;
     }
+    void copyTo(std::vector<std::uint8_t>& pixels)const{
+        GdiFlush();
+        std::memcpy(pixels.data(),bits_,pixels.size());
+    }
 };
 struct View {
     PresentationBuffer presentation;
@@ -157,6 +161,7 @@ struct View {
     std::unique_ptr<nfh::rebuild::HostMedia> media;
     static constexpr int canvasWidth=ui::width, canvasHeight=ui::worldHeight;
     std::vector<std::uint8_t> bgra;
+    std::optional<ui::Point> woodyOrigin;
     bool scenePixels=false;
     std::size_t decodedCues=0;
     nfh::b84::audio::WorldMusic worldMusic;
@@ -227,6 +232,7 @@ void advanceWorldMusic(View& v) {
 }
 void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,bool cameraOnly=false) {
     v.scenePixels=false;
+    v.woodyOrigin.reset();
     if(!v.media || !v.media->boundTo(*v.session))return;
     if(advance)drainSceneEvents(v);
     if(advance && v.screen && !v.diagnostics && v.ui.page==ui::Page::play)advanceWorldMusic(v);
@@ -255,6 +261,10 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,boo
         {0,0,View::canvasWidth,View::canvasHeight}};
     const auto composed=v.media->draw(pass);
     if(!composed || !*composed)return;
+    for(const auto& f:composed->frames)if(f.instance=="woody" && f.queued && f.origin){
+        v.woodyOrigin=ui::Point{f.origin->x,f.origin->y};
+        break;
+    }
     v.scenePixels=v.media->hasHouseBackground() ||
         std::any_of(v.bgra.begin(),v.bgra.end(),[](auto n){return n!=24;});
     v.audio.retire();
@@ -269,6 +279,7 @@ void bindLiveMedia(View& v) {
     v.media.reset();
     v.playbackSynced=false;
     v.bgra.clear();
+    v.woodyOrigin.reset();
     v.scenePixels=false;
     v.decodedCues=0;
     v.camera={};
@@ -684,6 +695,32 @@ void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) 
         if(fit)break;
     }
 }
+int worldSpeechGlyphs(HDC dc,const ui::Label& l,BYTE charset,bool measure) {
+    // Use the same authored face/size and flags on both passes. Do not
+    // shrink or ellipsize a localized line the way button captions do.
+    const auto face=wide(l.family), text=wide(l.text);
+    const auto font=CreateFontW(-l.size,0,0,0,l.bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
+        charset,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face.c_str());
+    if(!font)return 0;
+    const auto old=SelectObject(dc,font);
+    if(!old || old==HGDI_ERROR){DeleteObject(font);return 0;}
+    RECT box{l.bounds.x,l.bounds.y,l.bounds.x+l.bounds.w,l.bounds.y+l.bounds.h};
+    const auto saved=measure?0:SaveDC(dc);
+    int h=0;
+    if(measure || saved) {
+        if(!measure){
+            IntersectClipRect(dc,0,0,ui::width,ui::worldHeight);
+            SetBkMode(dc,TRANSPARENT);
+            SetTextColor(dc,RGB(0,0,0));
+        }
+        h=DrawTextW(dc,text.c_str(),-1,&box,DT_CENTER|DT_WORDBREAK|DT_NOPREFIX|
+                   (measure?DT_CALCRECT:0));
+        if(saved)RestoreDC(dc,saved);
+    }
+    SelectObject(dc,old);
+    DeleteObject(font);
+    return h;
+}
 nfh::rebuild::DiagnosticViewport presentationArea(RECT client,const View& v) noexcept {
     return ui::fit(client.right,client.bottom,v.display==ui::Presentation::borderless);
 }
@@ -705,7 +742,20 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
                         model.hoverWorld=v.media->worldPointerTarget(*world,!v.ui.selectedItem.empty());
         } catch(const std::exception&) { /* A hover lookup cannot break drawing. */ }
     }
-    const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),model,v.bgra);
+    ui::SpeechText speech;
+    if(v.ui.page==ui::Page::play && v.scenePixels && v.woodyOrigin) {
+        model.lookTarget=v.session->activeLookDescription();
+        model.lookAnchor=v.woodyOrigin;
+        if(!model.lookTarget.empty()) {
+            speech.measure=[&](const ui::Label& l){return worldSpeechGlyphs(dc,l,v.fonts.charset(),true);};
+            speech.paint=[&](auto& world,const ui::Label& l) {
+                const auto canvas=v.presentation.copyFrom(dc,world);
+                (void)worldSpeechGlyphs(canvas,l,v.fonts.charset(),false);
+                v.presentation.copyTo(world);
+            };
+        }
+    }
+    const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),model,v.bgra,speech);
     v.paintedPage=v.ui.page;
     const auto buffer=v.presentation.copyFrom(dc,frame.pixels);
     SetBkMode(buffer,TRANSPARENT);

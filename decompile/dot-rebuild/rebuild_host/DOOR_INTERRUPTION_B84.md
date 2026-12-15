@@ -123,6 +123,30 @@ Across the three supplied levels, 34 directed placed links use paired
 durations with maxima 23, 24 or 25. No invisible/missing door was inferred
 from its name.
 
+## Immediate reversal: exhausted short presentation track
+
+The two door textures themselves contain Woody. The player's separate
+drawable remains roomless during the pair, so checking for a duplicated
+logical actor does not catch duplicated artwork.
+
+The shared reversal offset can already exceed the shorter enter clip. For
+Mail/Sofa `anc/toi → toi/anc`, an immediate reverse supplies offset 23;
+the mirrored doorright enter has 16 frames, while doorleft leave has 25.
+GFXEngine's `1002a054–1002a05a → 100298c0–100298fa` subtracts one and
+sets the invalid cursor to −1, so ordinary advancing playback restarts
+that shorter track at its first picture. In the reconstructed host this
+can briefly show the actor baked into each door.
+
+For the known exhausted reversed-enter tracks only, the renderer samples
+the authored bare terminal frame immediately, without entering its cue.
+The guarded tracks are doorright (16, `w_enter_0000.tga`), doorleft (19,
+`w_enter_0024.tga`), and doorback (10, `w_leave_0009.tga`). Counts, one-shot
+type and exact terminal image must match; ordinary and unknown tracks keep
+native rewind semantics. The reverse action's logical offset and wait,
+object restore, leases, and later commit are unchanged. This narrow
+presentation safeguard is intentionally not a claim about a fixed
+native renderer.
+
 ## Ported reciprocal quiet-pair slice
 
 The normal world release uses roomless classification while the handoff is

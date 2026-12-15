@@ -164,7 +164,12 @@ void RunSession::captureAnimation(const jt::AnimationActivation& packet){
     const auto* pieRecord=pieRecords_?pieRecords_->find(narrow):nullptr;
     const auto version=stock_?stock_->generation(narrow):mailStock_?mailStock_->generation(narrow):
                        sofaStock_?sofaStock_->generation(narrow):pieRecord?pieRecord->incarnation:0;
-    activations_.push_back({walkWorld_.frame(),packet,version});
+    // 474af0 sends one shared logical offset for the pair. Mark only the
+    // reciprocal departure's enter packet; the renderer will check its
+    // exact authored length and bare terminal frame.
+    const bool reverseEnter=door_ && door_->reversing && packet.frame==door_->startOffset &&
+        narrow==door_->leg.departure.name && packet.animation==jt::Name{u"woody_enter"};
+    activations_.push_back({walkWorld_.frame(),packet,version,reverseEnter});
 }
 void RunSession::captureAudio(std::optional<std::uint32_t> event,std::string_view file){
     if(audioRequests_.size()<2048 && (event.has_value()!=!file.empty()))
@@ -319,6 +324,8 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     ++sceneSerial_;
     pointerRoute_.reset();
     doorPointer_.reset();
+    lookPointer_.reset();
+    look_.reset();
     pendingIntro_=gate==IntroGate::waitForPresentation;
     interactionSneak_=false;
     introPacer_.reset();
@@ -666,17 +673,23 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
        inDoorPair() || hidePhase()!=b84::motion::HidePhase::free ||
        (arkJob_ && arkJob_->phase!=ArkJobState::Phase::approach) ||
        (classicBox_ && classicBox_->child) || (combineJob_ && combineJob_->started) ||
-       (classicInstall_ && classicInstall_->started) || (hideJob_ && hideJob_->started))
+       (classicInstall_ && classicInstall_->started) || (hideJob_ && hideJob_->started) ||
+       (look_ && look_->childQueued))
         return false;
     const auto approach=unsigned(arkJob_.has_value())+unsigned(classicBox_.has_value())+
                         unsigned(combineJob_.has_value())+unsigned(classicInstall_.has_value())+
-                        unsigned(hideJob_.has_value());
+                        unsigned(hideJob_.has_value())+unsigned(look_.has_value());
     const bool walking=bool(dynamic_cast<WalkJob*>(walker_->jobs.head().get()));
     if(door_){
         // Exact projected queue: optional approach leaf over the specific,
         // not-started RoomTransition; no child timing or foreign job.
         if(approach || door_->paired || !walker_->jobs.whole_interruptible(1,1+unsigned(walking)) ||
            !walker_->jobs.has_interruptible_prefix(door_->owner,unsigned(walking)))return false;
+    }else if(look_){
+        // A short first WalkStep may reach contact before its enclosing
+        // Approach is resumed. This still precedes the protected Use.
+        if(approach!=1 || doorPointer_ || pointerRoute_ ||
+           !walker_->jobs.whole_interruptible(1,1+unsigned(walking)))return false;
     }else if(!actor_->target() || doorPointer_ || pointerRoute_ || approach>1 ||
              !walking || !walker_->jobs.whole_interruptible(1,1+approach))return false;
 
@@ -695,6 +708,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     auto combine=std::exchange(combineJob_,std::nullopt);
     auto install=std::exchange(classicInstall_,std::nullopt);
     auto hide=std::exchange(hideJob_,std::nullopt);
+    auto look=std::exchange(look_,std::nullopt);
     auto door=std::exchange(door_,std::nullopt);
     auto route=std::exchange(pointerRoute_,std::nullopt);
     auto pending=std::exchange(doorPointer_,std::nullopt);
@@ -718,6 +732,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     combineJob_=std::move(combine);
     classicInstall_=std::move(install);
     hideJob_=std::move(hide);
+    look_=std::move(look);
     trace_.resize(traceSize);
     return false;
 }
@@ -746,6 +761,79 @@ bool RunSession::walkToInteraction(std::string_view object) {
     const auto reach=authoredReach(object,"woody");
     if(!reach || !reach->approach || !actor_->walkToContact(*reach->approach))return false;
     queueWalkJob();
+    append(TraceKind::path_request,actor_->target());
+    return true;
+}
+std::optional<RunSession::LookState> RunSession::prepareLook(std::string_view room,std::string_view target,
+                                                   std::uint64_t incarnation) const {
+    // 43f8cb ordinary UseObject case after container/door/hide flags.
+    // 4077a0 sends singleuse through Combine, not this receiver.
+    if(!bindings_ || (!stock_ && !mailStock_ && !sofaStock_) ||
+       hidePhase()!=b84::motion::HidePhase::free)return {};
+    const auto* def=bindings_->exactObject(target);
+    const auto* woody=bindings_->exactObject("woody");
+    if(!def || def->kind!=nfh84::assets::DefKind::object || !def->flags.empty() ||
+       !woody || woody->kind!=nfh84::assets::DefKind::actor)return {};
+    const auto reach=authoredReach(target,"woody");
+    if(!reach || !reach->approach || !reach->approach->named_offset || reach->approach->room!=room)return {};
+    const auto records=drawRecords();
+    if(std::count_if(records.begin(),records.end(),[&](const auto& r){
+        return r.active && r.name==target && r.room==room && r.point==reach->approach->anchor &&
+               r.incarnation==incarnation;
+    })!=1)return {};
+    // 4732d0 resolves this as Woody's own authored action, not an
+    // invented object's action or its localized HUD verb.
+    const auto* use=woody->uniqueAction("lookat","woody");
+    if(!use || !use->explicitTicks || *use->explicitTicks<0 || !use->actorBegin ||
+       use->actorAfter || use->objectBegin || use->objectAfter || use->behavior ||
+       use->behaviorActor || use->hasAlwaysAttribute || (use->noise && *use->noise!=0) ||
+       !bindings_->frame("woody",*use->actorBegin,0))return {};
+    jt::ResolvedAction action;
+    action.actor_begin=actorName(*use->actorBegin);
+    action.duration=*use->explicitTicks;
+    return LookState{*reach->approach,std::move(action),incarnation};
+}
+
+bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,FloorPace pace){
+    if(commandPending() || !actor_ || !actor_->actor() || !walker_ || walker_->jobs.size()!=0 ||
+       (pace==FloorPace::sneak && !actor_->canSneak()))return false;
+    const auto* room=host_.observedRoom();
+    if(!room || room->name!=actor_->room())return false;
+    auto ready=prepareLook(room->name,target,incarnation);
+    if(!ready)return false;
+    auto approach=std::make_shared<DoorContinuation>([this](jt::ActorJobQueue& q,jt::TimingHost&){
+        auto& current=*look_;
+        if(current.childQueued)return jt::Step::complete;
+        if(!actor_ || !actor_->actor() || actor_->room()!=current.contact.room ||
+           actor_->actor()->location.position!=current.contact.contact ||
+           !prepareLook(current.contact.room,current.contact.object,current.incarnation))
+            return jt::Step::complete;
+        // 473555: UseJob is queued non-immediately. Its flag byte is
+        // zero, so a newer pointer order waits while this use is live.
+        const jt::ResolvedUsePhase phase{{current.definition},std::nullopt};
+        auto use=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{0,2},
+            [this,phase](bool finishing){
+                auto& live=*look_;
+                if(finishing){
+                    live.visible=false;
+                    append(TraceKind::look_finished,live.contact.contact);
+                }else if(actor_ && actor_->setScheduledPose(std::string(
+                            live.definition.actor_begin->begin(),live.definition.actor_begin->end()))){
+                    live.visible=true;
+                    append(TraceKind::look_started,live.contact.contact);
+                }
+                return phase;
+            });
+        q.push(std::move(use));
+        current.childQueued=true;
+        return jt::Step::running;
+    });
+    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+    if(!actor_->walkToContact(ready->contact))return false;
+    look_=std::move(ready);
+    interactionSneak_=pace==FloorPace::sneak;
+    walker_->jobs.push(std::move(approach));
+    walker_->jobs.push(std::move(walk));
     append(TraceKind::path_request,actor_->target());
     return true;
 }
@@ -935,6 +1023,7 @@ void RunSession::continuePointerRoute(){
         if(found==records.end())return;
         if(const auto row=diagnosticClickAction(*this,route.object,route.item))
             (void)dispatchDiagnosticAction(*this,*row,route.pace);
+        else if(route.item.empty())(void)queueLook(route.object,route.incarnation,route.pace);
     }else if(route.floor){
         (void)clickWalk(*route.floor,route.pace);
     }
@@ -1330,6 +1419,8 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             // old actor continuations must not commit inventory or score.
             captureAudio(std::nullopt,terminalReport()->notice.musicCue);
             doorPointer_.reset();
+            lookPointer_.reset();
+            look_.reset();
             door_.reset();arkJob_.reset();classicBox_.reset();combineJob_.reset();
             classicInstall_.reset();hideJob_.reset();
         }
@@ -1400,10 +1491,17 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(combineJob_ && walker_->jobs.size()==0)combineJob_.reset();
     if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
+    if(look_ && walker_->jobs.size()==0){
+        look_.reset();
+        if(auto click=std::exchange(lookPointer_,std::nullopt);click && !terminalReport())
+            (void)WorldPointer::afterDoor(*this,*click);
+    }
+
     if(startup_pending_ && walker_->jobs.size()==0) finishVerifiedIntro();
     if(terminalReport()){
         pointerRoute_.reset();
         doorPointer_.reset();
+        lookPointer_.reset();
     }else if(doorFinished && doorPointer_){
         auto click=std::move(*doorPointer_);
         doorPointer_.reset();

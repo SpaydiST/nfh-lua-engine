@@ -64,6 +64,7 @@ public:
         gain_=value;
         if(live_)live_->output.setGain(gain_);
     }
+    bool healthy() const noexcept override {return live_ && !live_->output.done();}
     void stop() noexcept override {live_.reset();}
 };
 #endif
@@ -138,8 +139,16 @@ bool BackgroundMusic::start(MusicTrack track,const std::filesystem::path& data,
     const auto source=bnd::open_media(bnd::MediaRole::sound,data,overrideFile);
     return queue(track,source.get(),binding,paused);
 }
+void BackgroundMusic::retireFailedOutput() noexcept {
+    if(!accepted_ || sink_->healthy())return;
+    sink_->stop();
+    accepted_={};
+    state_=pending_?MusicState::loading:MusicState::output_error;
+}
+
 bool BackgroundMusic::accepted(MusicTrack track,std::uint32_t binding) {
     std::lock_guard<std::mutex> lock(device_);
+    retireFailedOutput();
     return accepted_==Key{track,music_member(track,binding)};
 }
 
@@ -148,8 +157,14 @@ bool BackgroundMusic::request(MusicMessage msg,const bnd::Archive* archive,std::
     const Key name{*msg.track,music_member(*msg.track,binding)};
     if(target_==name && pending_)return true;
     cancelDecode();
-    if(accepted_==name)return true;
-    return queue(*msg.track,archive,binding,!accepted_ || paused_,msg.transitionMs);
+    bool paused;
+    {
+        std::lock_guard<std::mutex> lock(device_);
+        retireFailedOutput();
+        if(accepted_==name)return true;
+        paused=!accepted_ || paused_;
+    }
+    return queue(*msg.track,archive,binding,paused,msg.transitionMs);
 }
 
 bool BackgroundMusic::queue(MusicTrack track,const bnd::Archive* archive,
@@ -194,6 +209,7 @@ void BackgroundMusic::prepare(bnd::Bytes bytes,MusicFrames frames,std::uint32_t 
     } catch (const std::exception&) {cue.reset();}
     std::lock_guard<std::mutex> lock(device_);
     if(cancel_)return;
+    retireFailedOutput();
     bool installed=false;
     if(cue) {
         try {
@@ -217,6 +233,7 @@ void BackgroundMusic::setGain(unsigned basisPoints) {
 
 bool BackgroundMusic::setPaused(bool paused) {
     std::lock_guard<std::mutex> lock(device_);
+    retireFailedOutput();
     const auto current=state();
     if (current!=MusicState::loading && current!=MusicState::playing && current!=MusicState::paused)
         return false;

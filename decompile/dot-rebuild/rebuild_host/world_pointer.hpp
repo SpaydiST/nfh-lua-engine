@@ -94,21 +94,24 @@ struct WorldPointer {
            s.pointerRoute_ || s.actor_->target())return rejected;
         const auto row=hit.status==Status::object?
             diagnosticRemoteClickAction(s,hit.room,hit.object,item):std::nullopt;
-        if(hit.status==Status::object && !row)return rejected;
+        const bool look=hit.status==Status::object && !row && item.empty() &&
+            s.prepareLook(hit.room,hit.object,hit.incarnation).has_value();
+        if(hit.status==Status::object && !row && !look)return rejected;
         if(hit.status!=Status::object && !item.empty())return rejected;
         RunSession::PointerRoute route;
         try {route.rooms=path(s,hit,*s.actor_);}catch(const std::exception&){return rejected;}
         if(route.rooms.empty())return rejected;
         route.pace=pace;
         if(hit.status==Status::floor)route.floor=Point{hit.local.x,0};
-        if(row){
-            route.object=row->target;
-            route.item=row->item;
+        if(row || look){
+            route.object=hit.object;
+            route.item=std::string(item);
             route.incarnation=hit.incarnation;
         }
         if(!s.routeToAdjacentRoom(route.rooms[1],pace))return rejected;
         s.pointerRoute_.emplace(std::move(route));
-        return row?DiagnosticPointerDispatch{Result::action,row->label}:
+        return row?DiagnosticPointerDispatch{Result::action,row->label}:look?
+                   DiagnosticPointerDispatch{Result::action,"Look at "+hit.object}:
                    DiagnosticPointerDispatch{Result::walk,{}};
     }
     // Build a value-only request from a release that already passed the
@@ -128,6 +131,8 @@ struct WorldPointer {
         if(kind==Deferred::Kind::object){
             const auto row=matchClickAction(DiagnosticActionQuery::collect(s,hit.room,true),hit.object,item);
             if(row)label=row->label;
+            else if(item.empty() && s.prepareLook(hit.room,hit.object,hit.incarnation))
+                label="Look at "+hit.object;
             else if(sameRoom && item.empty()){
                 const auto& rooms=s.data().active()->layout.rooms;
                 const auto room=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return r.name==hit.room;});
@@ -157,7 +162,11 @@ struct WorldPointer {
         // new camera position or a lower overlap at the release point.
         if(hit.status==Status::object){
             const auto row=diagnosticClickAction(s,hit.object,item);
-            if(row && dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
+            if(row){
+                if(dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
+            }else if(item.empty() && s.queueLook(hit.object,hit.incarnation,pace)){
+                return {Result::action,"Look at "+hit.object};
+            }
         }else if(hit.status==Status::floor && item.empty()){
             if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
         }else if(hit.status==Status::roomGoto && item.empty()){
@@ -171,7 +180,7 @@ struct WorldPointer {
     static DiagnosticPointerDispatch deliverWithRetarget(RunSession& s,const Hit& hit,
                                         std::string_view item,FloorPace pace){
         const auto* actor=s.actor();
-        if(!actor || (!actor->target() && !s.door_))return deliver(s,hit,item,pace);
+        if(!actor || (!actor->target() && !s.door_ && !s.look_))return deliver(s,hit,item,pace);
         DiagnosticPointerDispatch result{Result::no_action,{}};
         if(!s.replacePointerWalk([&]{
             result=deliver(s,hit,item,pace);
@@ -196,6 +205,20 @@ struct WorldPointer {
         return result==Result::walk || result==Result::action;
     }
 
+    // All three original world receivers keep one message when a
+    // protected queue prefix rejects priority 1. No UI/invalid pixel
+    // overwrites this scope, and for this branch no door may be held.
+    static DiagnosticPointerDispatch deferLook(RunSession& s,const Hit& hit,
+                                        std::string_view item,FloorPace pace){
+        const auto kind=hit.status==Status::object?Deferred::Kind::object:
+                        hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
+        if((!item.empty() && (kind!=Deferred::Kind::object || s.heldItem(item)<=0)) ||
+           (pace==FloorPace::sneak && !s.actor_->canSneak()))return {Result::no_action,{}};
+        s.lookPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
+            {hit.local.x,hit.local.y},hit.incarnation,pace});
+        return {kind==Deferred::Kind::object?Result::action:Result::walk,{}};
+    }
+
     static DiagnosticPointerDispatch dispatch(RunSession& s,const HostMedia& media,scene_media::PointI world,
                                                std::string_view item,WorldButton button){
         if(!media.boundTo(s))return {Result::unavailable,{}};
@@ -208,6 +231,7 @@ struct WorldPointer {
         case Status::floor:case Status::object:case Status::roomGoto:break;
         }
         const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
+        if(s.look_ && s.look_->childQueued)return deferLook(s,hit,item,pace);
         return s.inDoorPair()?defer(s,hit,item,pace):deliverWithRetarget(s,hit,item,pace);
     }
 };

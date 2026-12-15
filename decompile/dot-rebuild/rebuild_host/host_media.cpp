@@ -97,7 +97,8 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
         const auto name=ascii(*packet.object);
         const auto animation=packet.animation?ascii(*packet.animation):std::nullopt;
         if(!name || (packet.animation && !animation))return std::nullopt;
-        input.push_back({*name,*name,animation,packet.frame,journal[i].incarnation});
+        input.push_back({*name,*name,animation,packet.frame,journal[i].incarnation,
+                         journal[i].reverseDoorEnter});
     }
     auto applied=playback_.update(std::move(subjects),input);
     if(applied){

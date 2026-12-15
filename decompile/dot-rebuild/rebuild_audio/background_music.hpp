@@ -26,6 +26,8 @@ struct MusicBackend {
     virtual std::optional<Cue> decode(const bnd::Bytes&,const MusicFrames&,const std::atomic<bool>& cancel)=0;
     virtual bool loop(Cue&&,bool paused,std::uint32_t transitionMs)=0;
     virtual bool setPaused(bool paused) noexcept=0;
+    // A worker can lose its stream after an initially successful install.
+    virtual bool healthy() const noexcept {return true;}
     virtual void setGain(unsigned basisPoints) noexcept=0;
     virtual void stop() noexcept=0;
 };
@@ -58,6 +60,7 @@ private:
     bool queue(MusicTrack,const bnd::Archive*,std::uint32_t binding,bool paused,
                std::uint32_t transitionMs=0);
     bool setPaused(bool);
+    void retireFailedOutput() noexcept; // device_ must be held
     void prepare(bnd::Bytes bytes,MusicFrames frames,std::uint32_t transitionMs) noexcept;
     std::unique_ptr<MusicBackend> sink_;
     std::atomic<MusicState> state_{MusicState::stopped};

@@ -30,6 +30,8 @@ struct Probe final : MusicBackend {
     unsigned replacements=0,fade=0,gain=10000;
     void setGain(unsigned value) noexcept override {gain=value;}
     bool running=false,paused=false;
+    bool lost=false;
+    bool healthy() const noexcept override {return running && !lost;}
     std::optional<Cue> decode(const nfh::bnd::Bytes& data,const MusicFrames& frames,
                               const std::atomic<bool>& cancel) override {
         entered=true;
@@ -167,7 +169,18 @@ void world_requests(const nfh::bnd::Archive* mounted) {
     CHECK(request(T::fast));waitFor([&]{return p.entered.load();});
     CHECK(bed.request({{},500},mounted));
     CHECK(!bed.pending() && !p.running && p.stops==1 && p.cancels==2);
-    std::cout<<"WORLD_REQUEST_OK repeat=1 cancellation=1 failure_retry=1 pause=1 stop=1\n";
+    p.block=false;
+    CHECK(request(T::normal));
+    settled();
+    CHECK(p.running && bed.resume());
+    p.lost=true;
+    CHECK(!bed.resume() && bed.state()==MusicState::output_error && !p.running);
+    p.lost=false;
+    CHECK(request(T::normal));
+    settled();
+    CHECK(bed.accepted(T::normal) && p.paused && bed.resume());
+    bed.stop();
+    std::cout<<"WORLD_REQUEST_OK repeat=1 cancellation=1 failure_retry=1 pause=1 stop=1 stream_loss_retry=1\n";
 }
 
 void mapping() {
@@ -431,9 +444,30 @@ void exercise(const std::filesystem::path& data,const std::filesystem::path& sou
     CHECK(p.stops==p.starts && bus.state()==MusicState::stopped);
 }
 
-void hardware(const nfh::bnd::Archive* mounted) {
+void hardware(const std::filesystem::path& data,const nfh::bnd::Archive* mounted) {
     BackgroundMusic device;
 #ifdef _WIN32
+    const auto game=nfh::bnd::Archive::open(data/"gamedata.bnd");
+    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;};
+    EventAudio events;
+    const auto hits=events.drain(42,std::vector<Request>{{1,5u,{}}},game,mounted,true);
+    CHECK(hits.size()==1 && hits[0].pcm);
+    auto wav=std::make_shared<MusicBackend::Cue>(*hits[0].pcm);
+    auto& p=wav->pcm;
+    const auto stride=p.channels*(p.bits/8u);
+    p.frames=std::min<std::size_t>(p.frames,p.frames_per_second/2u);
+    p.sample_bytes=p.frames*stride;
+    wav->bytes.resize(p.sample_offset+p.sample_bytes);
+    WaveVoice effect;
+    CHECK(effect.play(std::move(wav)));
+    std::this_thread::sleep_for(100ms);
+    CHECK(effect.setPaused(true));
+    effect.setGain(0);
+    CHECK(effect.setPaused(false));
+    std::this_thread::sleep_for(100ms);
+    effect.setGain(10000);
+    waitFor([&]{return effect.done();});
+    std::cout<<"WinMM completed a real WAV through pause and live gain; audibility not measured\n";
     for(auto track:{MusicTrack::title,MusicTrack::menu,MusicTrack::normal,MusicTrack::fast,MusicTrack::slow}) {
         for(unsigned bank=0;bank<2;++bank) {
             if(bank && (track==MusicTrack::title || track==MusicTrack::menu)) continue;
@@ -442,7 +476,9 @@ void hardware(const nfh::bnd::Archive* mounted) {
             CHECK(device.resume() && device.state()==MusicState::playing);
             std::this_thread::sleep_for(300ms);
             CHECK(device.pause() && device.state()==MusicState::paused);
+            device.setGain(0);
             CHECK(device.resume());
+            device.setGain(6144);
         }
     }
     CHECK(device.request({MusicTrack::normal,500u},mounted));
@@ -454,6 +490,7 @@ void hardware(const nfh::bnd::Archive* mounted) {
     CHECK(device.state()==MusicState::stopped);
     std::cout<<"WinMM accepted seven streams and menu; audibility not measured\n";
 #else
+    (void)data;
     CHECK(!device.start(MusicTrack::title,mounted));
     CHECK(device.state()==MusicState::unavailable);
     throw std::runtime_error("device acceptance requires Windows");
@@ -480,7 +517,7 @@ int main(int argc,char** argv) try {
     std::cout<<"Background: 7 distinct frame chains, transition/pause/cancel/error tests with probe passed\n";
     if (argc==4) {
         CHECK(std::string(argv[3])=="device");
-        hardware(source.get());
+        hardware(argv[1],source.get());
     }
     return 0;
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

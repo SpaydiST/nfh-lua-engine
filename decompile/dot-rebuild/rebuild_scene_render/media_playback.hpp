@@ -27,6 +27,7 @@ struct PlaybackActivation {
     std::optional<std::string> clip; // Empty optional is the host's explicit clear, not a default pose.
     std::int32_t first = 0;
     std::uint64_t incarnation = 0;
+    bool reverse_door_enter = false;
 };
 
 enum class SnapshotError { none, limit, invalid_subject, duplicate_instance, allocation };

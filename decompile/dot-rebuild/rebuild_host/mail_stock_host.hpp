@@ -30,6 +30,7 @@ public:
     door_timing::Name animation(Id) const;
     void setAnimation(Id,const door_timing::Name&);
     Observation observation() const;
+    std::string_view neighborTopic() const noexcept {return topic_;}
     std::vector<PeepSceneRecords::Record> drawRecords() const;
     std::uint64_t generation(std::string_view name) const noexcept;
     const mail::Profile& profile() const noexcept {return profile_;}
@@ -75,6 +76,7 @@ private:
     b84::rebuild::ReactionScorer* campaignScorer_;
     Audio audio_;
     Animation visuals_;
+    std::string topic_;
     std::weak_ptr<mail::StockScript> script_;
     mail::OnceNear mum_{profile_,mail::SharedTrick::mum};
     mail::OnceNear microwave_{profile_,mail::SharedTrick::microwave};

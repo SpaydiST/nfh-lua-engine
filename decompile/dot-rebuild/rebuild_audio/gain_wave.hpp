@@ -87,23 +87,73 @@ struct GainPcm {
     }
 };
 
-#ifdef _WIN32
+// The mapper can reject low-rate/mono/8-bit assets on some endpoints.
+// Keep the original format whenever accepted. If it is rejected, resample
+// into the next common stereo PCM16 format, one device buffer at a time.
+struct DevicePcm {
+    GainPcm source;
+    unsigned rate=0;
+    bool convert=false;
+    std::size_t stride() const noexcept {return convert?4u:source.stride();}
+    std::uint64_t timeAt(std::uint64_t frame) const noexcept {
+        return frame*source.cue->pcm.frames_per_second;
+    }
+    std::uint64_t sourceFrame(std::uint64_t frame) const noexcept {
+        return convert?timeAt(frame)/rate:frame;
+    }
+    std::size_t render(std::uint64_t cursor,std::uint8_t* out,std::size_t bytes,
+                       unsigned gain) const noexcept {
+        if(!convert)return source.render(cursor,out,bytes,gain);
+        const auto& p=source.cue->pcm;
+        const auto level=static_cast<int>(std::min(gain,fullGain));
+        const auto frameBytes=source.stride();
+        const auto bridge=source.lead?source.lead->size()/frameBytes:0;
+        const auto sample=[&](std::uint64_t frame,unsigned channel){
+            const auto idx=(source.first+static_cast<std::size_t>(frame%p.frames))%p.frames;
+            const auto* at=frame<bridge?source.lead->data()+frame*frameBytes:
+                                     source.cue->bytes.data()+p.sample_offset+idx*frameBytes;
+            at+=std::min<unsigned>(channel,p.channels-1u)*(p.bits/8u);
+            if(p.bits==8)return (static_cast<int>(*at)-128)*256;
+            const int raw=at[0]+256*at[1];
+            return raw<32768?raw:raw-65536;
+        };
+        std::size_t count=0;
+        for(;count<bytes/4u;++count,out+=4){
+            const auto time=timeAt(cursor+count);
+            const auto i=time/rate;
+            if(!source.loop && i>=p.frames)break;
+            if(!level){std::memset(out,0,4);continue;}
+            const auto j=source.loop || i+1<p.frames?i+1:i;
+            const auto f=static_cast<int>(time%rate);
+            for(unsigned c=0;c<2;++c){
+                const int a=sample(i,c),b=sample(j,c);
+                const auto mixed=a+static_cast<int>(std::int64_t{b-a}*f/rate);
+                const auto v=static_cast<std::uint16_t>(mixed*level/10000);
+                out[c*2]=static_cast<std::uint8_t>(v);
+                out[c*2+1]=static_cast<std::uint8_t>(v>>8);
+            }
+        }
+        return count;
+    }
+};
+
+#if defined(_WIN32) || defined(NFH_AUDIO_TEST_WINMM)
 // CALLBACK_EVENT wakes our refill thread; no code runs on a WinMM callback.
 // UI controls and refill share one lock. Neither needs a scene or game lock.
 // Destruction joins the worker, resets all submitted buffers, then unprepares
 // the stationary headers before releasing the event or the source owner.
 class GainWave {
     struct Block {WAVEHDR header{}; bnd::Bytes bytes; unsigned gain=fullGain;};
-    std::array<Block,3> blocks_{};
+    std::array<Block,4> blocks_{};
     std::size_t prepared_=0,head_=0,queued_=0;
     HWAVEOUT device_{};
     HANDLE ready_{};
     std::thread refill_;
     std::mutex guard_;
     std::atomic<bool> closing_{false},ended_{false};
-    bool paused_=true,refresh_=false;
+    bool paused_=true,refresh_=false,pollOnly_=false;
     std::uint64_t base_=0,next_=0;
-    GainPcm source_;
+    DevicePcm pcm_;
     unsigned gain_=fullGain;
     std::optional<std::uint64_t> positionLocked() const noexcept {
         if(!device_)return {};
@@ -112,9 +162,9 @@ class GainWave {
         time.wType=TIME_SAMPLES;
         if(waveOutGetPosition(device_,&time,sizeof(time))!=MMSYSERR_NOERROR)return {};
         if(time.wType==TIME_SAMPLES)return base_+time.u.sample;
-        if(time.wType==TIME_BYTES)return base_+time.u.cb/source_.stride();
+        if(time.wType==TIME_BYTES)return base_+time.u.cb/pcm_.stride();
         if(time.wType==TIME_MS)
-            return base_+std::uint64_t{time.u.ms}*source_.cue->pcm.frames_per_second/1000u;
+            return base_+std::uint64_t{time.u.ms}*pcm_.rate/1000u;
         return {};
     }
     bool refillLocked() noexcept {
@@ -124,10 +174,10 @@ class GainWave {
         }
         while(queued_<blocks_.size()) {
             auto& block=blocks_[(head_+queued_)%blocks_.size()];
-            const auto frames=source_.render(next_,block.bytes.data(),block.bytes.size(),gain_);
+            const auto frames=pcm_.render(next_,block.bytes.data(),block.bytes.size(),gain_);
             if(!frames)break;
             block.gain=gain_;
-            block.header.dwBufferLength=static_cast<DWORD>(frames*source_.stride());
+            block.header.dwBufferLength=static_cast<DWORD>(frames*pcm_.stride());
             if(waveOutWrite(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR)return false;
             next_+=frames;
             ++queued_;
@@ -135,11 +185,17 @@ class GainWave {
         return queued_!=0;
     }
     void pump() noexcept {
+        DWORD waitMs=INFINITE;
         while(!closing_) {
-            if(WaitForSingleObject(ready_,INFINITE)!=WAIT_OBJECT_0){ended_=true;return;}
+            const auto result=WaitForSingleObject(ready_,waitMs);
+            if(result!=WAIT_OBJECT_0 && result!=WAIT_TIMEOUT){ended_=true;return;}
             std::lock_guard<std::mutex> lock(guard_);
             if(closing_)return;
             if(!paused_ && !refillLocked()){ended_=true;return;}
+            // Wake on real completions, but also check for coalesced/lost
+            // notifications before the queue drains. In the NULL path
+            // (old mapper behavior), poll returned headers instead.
+            waitMs=paused_?INFINITE:(pollOnly_?8u:20u);
         }
     }
 public:
@@ -159,26 +215,50 @@ public:
     }
     bool open(GainPcm source,unsigned gain,bool paused) {
         if(ready_ || !source.valid())return false;
-        source_=source;
+        pcm_={source,source.cue->pcm.frames_per_second,false};
         gain_=std::min(gain,fullGain);
+        ready_=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        if(!ready_)return false;
         WAVEFORMATEX fmt{};
         fmt.wFormatTag=WAVE_FORMAT_PCM;
-        fmt.nChannels=source.cue->pcm.channels;
-        fmt.wBitsPerSample=source.cue->pcm.bits;
-        fmt.nSamplesPerSec=source.cue->pcm.frames_per_second;
-        fmt.nBlockAlign=static_cast<WORD>(source.stride());
-        fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
-        ready_=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-        if(!ready_ || waveOutOpen(&device_,WAVE_MAPPER,&fmt,reinterpret_cast<DWORD_PTR>(ready_),
-               0,CALLBACK_EVENT)!=MMSYSERR_NOERROR || waveOutPause(device_)!=MMSYSERR_NOERROR)return false;
+        const auto openFormat=[&]{
+            fmt.nChannels=pcm_.convert?2u:source.cue->pcm.channels;
+            fmt.wBitsPerSample=pcm_.convert?16u:source.cue->pcm.bits;
+            fmt.nSamplesPerSec=pcm_.rate;
+            fmt.nBlockAlign=static_cast<WORD>(pcm_.stride());
+            fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
+            HWAVEOUT candidate{};
+            auto result=waveOutOpen(&candidate,WAVE_MAPPER,&fmt,reinterpret_cast<DWORD_PTR>(ready_),
+                                    0,CALLBACK_EVENT);
+            pollOnly_=false;
+            if(result==MMSYSERR_INVALFLAG || result==MMSYSERR_NOTSUPPORTED || result==MMSYSERR_INVALPARAM){
+                candidate=nullptr;
+                result=waveOutOpen(&candidate,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL);
+                pollOnly_=result==MMSYSERR_NOERROR;
+            }
+            if(result==MMSYSERR_NOERROR)device_=candidate;
+            return result;
+        };
+        auto result=openFormat();
+        if(result==WAVERR_BADFORMAT) {
+            for(const auto rate:{48000u,44100u}) {
+                const auto& p=source.cue->pcm;
+                if(p.frames_per_second==rate && p.channels==2 && p.bits==16)continue;
+                pcm_.rate=rate;pcm_.convert=true;
+                result=openFormat();
+                if(result!=WAVERR_BADFORMAT)break;
+            }
+        }
+        if(result!=MMSYSERR_NOERROR || waveOutPause(device_)!=MMSYSERR_NOERROR)return false;
         try {
             for(auto& block:blocks_) {
-                block.bytes.resize((fmt.nSamplesPerSec/100u)*fmt.nBlockAlign);
+                block.bytes.resize((fmt.nSamplesPerSec*15u/1000u)*fmt.nBlockAlign);
                 block.header.lpData=reinterpret_cast<LPSTR>(block.bytes.data());
                 block.header.dwBufferLength=static_cast<DWORD>(block.bytes.size());
                 if(waveOutPrepareHeader(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR)return false;
                 ++prepared_;
             }
+            ResetEvent(ready_);
             if(!refillLocked())return false;
             refill_=std::thread(&GainWave::pump,this);
         } catch(const std::exception&) {return false;}
@@ -187,7 +267,8 @@ public:
     bool done() const noexcept {return ended_;}
     std::optional<std::uint64_t> position() noexcept {
         std::lock_guard<std::mutex> lock(guard_);
-        return positionLocked();
+        if(const auto deviceFrame=positionLocked())return pcm_.sourceFrame(*deviceFrame);
+        return {};
     }
     void setGain(unsigned gain) noexcept {
         std::lock_guard<std::mutex> lock(guard_);
@@ -210,23 +291,30 @@ public:
         } else {
             if(refresh_) {
                 const auto frame=positionLocked();
-                if(!frame || waveOutReset(device_)!=MMSYSERR_NOERROR ||
-                   waveOutPause(device_)!=MMSYSERR_NOERROR)return false;
-                base_=next_=*frame;
-                head_=queued_=0;
-                if(!refillLocked())return false;
+                // Some drivers return an unsupported time type while paused.
+                // Keep their queued data; updated gain reaches the next refill.
+                if(frame && waveOutReset(device_)==MMSYSERR_NOERROR){
+                    if(waveOutPause(device_)!=MMSYSERR_NOERROR)return false;
+                    base_=next_=*frame;
+                    head_=queued_=0;
+                }
                 refresh_=false;
             }
+            // A completion can arrive after the pause-time scan. The worker
+            // may consume its event while paused, so resuming must reclaim
+            // returned buffers unconditionally, not wait for another WOM_DONE.
+            if(!refillLocked()){ended_=true;return false;}
             if(waveOutRestart(device_)!=MMSYSERR_NOERROR)return false;
         }
         paused_=pause;
+        SetEvent(ready_);
         return true;
     }
 };
 #endif
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(NFH_AUDIO_TEST_WINMM)
 namespace nfh::b84::audio {
 class WaveVoice {
     std::shared_ptr<const scene_render::PcmCue> cue_;

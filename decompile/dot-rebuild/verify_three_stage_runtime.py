@@ -30,6 +30,7 @@ CASES = {
     "engine_time_limit": "rebuild_host/test_real_engine_time_limit.cpp",
     "engine_caught": "rebuild_host/test_real_caught_presentation.cpp",
     "engine_camera": "rebuild_scene_render/test_scene_camera.cpp",
+    "engine_neighbor_icons": "rebuild_host/test_real_neighbor_icons.cpp",
     "engine_render_perf": "rebuild_host/bench_camera_render.cpp",
     "engine_focus": "rebuild_scene_render/test_camera_focus.cpp",
     "engine_audio": "rebuild_audio/test_event_audio.cpp",
@@ -166,10 +167,10 @@ def main():
                 params.append(str(run))
             subprocess.run(params, cwd=run, check=True)
             print(f"PASS portable {episode} episode", flush=True)
-            if episode == "engine_ui" and repacked_paths:
+            if episode in {"engine_ui", "engine_neighbor_icons"} and repacked_paths:
                 subprocess.run([str(exe), str(repacked_data), str(repacked_paths[0])],
                                cwd=run, check=True)
-                print("PASS portable shared engine UI with fresh media repack", flush=True)
+                print(f"PASS portable {episode} with fresh media repack", flush=True)
             if episode in EXPLICIT_MEDIA_CASES and args.pie_graphics:
                 other = scratch / f"{episode}-other-media-run"
                 other.mkdir()

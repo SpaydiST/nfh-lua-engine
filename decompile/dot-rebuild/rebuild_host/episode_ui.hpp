@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -283,6 +284,13 @@ struct State {
             selectedItem=selectedItem==hit.name?"":hit.name;
     }
 };
+// Render glyphs into the world plane before HUD sprites. The Windows host
+// supplies the matching device-font measure/draw pair, avoiding an independent
+// character-count estimate and keeping native clipping/layer order.
+struct SpeechText {
+    std::function<int(const Label&)> measure;
+    std::function<void(std::vector<std::uint8_t>&,const Label&)> paint;
+};
 struct Snapshot {
     std::string stage;
     const SceneBindings* bindings=nullptr;
@@ -290,6 +298,9 @@ struct Snapshot {
     std::string time="--:--",status,outcome;
     int points=0,tricks=0;
     HostMedia::WorldTarget hoverWorld{};
+    std::string neighborTopic;
+    std::string lookTarget;
+    std::optional<Point> lookAnchor;
 };
 
 inline std::string attr(const Node& n,std::string_view key) {
@@ -377,9 +388,9 @@ class Screen {
         cacheBytes_+=result.image.rgba.size();
         return images_.emplace(path,std::move(result.image)).first->second;
     }
-    Box stamp(const std::string& path,Point at) {
+    Box stamp(const std::string& path,Point at,std::optional<draw::RectI> clip={}) {
         const auto& image=picture(path);
-        draws_.push_back({sprites_.size(),draw::Bucket::zero,{at.x,at.y}});
+        draws_.push_back({sprites_.size(),draw::Bucket::zero,{at.x,at.y},clip});
         sprites_.push_back({{image.width,image.height},image.rgba.data(),image.rgba.size(),draw::Alpha::straight});
         return {at.x,at.y,image.width,image.height};
     }
@@ -442,6 +453,73 @@ class Screen {
         if(err!=draw::Error::none)throw std::runtime_error("Could not compose GUI");
         sprites_.clear();
         draws_.clear();
+    }
+    void actorSpeech(const Snapshot& run,const SpeechText& speech) {
+        if(!speech.measure || !speech.paint || run.lookTarget.empty() || !run.lookAnchor)return;
+        if(run.stage.empty()||run.stage.find_first_not_of(
+               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)return;
+        const auto anchor=*run.lookAnchor;
+        // A projected actor extent may be partially outside the viewport.
+        // Leave the native anchor there instead of clamping the tail.
+        if(anchor.x < -width || anchor.x >= width ||
+           anchor.y <= 0 || anchor.y >= worldHeight+height)return;
+        const std::string root="gui/ingame/textbubble_";
+        const std::array<std::string,4> paths{
+            root+"top.tga",root+"center.tga",root+"bottom.tga",root+"spitz.tga"};
+        std::array<int,4> heights{};
+        int artWidth=0;
+        Label textBlock{{}, "",0,0,Label::wrapCenter};
+        try {
+            const auto strings=run.stage+"/strings.xml";
+            // E:409110 loads generic strings first, then adds the level
+            // bundle to the same manager. Use the level description when
+            // supplied; a missing local key is not a missing bubble.
+            if(game_.contains(strings))textBlock.text=text(run.lookTarget,strings,"description");
+            if(textBlock.text.empty())textBlock.text=text(run.lookTarget,"generic/strings.xml","description");
+            if(textBlock.text.empty())return;
+            const auto& font=child(xml("fonts.xml","fonts"),"font","ingame_bubble");
+            textBlock.size=number(attr(font,"size"));
+            if(textBlock.size<10 || textBlock.size>96)return;
+            textBlock.family=attr(font,"file");
+            if(textBlock.family.empty())return;
+            textBlock.bold=attr(font,"bold")=="true";
+            textBlock.italic=attr(font,"slanted")=="true";
+            for(std::size_t n=0;n<paths.size();++n){
+                const auto& image=picture(paths[n]);
+                if(n==0)artWidth=image.width;
+                if(image.width!=artWidth || image.height<=0)return;
+                heights[n]=image.height;
+            }
+        } catch(const std::exception&) {
+            // A stripped mod can omit this resource without breaking scene paint.
+            return;
+        }
+        if(artWidth<=10)return;
+        // G:1002e136..1fb, loaded texture extents (stock widths 200;
+        // heights 21/4/21/24). The font's measurement box reserves 5 px
+        // per side, and the renderer rounds centre strips down.
+        textBlock.bounds={0,0,artWidth-10,400};
+        const int measured=speech.measure(textBlock);
+        if(measured<=0 || measured>textBlock.bounds.h)return;
+        const auto cap=heights[0]+heights[2];
+        const auto mid=heights[1];
+        const auto rows=std::max(0,(mid-cap+measured+20)/mid);
+        const auto body=cap+rows*mid;
+        const auto y=anchor.y-body-heights[3];
+        const draw::RectI clip{0,0,width,worldHeight};
+        if(y>=worldHeight || anchor.x+artWidth<=0)return;
+        int next=y;
+        const auto segment=[&](std::size_t n){
+            stamp(paths[n],{anchor.x,next},clip);
+            next+=heights[n];
+        };
+        segment(0);
+        for(int n=0;n<rows;++n)segment(1);
+        segment(2);
+        segment(3);
+        flushSprites();
+        textBlock.bounds={anchor.x+5,y+(body-measured)/2,artWidth-10,measured};
+        speech.paint(frame_.pixels,textBlock);
     }
     void episodeTitle(const State& s,const std::string& stage){
         // G:10011ee0 draws the 800x600 layer AFTER the scene and HUD,
@@ -885,7 +963,16 @@ class Screen {
         background("menucentertop");
         const auto& left=background("menuleft");
         button(left,s,"head_01",{Command::neighborPortrait});
-        background("menu_bubble");
+        const auto& bubble=background("menu_bubble");
+        // E:435e40 (+c0), G:10011410/1000ff60. Set the authored
+        // frame image, not its holder, and never turn it into a hit target.
+        if(run.bindings && !run.neighborTopic.empty())
+            if(const auto* def=run.bindings->cursorObject(run.neighborTopic);
+               def && def->kind==nfh84::assets::DefKind::icon && def->gfxKey &&
+               def->gfxKey->rfind("gui/bubbles/",0)==0) {
+                try {stamp(*def->gfxKey,origin(bubble,child(bubble,"frame","icon")));}
+                catch(const std::exception&) { /* Optional icon, keep the HUD if a mod omits it. */ }
+            }
         background("menuleft_bar");
         const auto& right=background("menuright");
         const auto& main=background("menu");
@@ -968,7 +1055,7 @@ public:
         } catch(const std::exception&) {return false;}
     }
     const Frame& render(const State& s,const Catalog& catalog,const Snapshot& run,
-                        const std::vector<std::uint8_t>& world) {
+                        const std::vector<std::uint8_t>& world,const SpeechText& speech={}) {
         sprites_.clear();draws_.clear();frame_.labels.clear();frame_.controls.clear();
         frame_.modal.reset();frame_.belowModal=0;
         frame_.theater.reset();frame_.theaterFrom=0;
@@ -1012,7 +1099,10 @@ public:
             hud(s,run);
             frame_.controls.clear();
             result(s,run);
-        } else hud(s,run);
+        } else {
+            actorSpeech(run,speech);
+            hud(s,run);
+        }
         if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
         flushSprites();
         return frame_;

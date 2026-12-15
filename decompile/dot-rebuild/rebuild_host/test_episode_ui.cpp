@@ -2,6 +2,7 @@
 #include "native_cursor.hpp"
 #include "episode_snapshot.hpp"
 #include "diagnostic_pointer.hpp"
+#include "world_pointer.hpp"
 #include "../rebuild_scene_render/scene_camera.hpp"
 #include "../rebuild_integration/campaign_catalog.hpp"
 #include <cassert>
@@ -65,6 +66,102 @@ void cursorMedia(const nfh::bnd::Archive& data,const SceneAssets& art){
     assert(world(&scope,Hit{S::none,{}},true)==Shape::arrow);
     assert(world(nullptr,Hit{S::object,{},"room3/room2"},false)==Shape::arrow);
     std::cout<<"CURSOR_MEDIA_OK 12 native sprites, alpha, HUD, four doors, hide/look/use and held precedence\n";
+}
+
+void textBubble(ui::Screen& screen,const ui::Catalog& catalog){
+    ui::State u;
+    u.change(Page::play);
+    ui::Snapshot run;
+    run.stage="level_mail";
+    const std::vector<std::uint8_t> world(ui::width*ui::worldHeight*4,84);
+    const auto bare=screen.render(u,catalog,run,world).pixels;
+    int measured=0,painted=0;
+    std::string expected="My neighbour often rummages through his letter box to find his bills.";
+    ui::Box glyph{};
+    const ui::SpeechText speech{
+        [&](const ui::Label& l){
+            assert(l.text==expected);
+            assert(l.family=="A.C.M.E. Secret Agent" && l.size==12 &&
+                   !l.bold && !l.italic && l.align==ui::Label::wrapCenter);
+            assert(l.bounds.w==190 && l.bounds.h==400);
+            ++measured;return 30;
+        },
+        [&](auto&,const ui::Label& l){glyph=l.bounds;++painted;}
+    };
+    run.lookTarget="anc/mailbox";
+    run.lookAnchor=ui::Point{410,250};
+    const auto active=screen.render(u,catalog,run,world,speech).pixels;
+    // 30px native text: 3 centre strips, height 21+3*4+21+24=78,
+    // a 12px vertical inset and 5px horizontal padding.
+    assert(measured==1 && painted==1 && glyph.x==415 && glyph.y==184 && glyph.w==190 && glyph.h==30);
+    assert(active!=bare);
+    const auto before=ui::width*4u*172u;
+    assert(std::equal(active.begin(),active.begin()+before,bare.begin()));
+    const auto after=ui::width*4u*250u;
+    assert(std::equal(active.begin()+after,active.end(),bare.begin()+after));
+    assert(screen.frame().hit({500,205}).command==Command::world);
+    // Edge clipping keeps the tail fixed, without moving the label into
+    // the field or letting speech affect the HUD or eat pointer presses.
+    run.lookAnchor=ui::Point{-32,34};
+    const auto cropped=screen.render(u,catalog,run,world,speech).pixels;
+    assert(cropped!=bare && painted==2 && glyph.x==-27 && glyph.y==-32);
+    run.lookTarget="kit/microwave"; // Generic strings, not defined by Mail.
+    expected="A microwave. I've heard that eggs explode when they are cooked in it.";
+    assert(screen.render(u,catalog,run,world,speech).pixels!=bare && painted==3);
+    run.lookTarget="missing/no_authored_description";
+    assert(screen.render(u,catalog,run,world,speech).pixels==bare && painted==3);
+    run.lookTarget.clear(); // End Use emits the empty packet.
+    assert(screen.render(u,catalog,run,world,speech).pixels==bare && painted==3);
+    std::cout<<"B84_WORLD_TEXT_BUBBLES_OK Mail/generic descriptions, font, 4-piece art, clip, missing/end\n";
+}
+void liveTextBubble(const std::filesystem::path& data,const std::filesystem::path& gfx,ui::Screen& screen){
+    RunSession s(data,false);
+    assert(s.openStage("level_mail")==OpenStage::opened);
+    auto media=HostMedia::bind(s,data,gfx);
+    assert(media && media->hasGraphicsArchive());
+    const auto ticks=[&](unsigned n){while(n--)s.advanceScene();};
+    ticks(56);
+    const auto r=dispatchWorldPointer(s,*media,{1205,507},{},WorldButton::right);
+    assert(r.result==DiagnosticPointerResult::action && s.activeLookDescription().empty());
+    for(unsigned n=0;n<150 && s.activeLookDescription().empty();++n)ticks(1);
+    assert(s.activeLookDescription()=="anc/mailbox");
+    const auto start=s.sceneFrame();
+    namespace draw=nfh::b84::scene_render;
+    std::vector<std::uint8_t> bgra(ui::width*ui::worldHeight*4,84);
+    ui::State u;
+    u.change(Page::play);
+    std::vector<ui::Box> captions;
+    const ui::SpeechText speech{
+        [](const ui::Label& l){assert(l.text.find("letter box")!=std::string::npos);return 30;},
+        [&](auto&,const ui::Label& l){captions.push_back(l.bounds);}
+    };
+    const auto paint=[&](draw::PointI adjustment,bool advance){
+        const auto bound=media->synchronize(draw::Alpha::straight);
+        assert(bound && *bound);
+        const auto p=media->draw({advance,adjustment,{ui::width,ui::worldHeight},
+            {bgra.data(),bgra.size(),0,ui::width*4},{0,0,ui::width,ui::worldHeight}});
+        assert(p && *p);
+        auto model=ui::snapshot(u,s,"");
+        const auto a=std::find_if(p->frames.begin(),p->frames.end(),[](const auto& f){
+            return f.instance=="woody" && f.queued && f.origin.has_value();
+        });
+        assert(a!=p->frames.end());
+        model.lookTarget=s.activeLookDescription();
+        model.lookAnchor=ui::Point{a->origin->x,a->origin->y};
+        screen.render(u,s.data().catalog(),model,bgra,speech);
+        return *model.lookAnchor;
+    };
+    const auto base=paint({-850,-200},true);
+    assert(captions.size()==1 && captions.back().x==base.x+5 && captions.back().y==base.y-66);
+    const auto moved=paint({-810,-190},false);
+    assert(captions.size()==2 && captions.back().x==moved.x+5 &&
+        captions.back().x-captions.front().x==40 && captions.back().y-captions.front().y==10);
+    assert(s.sceneFrame()==start); // Camera-only output cannot expire the bubble.
+    ticks(121); // Use exits and dispatches the same actor with no text.
+    assert(s.activeLookDescription().empty());
+    paint({-810,-190},true);
+    assert(captions.size()==2);
+    std::cout<<"B84_LOOK_TEXT_LIVE_OK right mouse -> stock Approach -> authored Use text -> pan -> close\n";
 }
 void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
     using Intro=ui::EpisodeIntro;
@@ -185,7 +282,13 @@ void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
         u.change(Page::play);
         (void)session.advanceScene();
         assert(session.sceneFrame()==3 && session.sceneTimers().elapsed==1);
-        assert(paint().pixels==under && paint().hit({764,500}).command==Command::pause);
+        assert(paint().hit({764,500}).command==Command::pause);
+        // This first enabled logic tick may now publish a real neighbor
+        // topic. Compare the static HUD chrome separately from the icon;
+        // test_real_neighbor_icons checks the live icon and its hit region.
+        auto restored=ui::snapshot(u,session,"");
+        restored.neighborTopic.clear();
+        assert(screen.render(u,catalog,restored,world).pixels==under);
         assert(std::count_if(session.soundRequests().begin(),session.soundRequests().end(),
           [](const auto& event){return event.exactMusic=="music/jingle_levelstart.mp3";})==1);
     }
@@ -781,6 +884,8 @@ int main(int argc,char** argv){
     const SceneAssets art(dir,argc==3?argv[2]:"");
     cursorMedia(bnd,art);
     ui::Screen screen(bnd,art);
+    textBubble(screen,catalog);
+    liveTextBubble(dir,argc==3?argv[2]:"",screen);
     launchBoundary(screen,catalog);
     confirmations(screen,catalog);
     ui::State state;
