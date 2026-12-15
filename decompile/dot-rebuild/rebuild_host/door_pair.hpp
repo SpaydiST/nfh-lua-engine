@@ -5,6 +5,16 @@
 namespace nfh::rebuild {
 namespace door_timing=b84::rebuild::timing;
 
+// 474e99..474ec3, a signed clamp after low-32-bit arithmetic.
+// Zero is the original unset effective-start sentinel.
+constexpr std::int32_t reversedDoorOffset(std::uint32_t effectiveStart,
+        std::uint32_t atFrame,std::int32_t reversedDuration) noexcept {
+    if(effectiveStart==0)return 0;
+    const auto signedOffset=door_timing::signed_bits(
+        effectiveStart-atFrame+static_cast<std::uint32_t>(reversedDuration)-1u);
+    return signedOffset<0?0:signedOffset;
+}
+
 inline std::optional<door_timing::ResolvedAction> bindQuietAction(const nfh84::assets::ActionDef& record,
         door_timing::EntityId id, std::optional<std::int32_t> verifiedAuto=std::nullopt) {
     const auto ticks=record.explicitTicks?record.explicitTicks:verifiedAuto;

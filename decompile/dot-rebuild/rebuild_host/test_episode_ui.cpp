@@ -112,18 +112,60 @@ void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
         assert(session.pollEpisodeIntro(serial,1250));
         u.intro.present(1250);u.change(Page::episodeIntro);
         assert(!session.pollEpisodeIntro(serial,1251));
+        // A live opening HUD is the underlying artwork, never the active
+        // control set. The title must shade all six panels, not just the
+        // upper 512 scene lines. A blank y=512..599 fails this comparison.
+        ui::State live;
+        live.change(Page::play);
+        const auto under=screen.render(live,catalog,ui::snapshot(live,session,""),world).pixels;
+        const auto checkHud=[&](const ui::Frame& frame){
+            assert(frame.controls.empty());
+            assert(frame.hit({20,550}).command==Command::none && frame.hit({764,500}).command==Command::none);
+            const auto& time=frame.labels[0];
+            assert(time.text=="--:--" && time.bounds.x==665 && time.bounds.y==491 && time.rgb==0x4e6c6b);
+            assert(time.family=="Blue Highway Condensed" && time.size==38 && time.bold);
+            const auto& bonus=frame.labels.at(frame.labels.size()-7);
+            assert(bonus.text=="0" && bonus.bounds.x==744 && bonus.bounds.y==567 && bonus.rgb==0x906111);
+            constexpr unsigned shade[]={0x21,0x23,0x22};
+            for(std::size_t n=ui::width*466u*4u;n<under.size();n+=4)
+                for(int c=0;c<3;++c)
+                    assert(frame.pixels[n+c]==(under[n+c]*127u+shade[c]*128u+127u)/255u);
+        };
         const auto& first=paint();
-        assert(first.controls.empty() && has(first,"presents") && first.labels.size()==6);
-        assert(first.labels[1].size==18 && first.labels[1].italic && first.labels[1].bold);
-        assert(first.labels[1].bounds.y==333 && first.labels[3].bounds.x==-800);
+        checkHud(first);
+        assert(first.labels.size()==10 && has(first,"presents") && first.labels[5].rgb==0xffffff);
+        assert(first.labels[1].text=="%" && first.labels[1].rgb==0x909190);
+        assert(first.labels[2].text=="0/4" && first.labels[2].rgb==0x898911);
+        assert(first.labels[5].size==18 && first.labels[5].italic && first.labels[5].bold);
+        assert(first.labels[5].bounds.y==333 && first.labels[7].bounds.x==-800);
         const auto firstPixels=first.pixels;
+        // The widget advances on GUI passes, never on a repaint. Equality
+        // does not toggle the blinking counter or release its queue.
+        const auto update=[&](unsigned now,bool show){
+            assert(!u.intro.acknowledge(serial,now,false));
+            const auto& f=paint();
+            checkHud(f);
+            assert(has(f,"0/4")==show && has(paint(),"0/4")==show);
+            assert(f.labels[1].text=="%" && f.labels[1].rgb==0x909190);
+        };
+        update(1266,false);
+        update(1433,false);
+        update(1434,true);
+        update(2250,false);
+        assert(u.intro.score.phase==ui::IntroScore::Phase::blink);
+        update(2251,false);
+        assert(u.intro.score.phase==ui::IntroScore::Phase::quotaPending);
         assert(!u.intro.acknowledge(serial,6750,false));
         const auto& title=paint();
-        assert(has(title,row.second) && title.controls.empty() && has(title,"in"));
-        assert(title.pixels!=firstPixels && title.labels[3].bounds.x==0 && title.labels[3].bounds.y==350);
-        assert(title.labels[2].bounds.x==4 && title.labels[2].bounds.y==356);
-        assert(title.labels[3].size==36 && title.labels[3].bold && !title.labels[3].italic);
-        assert(title.labels[3].family=="A.C.M.E. Secret Agent");
+        checkHud(title);
+        assert(title.labels.size()==11 && has(title,row.second) && has(title,"in"));
+        assert(title.labels[1].text=="0" && title.labels[1].rgb==0x536947);
+        assert(title.labels[2].text=="%" && title.labels[2].rgb==0x536947);
+        assert(title.labels[3].text=="0/4" && title.labels[3].rgb==0x898911);
+        assert(title.pixels!=firstPixels && title.labels[8].bounds.x==0 && title.labels[8].bounds.y==350);
+        assert(title.labels[7].bounds.x==4 && title.labels[7].bounds.y==356);
+        assert(title.labels[8].size==36 && title.labels[8].bold && !title.labels[8].italic);
+        assert(title.labels[8].family=="A.C.M.E. Secret Agent" && title.labels[8].rgb==0xffffff);
         (void)session.advanceScene();
         assert(session.sceneFrame()==1 && !session.acknowledgeEpisodeIntro(serial-1));
         assert(session.pollEpisodeIntro(serial,6750) && session.sceneFrame()==2);
@@ -139,13 +181,15 @@ void episodeIntro(const std::filesystem::path& data,ui::Screen& screen){
         assert(!u.intro.acknowledge(serial,9999,true));
         assert(session.acknowledgeEpisodeIntro(serial) && !session.episodeIntroPending());
         assert(!session.acknowledgeEpisodeIntro(serial) && !session.pollEpisodeIntro(serial,9999));
+        checkHud(paint());
         u.change(Page::play);
         (void)session.advanceScene();
         assert(session.sceneFrame()==3 && session.sceneTimers().elapsed==1);
+        assert(paint().pixels==under && paint().hit({764,500}).command==Command::pause);
         assert(std::count_if(session.soundRequests().begin(),session.soundRequests().end(),
           [](const auto& event){return event.exactMusic=="music/jingle_levelstart.mp3";})==1);
     }
-    std::cout<<"UI_INTRO_OK: real loader, three titles, animation, skip, gate, one-shot jingle\n";
+    std::cout<<"UI_INTRO_OK: loader, three titles, shaded inert HUD, restore, animation, skip, gate, one-shot jingle\n";
 }
 void displayOptions(){
     using ui::Presentation;
@@ -322,7 +366,7 @@ void confirmations(ui::Screen& screen,const ui::Catalog& catalog){
     assert(u.gate({Command::restart},run.stage,7).command==Command::restart && !u.confirmation);
     std::cout<<"UI_CONFIRM_OK authored prompt, hover, drag, modal capture, no, yes, stale scene and one-shot restart\n";
 }
-void preferences(ui::Screen& screen,const ui::Catalog& catalog){
+void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets& art){
     ui::Settings draft;
     assert(!draft.editing() && !draft.committed().masterMute && draft.committed().timeLimit);
     assert(!draft.apply() && !draft.toggleTimeLimit());
@@ -371,13 +415,77 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     assert(row("Overall Volume").bounds.x==410 && row("Overall Volume").bounds.y==249);
     assert(row("Cancel").bounds.w==137 && row("OK").bounds.h==24);
     std::cout<<"UI_TEXT_CELLS_OK authored option fonts, button sizes, ink overhang, 17px row\n";
-    assert(!has(original,"High Sound Quality") && !has(original,"Music Volume"));
+    assert(!has(original,"M: sound    T: time limit    Enter: apply    Esc: cancel"));
+    const auto exactLabel=[&](const char* value,int x,int y,int w,int h,unsigned rgb){
+        const auto& l=row(value);
+        assert(l.fitCell && l.size==14 && !l.bold && l.rgb==rgb);
+        assert(l.bounds.x==x && l.bounds.y==y && l.bounds.w==w && l.bounds.h==h);
+    };
+    exactLabel("Music Volume",410,287,237,44,0x4bff00u);
+    exactLabel("High Sound Quality",320,367,221,17,0x4bff00u);
+    exactLabel("Trick Camera",320,409,221,17,0x4bff00u);
+    exactLabel("Coloured Mouse Pointers",321,430,221,17,0x4bff00u);
+    exactLabel("Reset saved games",262,335,277,24,0x0b4a00u);
+    const auto background=art.sprite("gui/main/optionsback.tga");
+    assert(background && background.image.width==ui::width && background.image.height==ui::height);
+    const auto mountedPixel=[&](const char* path,int x,int y,int atX,int atY){
+        const auto decoded=art.sprite(path);
+        assert(decoded);
+        const auto& img=decoded.image;
+        const auto rgba=4u*(unsigned(y)*img.width+unsigned(x));
+        const auto bgra=4u*(unsigned(atY+y)*ui::width+unsigned(atX+x));
+        const unsigned alpha=img.rgba.at(rgba+3);
+        assert(alpha>=240);
+        for(unsigned i=0;i<3;++i){
+            const unsigned ink=img.rgba.at(rgba+i),back=background.image.rgba.at(bgra+i);
+            const auto rgb=alpha==255?ink:(ink*alpha+127u)/255u+(((256u-alpha)*back)>>8);
+            assert(rgb==original.pixels.at(bgra+2-i));
+        }
+    };
+    mountedPixel("gui/main/box_links.tga",110,150,0,281);
+    mountedPixel("gui/main/box_rechts.tga",110,150,543,281);
+    mountedPixel("gui/volume_norm.tga",35,30,295,252);
+    mountedPixel("gui/volume_norm.tga",35,30,295,290);
+    mountedPixel("gui/volume_dark.tga",75,30,295,290);
+    for(const auto point:{ui::Point{283,342},ui::Point{322,373},ui::Point{322,419},ui::Point{323,440}}){
+        const auto passive=original.hit(point);
+        assert(passive.command==Command::none && !passive.name.empty());
+        u.mouse.press(passive);
+        assert(!u.optionsCommand(u.mouse.release(passive).command));
+    }
+    assert(u.settings.preview().masterVolume==96 && u.settings.preview().musicVolume==64);
+    assert(original.hit({295,252}).command==Command::masterVolume);
+    assert(original.hit({399,287}).command==Command::masterVolume);
+    assert(original.hit({400,287}).command==Command::none);
+    assert(original.hit({295,290}).command==Command::musicVolume);
+    assert(original.volumeAt(Command::masterVolume,{295,252})==0);
+    assert(original.volumeAt(Command::musicVolume,{347,300})==50);
+    assert(original.volumeAt(Command::musicVolume,{398,300})==99);
+    assert(original.volumeAt(Command::musicVolume,{399,300})==100);
+    assert(original.volumeAt(Command::musicVolume,{-30,25})==0);
+    assert(original.volumeAt(Command::musicVolume,{600,425})==100);
+    assert(!original.volumeAt(Command::none,{347,300}));
+    click({257,293},Command::toggleMusicMute);
+    assert(u.settings.preview().musicMute && !u.settings.committed().musicMute);
+    const auto adjust=[&](Command bar,ui::Point at){
+        const auto volume=paint().volumeAt(bar,at);
+        assert(volume && u.optionsVolume(bar,*volume));
+    };
+    adjust(Command::musicVolume,{347,301});
+    assert(u.settings.preview().musicVolume==50 && !u.settings.preview().musicMute);
+    adjust(Command::masterVolume,{321,260});
+    assert(u.settings.preview().masterVolume==25 && u.settings.committed().masterVolume==96);
+    u.mouse.hot={Command::musicVolume};
+    assert(has(paint(),"Music volume."));
+    u.mouse.hot={Command::acceptOptions};
+    assert(has(paint(),"Save changed settings."));
+    u.mouse.hot={Command::cancelOptions};
+    assert(has(paint(),"Reject changed settings."));
     assert(original.hit({295,388}).command==Command::none);
     assert(original.hit({296,388}).command==Command::toggleTime);
     assert(original.hit({545,404}).command==Command::toggleTime);
     assert(original.hit({546,404}).command==Command::none);
     assert(original.hit({296,405}).command==Command::none);
-    assert(original.hit({257,293}).command==Command::none); // unsupported music
     assert(original.hit({283,342}).command==Command::none); // no reset
     assert(original.hit({322,419}).command==Command::none); // no trick camera
     u.mouse.hot={Command::toggleTime};
@@ -389,6 +497,8 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     assert(u.settings.committed().timeLimit && !u.settings.committed().masterMute);
     click({311,467},Command::cancelOptions);
     assert(u.page==Page::selection && has(paint(),"5:00"));
+    assert(u.settings.committed().masterVolume==96 && u.settings.committed().musicVolume==64);
+    assert(!u.settings.committed().musicMute && !u.optionsVolume(Command::musicVolume,0));
     assert(!u.settings.editing() && !u.settings.committed().masterMute);
     u.open();u.selectedItem="marker";u.first=1;
     assert(!u.optionsCommand(Command::options));
@@ -398,7 +508,10 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     assert(!u.optionsCommand(Command::options));
     click({298,389},Command::toggleTime);
     click({283,253},Command::toggleMute);
+    adjust(Command::musicVolume,{399,301});
+    click({257,293},Command::toggleMusicMute);
     click({412,460},Command::acceptOptions);
+    assert(u.settings.committed().musicVolume==100 && u.settings.committed().musicMute);
     assert(u.settings.committed().masterMute && !u.settings.committed().timeLimit);
     assert(u.page==Page::pause && u.startedWithLimit && has(paint(),"5:00"));
     assert(u.resume() && u.selectedItem=="marker" && u.first==1);
@@ -733,6 +846,26 @@ int main(int argc,char** argv){
     assert(hud.hit({165,540}).name=="mousetrap" && hud.hit({315,540}).name=="egg");
     assert(hud.hit({260,524}).command==Command::none && hud.hit({220,598}).command==Command::none);
     assert(has(hud,"3:53")&&has(hud,"42")&&has(hud,"2"));
+    using Tip=HostMedia::WorldTarget::Status;
+    run.status="No verified target here."; // Deliberately inject a developer notice.
+    assert(!has(paint(),run.status));
+    run.hoverWorld={Tip::object,"anc","anc/ark"};
+    assert(has(paint(),"Open chest of drawers"));
+    run.hoverWorld={Tip::roomGoto,"kit"};
+    assert(has(paint(),"Go to kitchen"));
+    run.hoverWorld={Tip::floor,"kit"};
+    assert(has(paint(),"Go to"));
+    state.selectedItem="egg";
+    run.hoverWorld={Tip::object,"kit","kit/microwavedirty"};
+    assert(has(paint(),"Use egg with dirty microwave"));
+    run.hoverWorld={Tip::none};
+    assert(has(paint(),"Use egg with ..."));
+    run.stage="level_peep";run.bindings=&peep;
+    assert(has(paint(),"Use cable with ..."));
+    run.stage="level_mail";run.bindings=&mail;
+    state.selectedItem.clear();run.status.clear();
+    paint();
+    std::cout<<"UI_HUD_TEXT_OK no debug status, XML action, floor, room, held name and with modifier\n";
     const auto pixels=hud.pixels;
     state.inventory(hud.hit({315,540}),run.items);
     assert(state.selectedItem=="egg" && paint().pixels!=pixels);
@@ -758,7 +891,7 @@ int main(int argc,char** argv){
     bool rejected=false;
     try{screen.render(state,catalog,run,{});}catch(const std::runtime_error&){rejected=true;}
     assert(rejected);
-    preferences(screen,catalog);
+    preferences(screen,catalog,art);
     episodeIntro(dir,screen);
     live(dir,argc==3?argv[2]:"",art);
     std::cout<<"Episode UI: 3 real briefings; authored HUD, selection, inventory scrolling, timing, pause and terminal controls OK\n";

@@ -20,6 +20,7 @@
 #include "../rebuild_peep/container_flow.hpp"
 #include "../rebuild_motion/interaction_reach.hpp"
 #include <cstdint>
+#include <functional>
 
 namespace nfh::rebuild {
 enum class TraceKind { stage_open, path_request, walk_update, door_pair_started, door_committed,
@@ -95,11 +96,11 @@ public:
     bool playerSneaking() const noexcept {
         return actor_ && actor_->actor() && actor_->actor()->mode==b84::motion::MoveMode::sneak;
     }
-    bool inDoorPair() const noexcept { return door_ && door_->started; }
+    bool inDoorPair() const noexcept { return door_ && (door_->started || door_->reversing); }
     // Normal world input can pick a target during a door job even though
     // actor() deliberately hides Woody between the paired animations.
     std::string_view worldPointerRoom() const noexcept {
-        if(door_)return door_->leg.arrival.room;
+        if(inDoorPair())return {};
         const auto* live=actor();
         return live && live->actor()?std::string_view{live->room()}:std::string_view{};
     }
@@ -211,9 +212,11 @@ private:
         b84::routing::Point local;
         std::uint64_t incarnation;
         FloorPace pace;
+        bool reverse=false;
     };
     std::optional<DoorPointer> doorPointer_;
     void continuePointerRoute();
+    bool replacePointerWalk(const std::function<bool()>& submit);
     struct OpenProbe {};
     // Copy only the loaded archive/catalog/inspection snapshot and settings,
     // never actor queues, leases, mutable ledgers or callbacks from the live run.
@@ -263,9 +266,15 @@ private:
         DoorPair bound;
         ActorLab post;
         std::array<door_timing::Name,3> poses;
-        bool started=false,committed=false;
+        bool started=false,committed=false,reversing=false;
+        std::uint32_t effectiveStart=0;
+        std::int32_t startOffset=0;
+        std::array<door_timing::Name,3> saved{};
+        std::shared_ptr<door_timing::ActorJob> owner;
+        std::shared_ptr<door_timing::UseTimingJob> paired;
     };
     std::optional<DoorState> door_;
+    bool reverseDoor();
     std::optional<LiveDoors> liveDoors_;
     struct ArkJobState {
         nfh84::peep::ark::Flow flow;

@@ -27,7 +27,8 @@ struct Probe final : MusicBackend {
     std::atomic<bool> entered{false},block{false};
     bool badDecode=false,badDevice=false,badPause=false;
     unsigned starts=0,stops=0,pauses=0,resumes=0,cancels=0;
-    unsigned replacements=0,fade=0;
+    unsigned replacements=0,fade=0,gain=10000;
+    void setGain(unsigned value) noexcept override {gain=value;}
     bool running=false,paused=false;
     std::optional<Cue> decode(const nfh::bnd::Bytes& data,const MusicFrames& frames,
                               const std::atomic<bool>& cancel) override {
@@ -49,7 +50,7 @@ struct Probe final : MusicBackend {
         if (badDevice) return false;
         const auto& b=cue.bytes;
         if (b.size()!=8192 || b[0] || b[1] || b[2] || b[3] || b.back() ||
-            b[4096]+256*b[4097]!=10922 || b[4098]+256*b[4099]!=65536-10922) return false;
+            b[4096]+256*b[4097]!=32767 || b[4098]+256*b[4099]!=32768) return false;
         if(running)++replacements;
         fade=ms;
         ++starts;
@@ -188,6 +189,8 @@ struct VoiceProbe {
     static inline bool reject=false;
     static inline unsigned active=0;
     bool started=false,ended=false,paused=false,badPause=false;
+    unsigned gain=10000;
+    void setGain(unsigned value) noexcept {gain=value;}
     bool play(const std::shared_ptr<const MusicBackend::Cue>& sample) {
         if(!sample || reject)return false;
         last=this;
@@ -206,6 +209,58 @@ struct VoiceProbe {
     }
 };
 
+void gain_samples(const MusicBackend::Cue& wave) {
+    using detail::GainLevels;
+    using detail::GainPcm;
+    const auto levels=GainLevels::from(96,64,false);
+    CHECK(levels.effects==9600 && levels.music==6144);
+    CHECK(GainLevels::from(120,101,false).music==10000);
+    CHECK(GainLevels::from(-1,50,false).effects==0);
+    CHECK(GainLevels::from(42,99,true).music==0);
+    CHECK(GainLevels::from(42,99,true).effects==4200);
+    // Real release WAV: never treat RIFF headers as samples; source remains
+    // byte-identical across full gain, silent and half-scale submissions.
+    const auto& p=wave.pcm;
+    CHECK(p.bits==16 && p.sample_offset && p.frames>0);
+    const auto original=wave.bytes;
+    GainPcm oneShot{&wave};
+    nfh::bnd::Bytes out(p.sample_bytes+oneShot.stride());
+    CHECK(oneShot.render(0,out.data(),out.size(),10000)==p.frames);
+    CHECK(std::equal(out.begin(),out.begin()+p.sample_bytes,wave.bytes.begin()+p.sample_offset));
+    CHECK(oneShot.render(p.frames,out.data(),out.size(),10000)==0);
+    CHECK(oneShot.render(0,out.data(),out.size(),0)==p.frames);
+    CHECK(std::all_of(out.begin(),out.end(),[](auto v){return v==0;}));
+    CHECK(oneShot.render(0,out.data(),out.size(),5000)==p.frames);
+    const auto read=[](const auto* data){
+        const int u=data[0]+256*data[1];return u<32768?u:u-65536;
+    };
+    bool nonzero=false;
+    for(std::size_t n=0;n<p.sample_bytes;n+=2){
+        const int actual=read(out.data()+n);
+        CHECK(actual==read(wave.bytes.data()+p.sample_offset+n)/2);
+        nonzero|=actual!=0;
+    }
+    CHECK(nonzero && original==wave.bytes);
+    MusicBackend::Cue u8{{0,127,128,255},{1,8,22050,0,4,4}};
+    GainPcm eight{&u8};
+    CHECK(eight.render(0,out.data(),4,0)==4);
+    CHECK(std::all_of(out.begin(),out.begin()+4,[](auto x){return x==128;}));
+    CHECK(eight.render(0,out.data(),4,5000)==4);
+    CHECK(out[0]==64 && out[1]==128 && out[2]==128 && out[3]==191);
+    // Render through a crossfade, across a physical loop and through mute.
+    // The sample after unmute must be the current one, not the pre-mute one.
+    MusicBackend::Cue loop{{1,0,2,0,3,0,4,0},{1,16,44100,0,8,4}};
+    nfh::bnd::Bytes bridge{90,0,80,0};
+    GainPcm song{&loop,&bridge,1,true};
+    CHECK(song.render(0,out.data(),6,10000)==3);
+    CHECK(out[0]==90 && out[2]==80 && out[4]==4);
+    CHECK(song.render(3,out.data(),4,0)==2 && out[0]==0 && out[2]==0);
+    CHECK(song.render(5,out.data(),6,10000)==3 && out[0]==3 && out[2]==4 && out[4]==1);
+    loop.pcm.frames=5;
+    CHECK(!song.valid() && !song.render(0,out.data(),4,10000));
+    std::cout<<"GAIN_PCM_OK frames="<<p.frames<<" unsigned8=1 muted_advance=1 shared_unchanged=1\n";
+}
+
 void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* mounted) {
     using Mode=OutputMode;
     using Track=MusicTrack;
@@ -216,6 +271,7 @@ void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* moun
     EventAudio events;
     auto hits=events.drain(42,std::vector<Request>(std::begin(journal),std::end(journal)),game,mounted,true);
     CHECK(hits.size()==3 && hits[0].music && hits[1].pcm && !hits[1].music && hits[2].music);
+    gain_samples(*hits[1].pcm);
     // The test double only checks submission/control, never sample content.
     // Windows codec acceptance is tested separately by test_event_audio.cpp.
     auto metadataOnly=hits[0];metadataOnly.pcm.reset();
@@ -230,14 +286,25 @@ void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* moun
     CHECK(bed.start(Track::normal,mounted,1,true));
     waitFor([&]{return p.entered.load();});
     sync(Mode::awaitingFirstTick);
+    bus.setLevels(bed,96,64,false);
+    CHECK(p.gain==6144);
     CHECK(bus.play(hits[0]));
     auto* intro=VoiceProbe::last;
-    CHECK(intro && !intro->paused);
+    CHECK(intro && !intro->paused && intro->gain==6144);
     sync(Mode::running);
     p.block=false;
     waitReady(bed,MusicState::paused);
     for(unsigned n=0;n<8;++n) CHECK(bus.play(hits[1]));
     CHECK(!bus.play(hits[1]));
+    auto* effect=VoiceProbe::last;
+    CHECK(effect && effect->gain==9600);
+    bus.setLevels(bed,96,64,true);
+    CHECK(!p.gain && !intro->gain && !intro->paused && effect->gain==9600);
+    bus.setLevels(bed,0,64,false); // Master mute supplies a zero master.
+    CHECK(!p.gain && !intro->gain && !intro->paused && !effect->gain && !effect->paused);
+    bus.setLevels(bed,25,40,false);
+    CHECK(p.gain==1000 && intro->gain==1000 && effect->gain==2500);
+    bus.setLevels(bed,96,64,false);
     for(int n=0;n<1000;++n)sync(Mode::running);
     CHECK(p.paused && p.resumes==0 && VoiceProbe::active==9);
     sync(Mode::suspended);
@@ -247,6 +314,13 @@ void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* moun
     intro->ended=true;
     sync(Mode::running);sync(Mode::running);
     CHECK(!VoiceProbe::active && p.resumes==1 && p.starts==1 && !p.paused);
+
+    bus.setLevels(bed,96,64,true);
+    sync(Mode::running);
+    CHECK(!p.gain && !p.paused && p.starts==1 && p.resumes==1 && !p.pauses);
+    bus.setLevels(bed,96,64,false);
+    CHECK(p.gain==6144 && !p.paused && p.starts==1 && p.resumes==1 && !p.pauses);
+    std::cout<<"GAIN_BUS_OK master=96 music=64 live_jingle=1 independent_mutes_no_pause=1\n";
 
     // Failure to obtain a sample/device does not stop or strand music.
     CHECK(!bus.play(metadataOnly));

@@ -130,7 +130,7 @@ private:
 class WalkJob final : public jt::ActorJob {
 public:
     WalkJob(ActorLab& actor,std::optional<b84::motion::MotionTick>& receipt,bool approach=false)
-        : actor_(actor),receipt_(receipt),firstApproachTick_(approach) {}
+        : ActorJob({1,2}),actor_(actor),receipt_(receipt),firstApproachTick_(approach) {}
     jt::Step run(jt::ActorJobQueue&,jt::TimingHost& host) override {
         if(!actor_.target())return jt::Step::complete;
         receipt_=actor_.step();
@@ -657,6 +657,71 @@ void RunSession::finishVerifiedIntro() {
         actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,"woody",pose);
     } catch (const std::exception&) { actor_.reset(); }
 }
+bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
+    // Whitelist the model's interruptible leaf/approach chains. A known
+    // door approach is safe until it starts its paired UseJob; the owner
+    // waiting at a busy departure holds neither lease (47470e/474723).
+    if(!actor_ || !actor_->live_ || !walker_ ||
+       startupPending() || episodeIntroPending() || terminalReport() ||
+       inDoorPair() || hidePhase()!=b84::motion::HidePhase::free ||
+       (arkJob_ && arkJob_->phase!=ArkJobState::Phase::approach) ||
+       (classicBox_ && classicBox_->child) || (combineJob_ && combineJob_->started) ||
+       (classicInstall_ && classicInstall_->started) || (hideJob_ && hideJob_->started))
+        return false;
+    const auto approach=unsigned(arkJob_.has_value())+unsigned(classicBox_.has_value())+
+                        unsigned(combineJob_.has_value())+unsigned(classicInstall_.has_value())+
+                        unsigned(hideJob_.has_value());
+    const bool walking=bool(dynamic_cast<WalkJob*>(walker_->jobs.head().get()));
+    if(door_){
+        // Exact projected queue: optional approach leaf over the specific,
+        // not-started RoomTransition; no child timing or foreign job.
+        if(approach || door_->paired || !walker_->jobs.whole_interruptible(1,1+unsigned(walking)) ||
+           !walker_->jobs.has_interruptible_prefix(door_->owner,unsigned(walking)))return false;
+    }else if(!actor_->target() || doorPointer_ || pointerRoute_ || approach>1 ||
+             !walking || !walker_->jobs.whole_interruptible(1,1+approach))return false;
+
+    // 0x447730 calls cancellation hooks, then puts the new wrapper at the
+    // head with immediate=0. The portable approach has not opened a child
+    // or taken an item yet. Retain the preflight state for a rejected target
+    // and never replace ActorLab, whose address the motion job references.
+    jt::ActorJobQueue previous;
+    auto& live=*actor_->live_;
+    const auto priorLeg=std::exchange(live.pending,std::nullopt);
+    const auto priorPace=std::exchange(live.pace,FloorPace::walk);
+    const auto priorMode=std::exchange(live.actor.mode,b84::motion::MoveMode::normal);
+    const auto priorSneak=std::exchange(interactionSneak_,false);
+    auto ark=std::exchange(arkJob_,std::nullopt);
+    auto box=std::exchange(classicBox_,std::nullopt);
+    auto combine=std::exchange(combineJob_,std::nullopt);
+    auto install=std::exchange(classicInstall_,std::nullopt);
+    auto hide=std::exchange(hideJob_,std::nullopt);
+    auto door=std::exchange(door_,std::nullopt);
+    auto route=std::exchange(pointerRoute_,std::nullopt);
+    auto pending=std::exchange(doorPointer_,std::nullopt);
+    const auto traceSize=trace_.size();
+    walker_->jobs.swap_orders(previous);
+    try {
+        if(submit())return true; // enqueue only, do not advance the world
+    } catch(const std::exception&) {
+        // A failed binding/allocation must not abandon the old walk.
+    }
+    walker_->jobs.swap_orders(previous);
+    door_=std::move(door);
+    pointerRoute_=std::move(route);
+    doorPointer_=std::move(pending);
+    live.pending=priorLeg;
+    live.pace=priorPace;
+    live.actor.mode=priorMode;
+    interactionSneak_=priorSneak;
+    arkJob_=std::move(ark);
+    classicBox_=std::move(box);
+    combineJob_=std::move(combine);
+    classicInstall_=std::move(install);
+    hideJob_=std::move(hide);
+    trace_.resize(traceSize);
+    return false;
+}
+
 bool RunSession::clickWalk(b84::routing::Point p,FloorPace pace) {
     if(commandPending())return false;
     const auto* room=host_.observedRoom();
@@ -726,7 +791,7 @@ std::optional<RunSession::DoorState> RunSession::prepareDoor(const nfh84::config
         auto post=ActorLab(archive,host_.activeId(),layout,"woody",ObservedActorPose{
             found.leg->arrival.room,found.leg->arrival.exit,*leave->actorAfter});
         if(!post.actor())return std::nullopt;
-        return DoorState{*found.leg,std::move(*bound),std::move(post),{},false};
+        return DoorState{*found.leg,std::move(*bound),std::move(post),{},false,false,false,0,0,{},{},{}};
     } catch (const std::exception&) { return std::nullopt; }
 }
 bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace){
@@ -738,10 +803,10 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPac
             if(!door_ || !actor_ || !actor_->actor())return jt::Step::complete;
             if(!door_->started) {
                 const auto& from=door_->leg.departure;
-                if(actor_->room()!=from.room || actor_->actor()->location.position!=from.approach) {
+                if(!door_->reversing && (actor_->room()!=from.room ||
+                   actor_->actor()->location.position!=from.approach)) {
                     return jt::Step::complete;
                 }
-                door_->poses[0]=actorName(actor_->actor()->animation);
                 // 0x47471d / 0x4748fc: a busy departure selects ms3 at
                 // frame zero, retaining the approach until the next tick.
                 // While waiting, drawRecords still observes the live actor.
@@ -750,15 +815,24 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPac
                         actor_->setScheduledPose("ms3");
                     return jt::Step::running;
                 }
-                // Ordinary, uninterrupted transition: +0x20 starts at zero.
-                auto paired=door_->bound.makeJob(debugActorId,0,{1,2});
+                if(!door_->reversing){
+                    door_->poses[0]=actorName(actor_->actor()->animation);
+                    for(const auto& record:drawRecords()){
+                        if(record.name==from.name)door_->poses[1]=record.animation;
+                        if(record.name==door_->leg.arrival.name)door_->poses[2]=record.animation;
+                    }
+                }
+                const auto paired=door_->bound.makeJob(debugActorId,door_->startOffset,{1,2});
                 if(!paired)return jt::Step::complete;
                 if(!liveDoors_->reserve(from.name,door_->leg.arrival.name,debugActorId))return jt::Step::running;
-                door_->started=q.queue_and_run_immediately(std::move(paired),h);
+                door_->saved=door_->poses;
+                door_->paired=paired;
+                door_->started=q.queue_and_run_immediately(paired,h);
                 if(!door_->started) {
                     liveDoors_->release(from.name,door_->leg.arrival.name,debugActorId);
                     return jt::Step::complete;
                 }
+                door_->effectiveStart=sceneFrame()-static_cast<std::uint32_t>(door_->startOffset);
                 append(TraceKind::door_pair_started,door_->leg.arrival.exit);
                 return jt::Step::running;
             }
@@ -777,12 +851,68 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPac
         if(!actor_->walkToContact({from.name,from.room,from.anchor,std::nullopt,from.approach}))return false;
         door_.emplace(std::move(*prepared));
         interactionSneak_=pace==FloorPace::sneak;
+        door_->owner=continuation;
         walker_->jobs.push(std::move(continuation));
         walker_->jobs.push(std::move(walk));
         append(TraceKind::path_request,actor_->target());
         return true;
     } catch (const std::exception&) { return false; }
 }
+// Subset of 474af0: a reciprocal, placed quiet pair with an identified
+// RoomTransition owner and only the paired UseJob/timed wait above it.
+bool RunSession::reverseDoor(){
+    if(!door_ || !door_->started || !doorPointer_ || !doorPointer_->reverse ||
+       !liveDoors_ || !walker_ || terminalReport())return false;
+    auto& old=*door_;
+    auto& queue=walker_->jobs;
+    const auto count=queue.size();
+    if(count<2 || count>3 || !queue.has_interruptible_prefix(old.owner,count-1) ||
+       !old.paired || !old.paired->resuming() || !queue.has_interruptible_prefix(old.paired,count-2) ||
+       (count==3 && !std::dynamic_pointer_cast<jt::TimedWaitJob>(queue.head())))
+        return false;
+    const auto& rooms=host_.active()->layout.rooms;
+    const auto room=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return r.name==old.leg.arrival.room;});
+    if(room==rooms.end())return false;
+    auto reverse=prepareDoor(*room,old.leg.arrival.name,true);
+    if(!reverse || reverse->leg.arrival.name!=old.leg.departure.name ||
+       reverse->leg.arrival.room!=old.leg.departure.room)return false;
+
+    // 4772f0 remembers the previous actor/object name per entry. With a
+    // quiet two-door pair this is the initial state for both objects, but
+    // the second entry's actor name is the first entry's begin name.
+    const auto& entries=old.bound.actions.entries;
+    if(entries.size()!=2 || !old.saved[0] || !old.saved[1] || !old.saved[2] ||
+       entries[0].object!=debugDepartureId || entries[1].object!=debugArrivalId)
+        return false;
+    std::int32_t duration=0;
+    for(const auto& a:reverse->bound.actions.entries)duration=std::max(duration,a.duration);
+    reverse->startOffset=reversedDoorOffset(old.effectiveStart,sceneFrame(),duration);
+    reverse->owner=old.owner;
+
+    if(!liveDoors_->release(old.leg.departure.name,old.leg.arrival.name,debugActorId))return false;
+    // The full prefix and both object identities were checked above. No
+    // other actor/job runs until the old quiet-pair state is restored.
+    (void)queue.discard_interruptible_prefix(old.owner,count-1);
+    const std::array<jt::Name,3> names{u"woody",actorName(old.leg.departure.name),actorName(old.leg.arrival.name)};
+    const auto restore=[&](std::size_t slot,const jt::Name& saved){
+        if(!saved || old.poses[slot]==saved)return;
+        old.poses[slot]=saved;
+        captureAnimation({names[slot],saved,0});
+    };
+    for(std::size_t n=0;n<entries.size();++n){
+        if(entries[n].actor_begin)restore(0,n && entries[0].actor_begin?entries[0].actor_begin:old.saved[0]);
+        if(entries[n].object_begin)restore(n+1,old.saved[n+1]);
+        walkWorld_.scripts().remove_first_by_name(names[n+1]);
+    }
+    reverse->poses={std::move(old.poses[0]),std::move(old.poses[2]),std::move(old.poses[1])};
+    reverse->reversing=true;
+    door_.emplace(std::move(*reverse));
+    pointerRoute_.reset();
+    interactionSneak_=false;
+    if(actor_)actor_->interactionSneak(false);
+    return true;
+}
+
 // A committed door updates both actor_ and the observed room. Resume only
 // after the outgoing lease, timings and continuations have all retired.
 void RunSession::continuePointerRoute(){
@@ -1206,6 +1336,10 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         walkWorld_.advance(*caught_);
         if(caught_->finished())captureAudio(6u);
         return std::nullopt;
+    }
+    if(doorPointer_ && doorPointer_->reverse){
+        (void)reverseDoor();
+        doorPointer_->reverse=false;
     }
     const auto* classic=classicIntro_ && startup_pending_?&classicIntro_->transition():nullptr;
     SessionTickHost hooks(startup_pending_?&intro_pose_:nullptr,

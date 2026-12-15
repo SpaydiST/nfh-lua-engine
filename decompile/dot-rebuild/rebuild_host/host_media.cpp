@@ -173,7 +173,7 @@ HostMedia::WorldTarget HostMedia::worldPointerTarget(Point world,bool hasHeld) c
     using Status=WorldTarget::Status;
     const auto* stage=run_.data().active();
     const auto actorRoom=run_.worldPointerRoom();
-    if(!boundTo(run_) || !stage || actorRoom.empty() || run_.startupPending() ||
+    if(!boundTo(run_) || !stage || (actorRoom.empty() && !run_.inDoorPair()) || run_.startupPending() ||
        run_.terminalReport() || run_.episodeIntroPending())return {};
     if(world.x<0 || world.y<0 || world.x>=stage->layout.size.x || world.y>=stage->layout.size.y)
         return {Status::none};

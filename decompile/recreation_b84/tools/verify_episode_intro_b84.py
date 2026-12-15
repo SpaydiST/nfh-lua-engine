@@ -202,6 +202,79 @@ def verify(root):
         0x10011efd: "ff500c", 0x10011f05: "ff5230", 0x10011f0e: "e92d35ffff",
     })
 
+    # HUD before the episode title. Attach six XML panels at GUI creation.
+    g.calls(0x10010910, 0x10010212)
+    g.table(0x100a3908+0x10, 0x1000f230)
+    g.table(0x100a41f0+8, 0x10009e20)
+    g.ops({
+        0x10010246: "ff5210", 0x10009d46: "8b7e0c8b5704", 0x10009d71: "896f048b45045f8928",
+        0x10009e36: "8b303b770c", 0x10009e40: "8b4e088b11ff52088b363b770c75f1",
+        0x1000f148: "8b75288b3e", 0x1000f155: "ff5708", 0x10011cb6: "8a15f0650c10",
+        0x10011d58: "8a1516660c10668b0d14660c10", 0x100c65f0: "80", 0x100c6614: "222321",
+    })
+    for name, ref, ptr, parse, attach in (
+        ("menucentertop", 0x1000f284, 0x100a3d18, 0x1000f292, 0x1000f2a4),
+        ("menuleft", 0x1000f2e8, 0x100a3d00, 0x1000f2ee, 0x1000f30b),
+        ("menu_bubble", 0x1000f34f, 0x100a3ce8, 0x1000f355, 0x1000f36a),
+        ("menuleft_bar", 0x1000f3ae, 0x100a3ccc, 0x1000f3b4, 0x1000f3c9),
+        ("menuright", 0x1000f40d, 0x100a3cb4, 0x1000f413, 0x1000f428),
+        ("menu", 0x1000f46c, 0x100a3ca0, 0x1000f47a, 0x1000f48f),
+    ):
+        g.xml(ref, ptr, "dialogs\\"+name+".xml")
+        g.calls(0x10004f60, parse)
+        g.ops({attach:"ff5034" if name=="menucentertop" else "ff5234"})
+
+    # SetLevelSizeMsg posts addScore(0,0,0); disabled World skips the
+    # timer. Right panel uses the score packet's reachable and minquota.
+    l.table(0x1002760c+8, 0x10008240)
+    l.ops({0x100083f5: "c7000c760210", 0x1000826d: "ff904c010000"})
+    e.table(0x4e07b8+0x14c, 0x4409f0)
+    e.calls(0x438070, 0x440a26)
+    e.table(0x4e09f8+8, 0x435da0)
+    e.table(0x4e09ec+8, 0x435d50)
+    e.calls(0x438a80, 0x43b2fc)
+    wide(e, 0x40d657, 0x4e71a0, "reachable")
+    wide(e, 0x40d791, 0x4e718c, "minquota")
+    e.ops({
+        0x40d6ed: "894110", 0x40d827: "89411c", 0x440a0f: "6a006a00899084000000",
+        0x440a1c: "6a00", 0x438101: "c700f8094e00", 0x43815c: "8b5110895614",
+        0x43816c: "8b511c5189561c", 0x435dcd: "ff90d4000000", 0x435d7d: "ff90e0000000",
+        0x43b2dc: "0f84b7000000",
+    })
+    g.table(0x100a39d0+0xd4, 0x10011360, 0x1000ec10, 0x1000ec10, 0x10011310)
+    g.calls(0x1000f710, 0x1001133e)
+    g.calls(0x1000f730, 0x1001139e)
+    g.calls(0x10015a20, 0x1000f7a6, 0x1000f80c, 0x1000f8bf)
+    g.calls(0x10015c20, 0x1000f7be)
+    wide(g, 0x100686b0, 0x100a3520, "trickcount")
+    wide(g, 0x100686d0, 0x100a3508, "bonuscount")
+    wide(g, 0x10015ac4, 0x100a3d68, "/")
+    g.ops({
+        0x10011326: "8b4424148b50088b70048b41042bd652", 0x1000f78b: "85ed", 0x1000f795: "7514",
+        0x1000f7ab: "8b44244085c075108b4424308b78386a00", 0x10015a3c: "8b0d00d70c10",
+        0x10015c3a: "8b0d14d70c10", 0x100686b5: "6800d70c10", 0x100686d5: "6814d70c10",
+    })
+
+    # GUI-only zero-delta queue: 0 -> 1 -> 6 -> 2. Mode 1 enables
+    # trickcount blinking, mode 2 disables it and writes the colored quota.
+    g.calls(0x1000fab0, 0x1000f0f0)
+    g.table(0x1000fb34, 0x1000fac2, 0x1000fadd, 0x1000faed)
+    g.calls(0x1000f7d0, 0x1000fade)
+    g.calls(0x1000f830, 0x1000faef)
+    g.calls(0x10014e00, 0x1000f89c)
+    g.calls(0x100091f0, 0x10015bde)
+    g.table(0x100a5228+8, 0x100092a0, 0x1000c8e0)
+    g.ops({
+        0x1000fac9: "c743180100000089730c", 0x1000f807: "6a01525051",
+        0x1000f812: "c7431402000000c74310e8030000c7431806000000",
+        0x1000fa88: "568b700c03f13bf25e73108b481489481889500cc74010ffffffff",
+        0x1000f8ba: "6a00525051", 0x10014e18: "8b4424283bc1",
+        0x10014e26: "c644241085c6442411b0b36e7c16", 0x100091f0: "884816c6401501",
+        0x100092a0: "8a411684c0741f8b51188b44240481c2a70000003bd0730e",
+        0x100092b8: "8941188a411584c00f94c0884115", 0x1000c8f7: "8a411584c0",
+        0x1000549c: "ff5008", 0x100054b4: "ff500c",
+    })
+
     # Stack locals, literals, lookup arguments, drawable creation and positions.
     for site, ptr, value in [
         (0x10012017, 0x100a371c, "titlename"), (0x10012028, 0x100a3700, "title_shadow"),
@@ -329,6 +402,36 @@ def verify_media(data):
         for category, key in [("levelstart","in"), ("levelstart","presents"),
                               ("loading","analyse"), ("loading","loading")]:
             label(z, "generic/strings.xml", category, key)
+        # Menu artwork is registered before the 8-second title and remains
+        # on the same display list until the HUD is disposed.
+        for key, offset, sprite in (
+            ("menucentertop", "123/506", "interface_center_top"),
+            ("menuleft", "0/530", "interface_left_bottom"),
+            ("menu_bubble", "0/466", "interface_left_bubble_norm"),
+            ("menuleft_bar", "85/482", "interface_bar_dialog"),
+            ("menuright", "581/471", "interface_right"),
+            ("menu", "123/511", "interface_center"),
+        ):
+            node = ET.fromstring(z.read(f"dialogs/{key}.xml"))
+            if (node.get("offset"), node.get("gfx")) != (offset, f"gui/ingame/{sprite}.tga"):
+                raise ValueError(f"{key}: wrong HUD canvas or position")
+        right = ET.fromstring(z.read("dialogs/menuright.xml"))
+        for key, offset, size, color, caption in (
+            ("time", "84/20", "90/29", "122/182/182", "notimelimit"),
+            ("quota", "65/85", "52/34", "255/255/255", None),
+            ("percent", "118/85", "16/32", "255/255/255", "percent"),
+            ("trickcount", "163/62", "49/29", "240/240/0", None),
+            ("bonuscount", "163/96", "47/29", "255/160/0", None),
+        ):
+            field = right.find(f"./text[@name='{key}']")
+            if field is None or (field.get("offset"), field.get("size"), field.get("color")) != (offset, size, color):
+                raise ValueError(f"{key}: unexpected field")
+            captions = [item.get("text") for item in field.findall("caption")]
+            if captions != ([caption] if caption else []):
+                raise ValueError(f"{key}: unexpected initial caption")
+        for key, value in (("notimelimit", "--:--"), ("percent", "%")):
+            if label(z, "generic/strings.xml", "string", key) != value:
+                raise ValueError(f"{key}: unexpected generic caption")
         titles = {Path(p).stem:label(z, p, "briefing", "title") for p in z.namelist()
                   if p.startswith("dialogs/briefing/") and p.endswith(".xml")}
         if len(titles) != 17 or len(set(titles.values())) != 17:
@@ -339,10 +442,15 @@ def verify_media(data):
         images = {"loading.tga":(800,600,24), "gui/logo/JWD_vienna.tga":(510,283,16),
                   "gui/logo/logo_main.tga":(358,207,32), "gui/progress_back.tga":(372,51,16),
                   "gui/progress_front.tga":(372,51,16)}
+        images.update({"gui/ingame/"+name+".tga": dims for name, dims in (
+            ("interface_center_top", (458,5,16)), ("interface_left_bottom", (85,70,16)),
+            ("interface_left_bubble_norm", (85,64,16)), ("interface_bar_dialog", (38,118,16)),
+            ("interface_right", (219,129,16)), ("interface_center", (458,89,16)),
+        )})
         for path, dimensions in images.items():
             if struct.unpack_from("<HHB", z.read(path), 12) != dimensions:
                 raise ValueError(f"{path}: unexpected TGA header")
-    print("Release BND checks: 17 titles, 4 shared strings, 5 TGA headers")
+    print("Release BND checks: 17 titles, 6 shared strings, 6 HUD panels, 5 HUD fields, 11 TGA headers")
 
 
 if __name__ == "__main__":

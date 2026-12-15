@@ -1,6 +1,7 @@
 #include "background_music.hpp"
 #include "music_decode.hpp"
 #include "music_blend.hpp"
+#include "gain_wave.hpp"
 #include "../rebuild_bnd/media_archives.hpp"
 #include <algorithm>
 #include <utility>
@@ -19,70 +20,21 @@ namespace {
 constexpr std::size_t maxPcm=40u<<20;
 
 #ifdef _WIN32
-// Each device owns its headers and immutable submitted buffers at stable
-// addresses. No direct writes to device-wide volume. Queue the successor
-// paused first: a device/position failure must not discard the old loop.
+// A failed replacement leaves the old loop intact. Output is destroyed
+// before its immutable crossfade and decoded samples.
 struct WaveStream {
-    HWAVEOUT device{};
-    WAVEHDR headers[3]{};
-    unsigned prepared=0;
     detail::MusicBuffer buffer;
-
+    detail::GainWave output;
     explicit WaveStream(MusicBackend::Cue&& input):buffer(std::move(input)) {}
-    ~WaveStream() {
-        if(!device)return;
-        waveOutReset(device);
-        while(prepared)waveOutUnprepareHeader(device,&headers[--prepared],sizeof(WAVEHDR));
-        waveOutClose(device);
+    bool openPaused(unsigned gain) {
+        return output.open({&buffer.cue,&buffer.bridge,buffer.start,true},gain,true);
     }
-    WaveStream(const WaveStream&)=delete;
-    WaveStream& operator=(const WaveStream&)=delete;
-    bool openPaused() {
-        WAVEFORMATEX fmt{};
-        fmt.wFormatTag=WAVE_FORMAT_PCM;
-        fmt.nChannels=buffer.cue.pcm.channels;
-        fmt.wBitsPerSample=16;
-        fmt.nSamplesPerSec=buffer.cue.pcm.frames_per_second;
-        fmt.nBlockAlign=static_cast<WORD>(buffer.stride());
-        fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
-        return waveOutOpen(&device,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)==MMSYSERR_NOERROR &&
-               setPaused(true);
-    }
-    bool setPaused(bool value) noexcept {
-        return (value?waveOutPause(device):waveOutRestart(device))==MMSYSERR_NOERROR;
-    }
-    std::optional<std::uint64_t> position() const noexcept {
-        MMTIME cursor{};
-        cursor.wType=TIME_SAMPLES;
-        if(waveOutGetPosition(device,&cursor,sizeof(cursor))!=MMSYSERR_NOERROR)return {};
-        if(cursor.wType==TIME_SAMPLES)return cursor.u.sample;
-        if(cursor.wType==TIME_BYTES)return cursor.u.cb/buffer.stride();
-        if(cursor.wType==TIME_MS)
-            return std::uint64_t{cursor.u.ms}*buffer.cue.pcm.frames_per_second/1000u;
-        return {};
-    }
-    bool submit(std::uint8_t* bytes,std::size_t n,DWORD flags) {
-        auto& header=headers[prepared];
-        header.lpData=reinterpret_cast<LPSTR>(bytes);
-        header.dwBufferLength=static_cast<DWORD>(n);
-        if(waveOutPrepareHeader(device,&header,sizeof(header))!=MMSYSERR_NOERROR)return false;
-        ++prepared;
-        header.dwFlags|=flags;
-        if(flags&WHDR_BEGINLOOP)header.dwLoops=0xffffffffu;
-        return waveOutWrite(device,&header,sizeof(header))==MMSYSERR_NOERROR;
-    }
-    bool enqueue() {
-        auto& lead=buffer.bridge;
-        if(!lead.empty() && !submit(lead.data(),lead.size(),0))return false;
-        const auto cut=buffer.loopStart();
-        auto& pcm=buffer.cue.bytes;
-        if(!submit(pcm.data()+cut,pcm.size()-cut,WHDR_BEGINLOOP|(cut?0u:WHDR_ENDLOOP)))return false;
-        return !cut || submit(pcm.data(),cut,WHDR_ENDLOOP);
-    }
+    bool setPaused(bool paused) noexcept {return output.setPaused(paused);}
 };
 
 class WaveLoop final : public MusicBackend {
     std::unique_ptr<WaveStream> live_;
+    unsigned gain_=detail::fullGain;
 public:
     std::optional<Cue> decode(const bnd::Bytes& data,const MusicFrames& frames,
                               const std::atomic<bool>& cancel) override {
@@ -90,12 +42,11 @@ public:
     }
     bool loop(Cue&& cue,bool paused,std::uint32_t transitionMs) override {
         auto next=std::make_unique<WaveStream>(std::move(cue));
-        if(!next->openPaused())return false;
         if(live_ && transitionMs){
-            const auto cursor=live_->position();
+            const auto cursor=live_->output.position();
             if(!cursor || !next->buffer.follow(live_->buffer,*cursor,transitionMs))return false;
         }
-        if(!next->enqueue())return false;
+        if(!next->openPaused(gain_))return false;
         if(!paused){
             if(live_ && !live_->setPaused(true))return false;
             if(!next->setPaused(false)){
@@ -109,13 +60,16 @@ public:
     bool setPaused(bool paused) noexcept override {
         return live_ && live_->setPaused(paused);
     }
+    void setGain(unsigned value) noexcept override {
+        gain_=value;
+        if(live_)live_->output.setGain(gain_);
+    }
     void stop() noexcept override {live_.reset();}
 };
 #endif
 
-// Local playback policy, not a reconstruction of SFXEngine mixing. Keep
-// transients audible above the music and soften both sides of the loop seam.
-// No writes to global device volume or already submitted waveOut buffers.
+// Keep the host's short seam ramp, but do not bake a fixed gain into
+// shared samples. The output applies current percentages while queuing.
 bool mixBed(MusicBackend::Cue& cue,const MusicFrames& frames,const std::atomic<bool>& cancel) {
     const auto& p=cue.pcm;
     if (!p.frames || p.sample_offset || p.sample_bytes!=cue.bytes.size() || p.sample_bytes>maxPcm ||
@@ -129,7 +83,7 @@ bool mixBed(MusicBackend::Cue& cue,const MusicFrames& frames,const std::atomic<b
         for(unsigned c=0;c<p.channels;++c,out+=2) {
             const int raw=out[0]+256*out[1];
             const int value=raw<32768?raw:raw-65536;
-            const auto scaled=static_cast<std::uint16_t>(value*fade/(3*static_cast<int>(ramp)));
+            const auto scaled=static_cast<std::uint16_t>(value*fade/static_cast<int>(ramp));
             out[0]=static_cast<std::uint8_t>(scaled);
             out[1]=static_cast<std::uint8_t>(scaled>>8);
         }
@@ -254,6 +208,11 @@ void BackgroundMusic::prepare(bnd::Bytes bytes,MusicFrames frames,std::uint32_t 
         state_=cue?MusicState::output_error:MusicState::decoder_error;
     }
     pending_=false;
+}
+
+void BackgroundMusic::setGain(unsigned basisPoints) {
+    std::lock_guard<std::mutex> lock(device_);
+    if(sink_)sink_->setGain(std::min(basisPoints,detail::fullGain));
 }
 
 bool BackgroundMusic::setPaused(bool paused) {

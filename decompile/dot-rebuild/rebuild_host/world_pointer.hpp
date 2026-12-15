@@ -10,20 +10,14 @@ struct WorldPointer {
     using Point=b84::routing::Point;
     using Deferred=RunSession::DoorPointer;
 
-    // 475940 (point) / 475a40 (room). Compute one ordered list of rooms
-    // using the live 0x20 flags, not proximity, room names or a guessed BFS.
-    static std::vector<std::string> path(const RunSession& s,const Hit& hit,const ActorLab& actor){
+    static auto roomGraph(const RunSession& s){
         namespace rt=b84::routing;
         const auto& layout=s.data().active()->layout;
         const auto raw=s.data().levelData().read(s.data().activeId()+"/objects.xml");
-        const auto defs=nfh84::assets::parseObjectsXml(std::string(raw.begin(),raw.end()));
+        auto defs=nfh84::assets::parseObjectsXml(std::string(raw.begin(),raw.end()));
         rt::RoomGraph graph;
-        std::optional<Point> point;
         for(const auto& room:layout.rooms){
             graph.addRoom(room.name);
-            if(room.name==hit.room && hit.status==Status::floor)
-                point=b84::motion::projectRoomClick({{room.path1.x,room.path1.y},{room.path2.x,room.path2.y}},
-                                                    {hit.local.x,0});
             for(const auto& p:room.placements){
                 if(p.kind!=nfh84::config::Placement::Kind::door)continue;
                 const auto flags=s.liveDoors_->flags(p.name,room.name);
@@ -33,13 +27,6 @@ struct WorldPointer {
                 if(at->named_offset)graph.setHotspot(id,"woody",*at->named_offset);
             }
         }
-        if(hit.status==Status::object){
-            const auto reach=s.authoredReach(hit.object,"woody");
-            if(!reach || !reach->approach || reach->approach->room!=hit.room)return {};
-            point=reach->approach->contact;
-        }
-        const auto goal=graph.findRoom(hit.room);
-        if(!goal)return {};
         for(const auto& room:layout.rooms)for(const auto& edge:room.edges){
             const auto from=graph.findRoom(room.name),to=graph.findRoom(edge.target);
             const auto dep=graph.findDoor(edge.doorIn),arr=graph.findDoor(edge.doorOut);
@@ -51,6 +38,43 @@ struct WorldPointer {
                edge.cost>std::uint32_t{(std::numeric_limits<std::int32_t>::max)()})continue;
             graph.addLink(*from,{*to,*dep,*arr,static_cast<std::int32_t>(edge.cost)});
         }
+        return std::make_pair(std::move(graph),std::move(defs));
+    }
+
+    // 4484d0: when Woody lacks a logical room, each search starts at 0/0
+    // and is scored only on the count of route result nodes.
+    static bool reverseWins(const RunSession& s,std::string_view target){
+        namespace rt=b84::routing;
+        if(!s.door_ || !s.door_->started)return false;
+        const auto [graph,defs]=roomGraph(s);
+        const auto goal=graph.findRoom(target);
+        const auto origin=graph.findRoom(s.door_->leg.departure.room);
+        const auto arrival=graph.findRoom(s.door_->leg.arrival.room);
+        if(!goal || !origin || !arrival)return false;
+        const auto from=rt::findRoute(graph,{"woody",*origin,{0,0}},{*goal,std::nullopt});
+        const auto to=rt::findRoute(graph,{"woody",*arrival,{0,0}},{*goal,std::nullopt});
+        const auto known=[](rt::RouteStatus x){return x==rt::RouteStatus::found || x==rt::RouteStatus::unreachable;};
+        return known(from.status) && known(to.status) && from.steps.size()<to.steps.size();
+    }
+
+    // 475940 (point) / 475a40 (room). Compute one ordered list of rooms
+    // using the live 0x20 flags, not proximity, room names or a guessed BFS.
+    static std::vector<std::string> path(const RunSession& s,const Hit& hit,const ActorLab& actor){
+        namespace rt=b84::routing;
+        const auto& layout=s.data().active()->layout;
+        const auto [graph,defs]=roomGraph(s);
+        std::optional<Point> point;
+        for(const auto& room:layout.rooms)
+            if(room.name==hit.room && hit.status==Status::floor)
+                point=b84::motion::projectRoomClick({{room.path1.x,room.path1.y},{room.path2.x,room.path2.y}},
+                                                    {hit.local.x,0});
+        if(hit.status==Status::object){
+            const auto reach=s.authoredReach(hit.object,"woody");
+            if(!reach || !reach->approach || reach->approach->room!=hit.room)return {};
+            point=reach->approach->contact;
+        }
+        const auto goal=graph.findRoom(hit.room);
+        if(!goal)return {};
         const auto walk=b84::motion::planWalk(graph,*actor.actor(),{*goal,point});
         if(walk.status!=rt::RouteStatus::found || walk.rooms.size()<2)return {};
         std::vector<std::string> rooms;
@@ -112,13 +136,14 @@ struct WorldPointer {
                 if(room==rooms.end() || !s.prepareDoor(*room,hit.object,false))return rejected;
                 label="Use door "+hit.object;
             }else return rejected;
-        }else if(!item.empty() || (sameRoom && kind==Deferred::Kind::room))return rejected;
-        if(!sameRoom){
-            try {if(path(s,hit,post).empty())return rejected;}
-            catch(const std::exception&){return rejected;}
-        }
+        }else if(!item.empty())return rejected;
+        bool reverse=false;
+        try {
+            reverse=reverseWins(s,hit.room);
+            if(!reverse && !sameRoom && path(s,hit,post).empty())return rejected;
+        }catch(const std::exception&){return rejected;}
         s.doorPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
-            {hit.local.x,hit.local.y},hit.incarnation,pace});
+            {hit.local.x,hit.local.y},hit.incarnation,pace,reverse});
         return {kind==Deferred::Kind::object?Result::action:Result::walk,std::move(label)};
     }
 
@@ -135,8 +160,24 @@ struct WorldPointer {
             if(row && dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
         }else if(hit.status==Status::floor && item.empty()){
             if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
+        }else if(hit.status==Status::roomGoto && item.empty()){
+            // A room-only command retained while roomless ends at the
+            // door exit if its goal is now the actual room.
+            return {Result::walk,{}};
         }
         return {Result::no_action,{}};
+    }
+
+    static DiagnosticPointerDispatch deliverWithRetarget(RunSession& s,const Hit& hit,
+                                        std::string_view item,FloorPace pace){
+        const auto* actor=s.actor();
+        if(!actor || (!actor->target() && !s.door_))return deliver(s,hit,item,pace);
+        DiagnosticPointerDispatch result{Result::no_action,{}};
+        if(!s.replacePointerWalk([&]{
+            result=deliver(s,hit,item,pace);
+            return result.result==Result::walk || result.result==Result::action;
+        }))return {Result::no_action,{}};
+        return result;
     }
 
     static bool afterDoor(RunSession& s,const Deferred& click){
@@ -167,7 +208,7 @@ struct WorldPointer {
         case Status::floor:case Status::object:case Status::roomGoto:break;
         }
         const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
-        return s.door_?defer(s,hit,item,pace):deliver(s,hit,item,pace);
+        return s.inDoorPair()?defer(s,hit,item,pace):deliverWithRetarget(s,hit,item,pace);
     }
 };
 

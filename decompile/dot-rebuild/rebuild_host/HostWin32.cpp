@@ -10,6 +10,7 @@
 #include "run_session.hpp"
 #include "scene_assets.hpp"
 #include "win32_cursor.hpp"
+#include "win32_fonts.hpp"
 #include "host_media.hpp"
 #include "diagnostic_viewport.hpp"
 #include "frame_cadence.hpp"
@@ -103,50 +104,7 @@ bool placeClassicWindow(HWND hwnd,ui::Presentation mode,const RECT* suggested=nu
     return SetWindowPos(hwnd,nullptr,x,y,w,h,SWP_NOZORDER|SWP_NOACTIVATE)!=FALSE;
 }
 
-// One verified PCM voice. The owning SceneOutput keeps a dedicated jingle
-// slot separate from up to eight effects. Buffers live until WHDR_DONE/reset.
-class WaveVoice {
-    HWAVEOUT device{};
-    WAVEHDR header{};
-    std::shared_ptr<const render::PcmCue> cue;
-    bool prepared=false;
-public:
-    WaveVoice()=default;
-    WaveVoice(const WaveVoice&)=delete;
-    WaveVoice& operator=(const WaveVoice&)=delete;
-    ~WaveVoice(){
-        if(!device)return;
-        waveOutReset(device);
-        if(prepared)waveOutUnprepareHeader(device,&header,sizeof(header));
-        waveOutClose(device);
-    }
-    bool done() const {return (header.dwFlags & WHDR_DONE)!=0;}
-    bool setPaused(bool paused) {
-        return (paused?waveOutPause(device):waveOutRestart(device))==MMSYSERR_NOERROR;
-    }
-    bool play(std::shared_ptr<const render::PcmCue> sample) {
-        if(!sample || device)return false;
-        cue=std::move(sample);
-        const auto pcm=cue->pcm;
-        if(!pcm.sample_bytes || pcm.sample_offset>cue->bytes.size() ||
-           pcm.sample_bytes>cue->bytes.size()-pcm.sample_offset ||
-           pcm.sample_bytes>std::numeric_limits<DWORD>::max())return false;
-        WAVEFORMATEX fmt{};
-        fmt.wFormatTag=WAVE_FORMAT_PCM;
-        fmt.nChannels=pcm.channels;
-        fmt.wBitsPerSample=pcm.bits;
-        fmt.nSamplesPerSec=pcm.frames_per_second;
-        fmt.nBlockAlign=static_cast<WORD>(pcm.channels*(pcm.bits/8));
-        if(!fmt.nBlockAlign || fmt.nSamplesPerSec>std::numeric_limits<DWORD>::max()/fmt.nBlockAlign)return false;
-        fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
-        if(waveOutOpen(&device,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR)return false;
-        header.lpData=reinterpret_cast<LPSTR>(const_cast<std::uint8_t*>(cue->bytes.data()+pcm.sample_offset));
-        header.dwBufferLength=static_cast<DWORD>(pcm.sample_bytes);
-        if(waveOutPrepareHeader(device,&header,sizeof(header))!=MMSYSERR_NOERROR)return false;
-        prepared=true;
-        return waveOutWrite(device,&header,sizeof(header))==MMSYSERR_NOERROR;
-    }
-};
+using WaveVoice=nfh::b84::audio::WaveVoice;
 using PcmOutput=nfh::b84::audio::SceneOutput<WaveVoice>;
 // The logical canvas does not vary with DPI or window size. Keep its GDI
 // surface across paints instead of creating a bitmap and DC on every pan.
@@ -182,9 +140,11 @@ public:
 };
 struct View {
     PresentationBuffer presentation;
+    std::optional<ui::Page> paintedPage;
     std::unique_ptr<RunSession> session;
     std::unique_ptr<nfh::rebuild::SceneAssets> art;
     nfh::rebuild::cursor::Win32Set cursors;
+    nfh::rebuild::font::Win32Set fonts;
     std::optional<nfh::b84::tga::Image> thumb;
     std::unique_ptr<ui::Screen> screen;
     ui::State ui;
@@ -200,7 +160,6 @@ struct View {
     bool scenePixels=false;
     std::size_t decodedCues=0;
     nfh::b84::audio::WorldMusic worldMusic;
-    bool audioEnabled=true;
     bool popupOpen=false;
     render::SceneCamera camera;
     render::CameraFocusPolicy cameraFocus;
@@ -253,7 +212,7 @@ void drainSceneEvents(View& v) {
     // Includes the first-frame jingle while world updates are still gated.
     v.audio.retire();
     for(const auto& hit:v.audioEvents.drain(v.session->sceneSerial(),v.session->soundRequests(),
-                 v.session->data().levelData(),v.media->soundSource().get(),v.audioEnabled)){
+                 v.session->data().levelData(),v.media->soundSource().get(),true)){
         if(!hit.pcm)continue;
         if(v.decodedCues<std::numeric_limits<std::size_t>::max())++v.decodedCues;
         if(!v.audio.play(hit))v.notice=L"Could not play a sound (device unavailable or voice limit).";
@@ -301,7 +260,7 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,boo
     v.audio.retire();
     for(const auto& cue: composed->cues) if(cue.pcm){
         if(v.decodedCues<std::numeric_limits<std::size_t>::max())++v.decodedCues;
-        if(v.audioEnabled && !v.audio.play(cue.pcm))
+        if(!v.audio.play(cue.pcm))
             v.notice=L"Diagnostic PCM cue could not start (device unavailable or voice limit).";
     }
 }
@@ -368,26 +327,32 @@ void printThumb(HDC dc,int x,int y,const nfh::b84::tga::Image& img) {
     StretchDIBits(dc,x,y,w,h,0,0,img.width,img.height,bgra.data(),&info,DIB_RGB_COLORS,SRCCOPY);
 }
 bool inPresentation(const View& v) noexcept {return v.screen && !v.diagnostics;}
+void applyAudioLevels(View& v) {
+    const auto options=v.ui.settings.preview(); // Modal edits preview until OK or Cancel.
+    // Build 84 passes zero gain for each checked mute, not a pause.
+    v.audio.setLevels(v.music,options.masterMute?0:options.masterVolume,options.musicVolume,options.musicMute);
+}
 void syncAudioMode(View& v) {
+    applyAudioLevels(v);
     using nfh::b84::audio::OutputMode;
     const auto page=v.ui.page==ui::Page::options?v.ui.returnPage:v.ui.page;
     auto mode=OutputMode::suspended;
-    if(!v.audioEnabled)mode=OutputMode::muted;
-    else if(page==ui::Page::selection || page==ui::Page::title ||
+    if(page==ui::Page::selection || page==ui::Page::title ||
             page==ui::Page::credits || page==ui::Page::splash)mode=OutputMode::running;
     else if(page==ui::Page::play && v.session->walkPacerEnabled())
         mode=v.session->sceneFrame()==0?OutputMode::awaitingFirstTick:OutputMode::running;
     v.audio.sync(v.music,mode);
 }
 void menuMusic(View& v) {
+    applyAudioLevels(v);
     using nfh::b84::audio::MusicTrack;
     v.audio.stop(); // also retire any paused jingle, including failed scene switches
     if(!inPresentation(v) || v.session->isPieDiagnostic()){
         v.music.stop();
     }else if(v.media && v.media->hasSoundArchive()){
-        (void)v.music.start(MusicTrack::title,v.media->soundSource().get(),1u,!v.audioEnabled);
+        (void)v.music.start(MusicTrack::title,v.media->soundSource().get(),1u,false);
     }else{
-        (void)v.music.start(MusicTrack::title,v.data,v.sound,1u,!v.audioEnabled);
+        (void)v.music.start(MusicTrack::title,v.data,v.sound,1u,false);
     }
 }
 std::uint32_t presentationClockMs() noexcept {
@@ -546,16 +511,16 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
         v.ui.inventory(target,nfh::rebuild::diagnosticItems(*v.session));
         v.notice.clear();
         break;
-    case Command::options:case Command::toggleMute:case Command::toggleTime:
+    case Command::options:case Command::toggleMute:case Command::toggleMusicMute:case Command::toggleTime:
     case Command::acceptOptions:case Command::cancelOptions:
         if(v.ui.optionsCommand(target.command)){
-            v.audioEnabled=!v.ui.settings.committed().masterMute;
             syncAudioMode(v);
             v.notice.clear();
         }
         break;
     case Command::confirmYes:case Command::confirmNo:
-    case Command::none:case Command::world:break;
+    case Command::none:case Command::world:
+    case Command::masterVolume:case Command::musicVolume:break;
     }
     InvalidateRect(hwnd,nullptr,FALSE);
 }
@@ -650,10 +615,7 @@ std::string narrow(const std::wstring& s) {
     WideCharToMultiByte(CP_UTF8,0,s.data(),size,out.data(),n,nullptr,nullptr);
     return out;
 }
-ui::Snapshot snapshot(View& v) {
-    return ui::snapshot(v.ui,*v.session,narrow(v.notice));
-}
-void label(HDC dc,const ui::Label& l) {
+void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) {
     const auto& b=l.bounds;
     RECT rect{b.x,b.y,b.x+b.w,b.y+b.h};
     const auto text=wide(l.text);
@@ -667,6 +629,7 @@ void label(HDC dc,const ui::Label& l) {
         DT_SINGLELINE|DT_VCENTER|(l.align==ui::Label::center?DT_CENTER:l.align==ui::Label::right?DT_RIGHT:DT_LEFT);
     const auto family=l.family.empty()?std::wstring{L"Segoe UI"}:wide(l.family);
     const bool bold=l.family.empty()?l.size>=17:l.bold;
+    const BYTE charset=l.family.empty()?static_cast<BYTE>(DEFAULT_CHARSET):fonts.charset();
     if(l.fitCell && !text.empty()){
         // Measure the selected face (including fallback) at the same size
         // used to paint it. A negative em-height and DT_END_ELLIPSIS can
@@ -675,7 +638,7 @@ void label(HDC dc,const ui::Label& l) {
         for(const auto* face:{family.c_str(),L"Segoe UI"}){
             for(int cell=std::min(l.size,b.h-2);cell>=10;--cell){
                 const auto f=CreateFontW(cell,0,0,0,bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
-                    DEFAULT_CHARSET,OUT_TT_ONLY_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face);
+                    charset,OUT_TT_ONLY_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face);
                 if(!f)break;
                 const auto previous=SelectObject(dc,f);
                 if(!previous || previous==HGDI_ERROR){DeleteObject(f);break;}
@@ -709,7 +672,7 @@ void label(HDC dc,const ui::Label& l) {
     }
     for(int size=l.size;size>=10;--size){
         const auto font=CreateFontW(-size,0,0,0,bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
-            DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,family.c_str());
+            charset,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,family.c_str());
         if(!font)break;
         const auto old=SelectObject(dc,font);
         auto measured=rect;
@@ -724,10 +687,26 @@ void label(HDC dc,const ui::Label& l) {
 nfh::rebuild::DiagnosticViewport presentationArea(RECT client,const View& v) noexcept {
     return ui::fit(client.right,client.bottom,v.display==ui::Presentation::borderless);
 }
-void paintScreen(HDC dc,RECT client,View& v){
+void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
     const auto area=presentationArea(client,v);
     if(area.right<=area.left||area.bottom<=area.top)return;
-    const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),snapshot(v),v.bgra);
+    auto model=ui::snapshot(v.ui,*v.session,narrow(v.notice));
+    // Resample against the displayed camera, even if a pan happened while
+    // the physical mouse was still. The same ordered world hit feeds cursor
+    // and release. A HUD panel must not be interpreted as a world target.
+    if(v.ui.page==ui::Page::play && v.paintedPage==ui::Page::play && model.outcome.empty() &&
+       !v.ui.confirmation && !v.cameraFocus.held() && v.scenePixels && v.media && GetActiveWindow()==hwnd){
+        try {
+            POINT current{};
+            if(GetCursorPos(&current) && WindowFromPoint(current)==hwnd && ScreenToClient(hwnd,&current))
+                if(const auto pixel=area.map(current.x,current.y);pixel &&
+                   v.screen->frame().hit(*pixel).command==ui::Command::world)
+                    if(const auto world=v.camera.worldPoint({pixel->x,pixel->y}))
+                        model.hoverWorld=v.media->worldPointerTarget(*world,!v.ui.selectedItem.empty());
+        } catch(const std::exception&) { /* A hover lookup cannot break drawing. */ }
+    }
+    const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),model,v.bgra);
+    v.paintedPage=v.ui.page;
     const auto buffer=v.presentation.copyFrom(dc,frame.pixels);
     SetBkMode(buffer,TRANSPARENT);
     if(frame.modal){
@@ -735,20 +714,20 @@ void paintScreen(HDC dc,RECT client,View& v){
         const auto saved=SaveDC(buffer);
         if(saved){
             ExcludeClipRect(buffer,b.x,b.y,b.x+b.w,b.y+b.h);
-            for(std::size_t i=0;i<frame.belowModal;++i)label(buffer,frame.labels[i]);
+            for(std::size_t i=0;i<frame.belowModal;++i)label(buffer,frame.labels[i],v.fonts);
             RestoreDC(buffer,saved);
         }
     }
     if(frame.theater){
         const auto& b=*frame.theater;
-        for(std::size_t i=0;i<frame.theaterFrom;++i)label(buffer,frame.labels[i]);
+        for(std::size_t i=0;i<frame.theaterFrom;++i)label(buffer,frame.labels[i],v.fonts);
         const auto saved=SaveDC(buffer);
         if(saved){
             IntersectClipRect(buffer,b.x,b.y,b.x+b.w,b.y+b.h);
-            for(std::size_t i=frame.theaterFrom;i<frame.labels.size();++i)label(buffer,frame.labels[i]);
+            for(std::size_t i=frame.theaterFrom;i<frame.labels.size();++i)label(buffer,frame.labels[i],v.fonts);
             RestoreDC(buffer,saved);
         }
-    }else for(std::size_t i=frame.belowModal;i<frame.labels.size();++i)label(buffer,frame.labels[i]);
+    }else for(std::size_t i=frame.belowModal;i<frame.labels.size();++i)label(buffer,frame.labels[i],v.fonts);
     // Paint only the bars; clearing the whole client produces a black flash.
     const auto saved=SaveDC(dc);
     if(saved){
@@ -776,6 +755,23 @@ std::optional<ui::Point> screenPoint(HWND hwnd,LPARAM data){
 ui::Target underMouse(HWND hwnd,const View& v,LPARAM data){
     const auto p=screenPoint(hwnd,data);
     return p?v.screen->frame().hit(*p):ui::Target{};
+}
+void updateVolumeDrag(HWND hwnd,View& v,LPARAM data){
+    const auto command=v.ui.mouse.pressed.command;
+    if(v.ui.page!=ui::Page::options || !v.screen ||
+       (command!=ui::Command::masterVolume && command!=ui::Command::musicVolume))return;
+    RECT rect{};
+    if(!GetClientRect(hwnd,&rect))return;
+    const auto area=presentationArea(rect,v);
+    if(area.right<=area.left)return;
+    const auto x=std::clamp(GET_X_LPARAM(data),area.left,area.right-1);
+    if(const auto logical=area.map(x,area.top)){
+        const auto level=v.screen->frame().volumeAt(command,*logical);
+        if(level && v.ui.optionsVolume(command,*level)){
+            syncAudioMode(v); // sync uses the draft until OK/Cancel closes.
+            InvalidateRect(hwnd,nullptr,FALSE);
+        }
+    }
 }
 // WM_SETCURSOR handles normal mouse movement. Also reevaluate immediately
 // after presentation so a stationary pointer sees camera pans, inventory
@@ -820,7 +816,7 @@ void paint(HWND hwnd,View& v) {
     GetClientRect(hwnd,&rect);
     if(inPresentation(v)){
         try {
-            paintScreen(dc,rect,v);
+            paintScreen(hwnd,dc,rect,v);
             EndPaint(hwnd,&p);
             updateGameCursor(hwnd,v);
             return;
@@ -991,8 +987,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
         if(showing && (message==WM_ACTIVATEAPP || message==WM_SIZE)){
             using nfh::b84::audio::OutputMode;
             const bool hidden=message==WM_ACTIVATEAPP?!key:key==SIZE_MINIMIZED;
-            v->audio.sync(v->music,!v->audioEnabled?OutputMode::muted:
-                hidden?OutputMode::suspended:OutputMode::awaitingFirstTick);
+            v->audio.sync(v->music,hidden?OutputMode::suspended:OutputMode::awaitingFirstTick);
         }
     }
     switch(message){
@@ -1022,6 +1017,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
         case WM_PAINT:paint(hwnd,*v);return 0;
         case WM_MOUSEMOVE:
             if(inPresentation(*v) && !v->popupOpen) {
+                if(GetCapture()==hwnd && (key&MK_LBUTTON))updateVolumeDrag(hwnd,*v,data);
                 if(v->ui.page==ui::Page::play && !v->cameraFocus.held()) {
                     if(const auto p=screenPoint(hwnd,data))
                         v->camera.pointer(render::PointI{p->x,p->y});
@@ -1030,7 +1026,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 TRACKMOUSEEVENT tracking{sizeof(TRACKMOUSEEVENT),TME_LEAVE,hwnd,0};
                 TrackMouseEvent(&tracking);
                 const auto hit=underMouse(hwnd,*v,data);
-                if(!(v->ui.mouse.hot==hit)){
+                if(!(v->ui.mouse.hot==hit) || hit.command==ui::Command::world){
                     v->ui.mouse.hot=hit;
                     InvalidateRect(hwnd,nullptr,FALSE);
                 }
@@ -1044,7 +1040,11 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
         case WM_MOUSELEAVE:
             v->camera.pointer({});
             if(inPresentation(*v)){
-                v->ui.mouse.clear();
+                const auto dragging=v->ui.mouse.pressed.command;
+                if(message==WM_MOUSELEAVE && GetCapture()==hwnd && v->ui.page==ui::Page::options &&
+                   (dragging==ui::Command::masterVolume || dragging==ui::Command::musicVolume))
+                    v->ui.mouse.hot={};
+                else v->ui.mouse.clear();
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             return 0;
@@ -1060,6 +1060,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 if(!inPresentation(*v))return 0;
                 SetCapture(hwnd);
                 v->ui.mouse.press(underMouse(hwnd,*v,data),message==WM_LBUTTONDBLCLK);
+                updateVolumeDrag(hwnd,*v,data);
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             return 0;
@@ -1077,6 +1078,7 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                     // Right release is independent of the UI's left press/capture.
                     if(v->ui.page!=ui::Page::play || hit.command!=ui::Command::world)return 0;
                 }else{
+                    if(GetCapture()==hwnd)updateVolumeDrag(hwnd,*v,data);
                     const auto target=v->ui.mouse.release(hit);
                     if(GetCapture()==hwnd)ReleaseCapture();
                     if(target.command!=ui::Command::world){
@@ -1123,17 +1125,18 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 return nfh::rebuild::dispatchDiagnosticPointer(*v->session,*v->media,*point,
                     v->ui.selectedItem,button);
             }();
-            switch(sent.result){
-            case Outcome::action:
-                v->notice=L"Queued: "+wide(sent.label);
-                if(!inPresentation(*v))v->ui.selectedItem.clear();
-                break;
-            case Outcome::walk:
-                v->notice=right?L"Sneaking.":L"Walking.";break;
-            case Outcome::illegal:
+            if(sent.result==Outcome::illegal){
                 v->session->recordPointerRejection();
                 drainSceneEvents(*v);
+            }
+            if(inPresentation(*v))v->notice.clear();
+            else switch(sent.result){
+            case Outcome::action:
+                v->notice=L"Queued: "+wide(sent.label);
+                v->ui.selectedItem.clear();
                 break;
+            case Outcome::walk:v->notice=right?L"Sneaking.":L"Walking.";break;
+            case Outcome::illegal:break;
             case Outcome::ambiguous:v->notice=L"Overlapping objects: use the named actions menu (F8).";break;
             case Outcome::no_action:case Outcome::unavailable:v->notice=L"No verified target here.";break;
             }
@@ -1260,9 +1263,8 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
             }
             if(key==VK_F7 && !(data & (LPARAM{1}<<30))) {
                 v->ui.settings.toggleMasterMute();
-                v->audioEnabled=!v->ui.settings.committed().masterMute;
                 syncAudioMode(*v);
-                v->notice=v->audioEnabled?L"Sound enabled.":L"Sound muted.";
+                v->notice=v->ui.settings.committed().masterMute?L"Sound muted.":L"Sound enabled.";
             }
             if(key==VK_F8 && !(data & (LPARAM{1}<<30))) {
                 showSceneMenu(hwnd,*v,defaultMenuPosition(hwnd));
@@ -1355,6 +1357,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     try { view.art=std::make_unique<nfh::rebuild::SceneAssets>(view.data,view.graphics); } catch(const std::exception&) {}
     if(view.art && !pie) {
         view.cursors.load(*view.art);
+        view.fonts.load(view.session->data().levelData(),view.data);
         view.screen=std::make_unique<ui::Screen>(view.session->data().levelData(),*view.art);
         const auto& catalog=view.session->data().catalog();
         for(std::size_t i=0;i<catalog.levels.size();++i)

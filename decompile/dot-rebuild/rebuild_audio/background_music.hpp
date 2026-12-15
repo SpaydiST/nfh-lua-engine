@@ -26,6 +26,7 @@ struct MusicBackend {
     virtual std::optional<Cue> decode(const bnd::Bytes&,const MusicFrames&,const std::atomic<bool>& cancel)=0;
     virtual bool loop(Cue&&,bool paused,std::uint32_t transitionMs)=0;
     virtual bool setPaused(bool paused) noexcept=0;
+    virtual void setGain(unsigned basisPoints) noexcept=0;
     virtual void stop() noexcept=0;
 };
 
@@ -47,6 +48,7 @@ public:
     bool request(MusicMessage,const bnd::Archive*,std::uint32_t binding=1);
     bool pending() const noexcept {return pending_.load();}
     bool accepted(MusicTrack,std::uint32_t binding=1);
+    void setGain(unsigned basisPoints);
     bool pause() {return setPaused(true);}
     bool resume(){return setPaused(false);}
     void stop() noexcept;

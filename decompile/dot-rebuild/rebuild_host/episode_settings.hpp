@@ -1,13 +1,17 @@
 #pragma once
 
+#include <algorithm>
 #include <optional>
 
 namespace nfh::rebuild::ui {
-// Process-local subset of gameoptions.ingame.timelimit and sfx.mastermute.
+// Process-local supported subset of GameOptions. E:40a8d1..40a911 defaults.
 // Never reads or writes a profile or the game's gameoptions.xml.
 struct Preferences {
     bool timeLimit=true;
     bool masterMute=false;
+    bool musicMute=false;
+    int masterVolume=96;
+    int musicVolume=64;
 };
 
 class Settings {
@@ -26,6 +30,21 @@ public:
         // F7 outside a dialog operates the same committed value.
         auto& value=draft_?*draft_:current_;
         value.masterMute=!value.masterMute;
+    }
+    bool toggleMusicMute() noexcept {
+        if(!draft_)return false;
+        draft_->musicMute=!draft_->musicMute;
+        return true;
+    }
+    bool adjustVolume(bool music,int percent) noexcept {
+        if(!draft_)return false;
+        auto& value=music?draft_->musicVolume:draft_->masterVolume;
+        auto& mute=music?draft_->musicMute:draft_->masterMute;
+        percent=std::clamp(percent,0,100);
+        if(value==percent && !mute)return false;
+        value=percent;
+        mute=false; // G:10020043 and 100200e1 clear the paired mute.
+        return true;
     }
     bool toggleTimeLimit() noexcept {
         if(!draft_)return false;

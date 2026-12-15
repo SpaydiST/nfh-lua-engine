@@ -24,24 +24,16 @@ to move the actor or change its logical room.
 
 ## Clicks while Woody crosses a door
 
-RoomTransitionJob starts with interrupt byte 0 and priority 2
-(`game.exe 474075/474078`); ordinary floor, object and combine receivers
-test priority 1 through `4454a0` (`43fb0f, 43f659, 440359, 440418`).
-The transition restores room occupancy, clears both door busy flags and
-marks itself interruptible at `4749a2, 4749d7, 4749e4, 4749ef`.
-This establishes a protected crossing, not native buffering of a click.
-
-The rebuilt host retains only the latest valid normal-world release during
-a pending door command, including the approach. Picking classifies doors
-against the known arrival room and stores the target, room, local point,
-item, object incarnation and pace at the instant of the click. No lease,
-inventory or actor state changes at that moment. After success, the old
-lease is gone and the actor's room has committed; only then can one stored
-command take precedence over the old world route. If it is no longer
-applicable, the old route continues when still valid. Scene replacement,
-failure of the door job and terminal states discard the stored command.
-The room-local developer probe remains unchanged. This latest-release
-rule is a host adaptation, not claimed as verbatim Build 84 behavior.
+See [door interruption](DOOR_INTERRUPTION_B84.md) for the actual native
+priority gate, the room-path comparison, the one pending message and the
+swapped-action timing. A new accepted order can interrupt an ordinary walk,
+an object approach, or a supported door approach before the pair starts.
+During a reciprocal quiet pair, if the origin-side route wins, Woody
+reverses through the same door with the native mirrored time offset; he
+does not first arrive in the discarded destination. Otherwise the new
+order waits for the current crossing. The room-local developer probe remains
+separate. The runtime does not recreate raw native message ordering between
+multiple fresh clicks in a tick or claim parity for unknown door/job kinds.
 
 ## Scope of verification
 
@@ -56,11 +48,10 @@ and that a new left click on the final floor cancels the previous sneak
 pace. Door checks cover preserving the latest valid release without dropping the lease. Mail and Sofa also replay a remote fridge take followed by the
 microwave action. None of those tests edits the episode resources.
 
-This is not full instruction parity: other active jobs are not interrupted by a new
-remote route, ambiguous geometry is not guessed, and unknown recipes (including
-held-item floor combinations) do not silently become walks. The host checks
-live state again at each leg; no claim of native mid-route replanning or live
-Win32 mouse testing is implied. For the native nocombine context the host
-uses the registered `sfx/illegal.wav` in the mounted archive. No sound is
-invented for a route refusal; the original extra PCM parameters are not
-recreated.
+This is not full instruction parity: unsupported active jobs are not
+interrupted, ambiguous geometry is not guessed, and unknown recipes
+(including held-item floor combinations) do not silently become walks.
+The host checks live state again at each leg; no live Win32 mouse testing
+is implied. For the native nocombine context the host uses the registered
+`sfx/illegal.wav` in the mounted archive. No sound is invented for a
+route refusal; the original extra PCM parameters are not recreated.

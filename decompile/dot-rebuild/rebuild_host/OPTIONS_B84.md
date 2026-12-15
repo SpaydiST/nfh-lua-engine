@@ -1,0 +1,63 @@
+# Build 84: Options
+
+The screen uses the existing 800×600 presentation and the mounted
+`dialogs/options.xml`, `mainmenu/strings.xml`, `fonts.xml` and GFX
+assets. It does not import, replace or write the original game's
+`gameoptions.xml` or saved games. The host's supported changes use a
+process-local draft: OK accepts it; Cancel/Esc discards it.
+
+| Control | Position in Build 84 | Host state |
+|---|---:|---|
+| Overall Volume and mute | 295/252, 251/248 | Supported with the audio gain backend. Initial 96%, unmuted. |
+| Music Volume and mute | 295/290, 251/292 | Supported with the audio gain backend. Initial 64%, unmuted. |
+| Reset saved games | 262/335 | Authored disabled sprite; no reset command. |
+| High Sound Quality | 296/367 | Stock checked state and speaker art; sound mount is not changed. |
+| Time Limit | 296/388 | Initial checked. Applies to a new start/restart, not an already running timer. |
+| Trick Camera | 296/409 | Stock unchecked state. No setting change. |
+| Coloured Mouse Pointers | 296/430 | Stock checked state. No setting change. |
+| Cancel / OK | 262/455, 402/455 | Revert / accept. |
+
+A noninteractive row can show the authored hover description; it never
+dispatches a settings change. The optional contrast outline and a font
+fallback are host accommodations. The settings file is not overridden
+and preview audio does not alter the user's system volume.
+
+## Native paths
+
+* Game.exe constructor 0x40a8c0 uses 96 and 64 (0x40a8d6 and
+  0x40a8dd), then clears the master/music mute flags (+0x10/+0x11),
+  sets quality +0x14 to 1, coloured cursors +0x2d to 1, autoscroll +4
+  to 0 and time limit +5 to 1. Its XML parser/writer, 0x409ef0 and
+  0x40a920, are separate from these defaults. Values from a user's
+  original settings file need not match this fresh Options seed.
+* 0x4018bb retains GameOptions; 0x4018ef..0x401916 packages the shown
+  values. GFXEngine 0x1001a963 loads options.xml. 0x1001aa50 swaps
+  ordinary menu and options panels using GUI +0x34/+0x38; 0x1001aa80
+  reverses the swap.
+* Speaker frames are empty in XML. GFX 0x10021057..0x1002105d passes
+  the quality number to 0x10021a90. Argument 1 attaches
+  `gui/main/box_links.tga` and `gui/main/box_rechts.tga` at 0/281 and
+  543/281. Argument 0 clears these images. A screenshot without
+  speakers is not evidence that the XML should omit the frames.
+* Both meters are ProgressBar objects (vtable 0x100a3fac), not the
+  thumb Slider class. At 0x1000b9bb..0x1000b9db the horizontal
+  pointer position becomes `clamp((x-left)*100/104, 0, 100)`.
+  0x1000be29..0x1000be5f splits the bar at
+  `floor(104*value/100)`: front/hover clips to its filled left
+  portion while back clips to the right remainder. The authored
+  `steps=15` reaches +0x58 (0x1000bd66) but this mouse/fill path does
+  not quantize to 15 levels. Both separate pictures matter around
+  translucent pixels; layering all of back under front is not exact.
+* 0x10020043 and 0x100200e1 clear the paired mute when changing the
+  corresponding bar. At 0x100219ae..0x100219df each value and mute
+  is sent as a separate field. EXE 0x402692..0x4026f2 selects 0
+  through a mute or forwards the separate volume into SFX calls
+  0x40f030 and 0x40f070. These divide by 100. Muting music is not
+  the same as pausing the track.
+
+`verify_options_b84.py PE_DIRECTORY DATA_DIRECTORY` tests the pinned
+PEs and mounted XML/art without loading or running native code. The
+portable `engine_ui` case asserts live hit regions, accurate decoded
+art pixels, font box and hover text, paired mute, endpoints and
+draft/commit/cancel. These checks do not substitute for Win32 GDI or
+real audio hardware verification.

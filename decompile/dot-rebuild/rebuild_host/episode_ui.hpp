@@ -7,6 +7,7 @@
 #include "episode_settings.hpp"
 #include "episode_intro.hpp"
 #include "scene_bindings.hpp"
+#include "host_media.hpp"
 #include "../rebuild_app/UserData.hpp"
 #include "../rebuild_scene_render/scene_render.hpp"
 #include <algorithm>
@@ -53,7 +54,7 @@ inline std::string timer(std::uint32_t elapsed,std::uint32_t limit) {
 enum class Page { splash, title, credits, selection, play, pause, result, options, loading, episodeIntro };
 enum class Command { none, stage, start, quit, pause, resume, restart, episodes, prev, next, item, world,
                      options, toggleMute, toggleTime, acceptOptions, cancelOptions,
-                     confirmYes, confirmNo, home, credits, neighborPortrait };
+                     confirmYes, confirmNo, home, credits, neighborPortrait, toggleMusicMute, masterVolume, musicVolume };
 struct Target {
     Command command=Command::none;
     std::string name{};
@@ -92,6 +93,19 @@ struct Frame {
     std::size_t belowModal=0;
     std::optional<Box> theater;
     std::size_t theaterFrom=0;
+    // Only the captured volume control owns its drag; crossing the
+    // other bar or leaving its bounds does not retarget the pointer.
+    std::optional<int> volumeAt(Command command,Point p) const noexcept {
+        if(command!=Command::masterVolume && command!=Command::musicVolume)return {};
+        for(const auto& z:controls)if(z.target.command==command && z.bounds.w>1){
+            // Authored hit area includes the two ends of the interval.
+            // G:1000b9bb..b9db divides the x displacement by art width;
+            // it does not round to the XML "steps" value.
+            const auto travel=z.bounds.w-1;
+            return (std::clamp(p.x,z.bounds.x,z.bounds.x+travel)-z.bounds.x)*100/travel;
+        }
+        return {};
+    }
     Target hit(Point p) const {
         if(p.x<0||p.y<0||p.x>=width||p.y>=height)return {};
         for(auto it=controls.rbegin();it!=controls.rend();++it)
@@ -226,12 +240,18 @@ struct State {
         }
         if(page!=Page::options || !settings.editing())return false;
         if(command==Command::toggleMute)settings.toggleMasterMute();
+        else if(command==Command::toggleMusicMute)settings.toggleMusicMute();
         else if(command==Command::toggleTime)settings.toggleTimeLimit();
         else if(command==Command::acceptOptions || command==Command::cancelOptions){
             if(command==Command::acceptOptions)settings.apply();
             change(returnPage);
         } else return false;
         return true;
+    }
+    bool optionsVolume(Command command,int percent) noexcept {
+        if(page!=Page::options || confirmation ||
+           (command!=Command::masterVolume && command!=Command::musicVolume))return false;
+        return settings.adjustVolume(command==Command::musicVolume,percent);
     }
     void open() {
         first=0;selectedItem.clear();wasRunning=false;change(Page::play);
@@ -269,6 +289,7 @@ struct Snapshot {
     std::vector<std::string> items;
     std::string time="--:--",status,outcome;
     int points=0,tricks=0;
+    HostMedia::WorldTarget hoverWorld{};
 };
 
 inline std::string attr(const Node& n,std::string_view key) {
@@ -415,12 +436,26 @@ class Screen {
                                 "generic/strings.xml","loading");
         authoredLabel({0,530,800,70},caption,"loadingscreen",0xffffff);
     }
+    void flushSprites(){
+        const auto err=draw::compose(sprites_,draws_,{width,height},
+            {frame_.pixels.data(),frame_.pixels.size(),0,width*4},{0,0,width,height});
+        if(err!=draw::Error::none)throw std::runtime_error("Could not compose GUI");
+        sprites_.clear();
+        draws_.clear();
+    }
     void episodeTitle(const State& s,const std::string& stage){
-        // G:10011cb6/10011d58: 800x600 colour layer over the unadvanced scene.
-        constexpr unsigned char shade[]={0x21,0x23,0x22}; // RGB 22 23 21, BGRX target
+        // G:10011ee0 draws the 800x600 layer AFTER the scene and HUD,
+        // BEFORE the two logos and captions. The Win32 host emits labels
+        // later, so map their ink through the same tint as the pixels.
+        constexpr auto dim=[](unsigned value,unsigned channel){
+            constexpr unsigned shade[]={0x21,0x23,0x22}; // G:100c6614, BGRX
+            return (value*127u+shade[channel]*128u+127u)/255u;
+        };
+        for(auto& l:frame_.labels)
+            l.rgb=dim(l.rgb&255u,0)|(dim((l.rgb>>8)&255u,1)<<8)|(dim((l.rgb>>16)&255u,2)<<16);
         for(std::size_t n=0;n<frame_.pixels.size();n+=4)
             for(unsigned c=0;c<3;++c)
-                frame_.pixels[n+c]=static_cast<std::uint8_t>((frame_.pixels[n+c]*127u+shade[c]*128u+127u)/255u);
+                frame_.pixels[n+c]=static_cast<std::uint8_t>(dim(frame_.pixels[n+c],c));
         constexpr auto j="gui/logo/JWD_vienna.tga",logo="gui/logo/logo_main.tga";
         const auto& jwd=picture(j);
         const auto& main=picture(logo);
@@ -658,58 +693,119 @@ class Screen {
     }
     void options(const State& s) {
         const auto& p=background("options");
+        // E:401907 carries GameOptions+14 (sound quality) into the menu
+        // seed; G:1002105d passes it to 10021a90. Quality=1 adds these
+        // pictures to otherwise empty authored frames. No fake asset path.
+        stamp("gui/main/box_links.tga",origin(p,child(p,"frame","speakers_left")));
+        stamp("gui/main/box_rechts.tga",origin(p,child(p,"frame","speakers_right")));
         const auto& logo=child(p,"frame","logo");
         stamp(attr(child(logo,"image"),"gfx"),origin(p,logo));
         const auto preview=s.settings.preview();
-        constexpr auto green=0x4bff00u, yellow=0xffff00u;
-        const auto toggle=[&](const std::string& id,Command action,bool checked){
-            const auto& row=child(p,"button",id);
-            const auto at=origin(p,row);
-            const bool hot=s.mouse.hot.command==action;
-            const auto key=checked?(hot?"hover_down":"down"):(hot?"hover":"std");
-            auto box=stamp(attr(child(row,"image",key),"gfx"),at);
-            // The authored time-limit target includes the entire caption.
-            if(row.attrs.count("size")){
-                const auto dimensions=position(row,"size");
-                box={at.x,at.y,dimensions.x,dimensions.y};
-            }
-            zone(box,{action});
-            return box;
+        // Noninteractive entries still expose their authored hover help.
+        // They are never emitted as a setting change by the input handler.
+        const auto optionTarget=[](std::string_view id,Command action) {
+            return Target{action,action==Command::none?std::string{id}:std::string{}};
         };
-        toggle("mute_master",Command::toggleMute,preview.masterMute);
-        toggle("timelimit",Command::toggleTime,preview.timeLimit);
-        const bool overSound=s.mouse.hot.command==Command::toggleMute;
-        const bool overLimit=s.mouse.hot.command==Command::toggleTime;
-        const auto caption=[&](const Node& n,Box box,const std::string& value,unsigned color){
-            authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),color);
+        const auto color=[](const Node& n) {
+            const auto v=attr(n,"color");
+            const auto a=v.find('/'),b=a==std::string::npos?a:v.find('/',a+1);
+            if(a==std::string::npos || b==std::string::npos)
+                throw std::runtime_error("Invalid options color");
+            const auto r=number(v.substr(0,a)),g=number(v.substr(a+1,b-a-1)),blue=number(v.substr(b+1));
+            if(r<0||r>255||g<0||g>255||blue<0||blue>255)throw std::runtime_error("Invalid options color");
+            return static_cast<unsigned>((r<<16)|(g<<8)|blue);
+        };
+        const auto caption=[&](const Node& n,Box box,const std::string& value,unsigned rgb){
+            if(value.empty())return;
+            authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),rgb);
             auto& line=frame_.labels.back();
             line.align=attr(n,"halign")=="left"?Label::left:Label::center;
             line.fitCell=true;
         };
-        const auto fieldText=[&](const char* id,unsigned color,std::string value={}){
+        const auto fieldText=[&](std::string_view id,std::optional<std::string> value={}){
             const auto& n=child(p,"text",id);
-            if(value.empty())value=text(attr(child(n,"caption"),"text"));
+            if(!value)value=text(attr(child(n,"caption"),"text"));
             const auto at=origin(p,n),size=position(n,"size");
-            caption(n,{at.x,at.y,size.x,size.y},value,color);
+            caption(n,{at.x,at.y,size.x,size.y},*value,color(n));
         };
-        fieldText("mastervolume_text",overSound?yellow:green);
-        fieldText("timelimit_text",overLimit?yellow:green);
-        const auto choice=[&](const char* id,Command action){
+        const auto toggle=[&](std::string_view id,Command action,bool checked){
             const auto& n=child(p,"button",id);
-            const bool hot=s.mouse.hot.command==action;
-            const auto& image=child(n,"image",hot?(s.mouse.pressed.command==action?"down":"hover"):"std");
-            const auto box=stamp(attr(image,"gfx"),origin(p,n));
-            zone(box,{action});
-            caption(n,box,text(attr(image,"text")),hot?yellow:green);
+            const auto at=origin(p,n);
+            const auto target=optionTarget(id,action);
+            const bool hot=action!=Command::none && s.mouse.hot==target;
+            const auto key=checked?(hot?"hover_down":"down"):(hot?"hover":"std");
+            auto box=stamp(attr(child(n,"image",key),"gfx"),at);
+            if(n.attrs.count("size")){
+                const auto dimensions=position(n,"size");
+                box={at.x,at.y,dimensions.x,dimensions.y};
+            }
+            zone(box,target);
         };
+        const auto choice=[&](std::string_view id,Command action){
+            const auto& n=child(p,"button",id);
+            const auto target=optionTarget(id,action);
+            const auto key=action==Command::none?"disabled":!(s.mouse.hot==target)?"std":
+                s.mouse.pressed==target?"down":"hover";
+            const auto& image=child(n,"image",key);
+            const auto box=stamp(attr(image,"gfx"),origin(p,n));
+            zone(box,target);
+            caption(n,box,text(attr(image,"text")),color(image));
+        };
+        const auto meter=[&](std::string_view id,Command action,int value){
+            const auto& n=child(p,"progressbar",id);
+            const auto& range=child(n,"range");
+            const auto low=number(attr(range,"min")),high=number(attr(range,"max"));
+            const auto steps=number(attr(range,"steps"));
+            if(low!=0 || high!=100 || steps!=15)throw std::runtime_error("Unsupported stock volume range");
+            const auto at=origin(p,n);
+            const auto box=stamp(attr(child(n,"image","back"),"gfx"),at);
+            zone({box.x,box.y,box.w+1,box.h+1},{action});
+            const int filled=std::clamp(value,low,high)*box.w/high;
+            // G:1000be29..be5f: the back is the unfilled remainder, not
+            // an extra layer under the semitransparent filled portion.
+            draws_.back().clip=draw::RectI{at.x+filled,at.y,at.x+box.w,at.y+box.h};
+            if(filled){
+                const bool engaged=s.mouse.hot.command==action || s.mouse.pressed.command==action;
+                const auto front=stamp(attr(child(n,"image",engaged?"hover":"front"),"gfx"),at);
+                if(front.w!=box.w || front.h!=box.h)throw std::runtime_error("Mismatched volume art");
+                draws_.back().clip=draw::RectI{at.x,at.y,at.x+filled,at.y+box.h};
+            }
+        };
+        // E:40a8d6..40a90e constructor defaults (96,64, high=1,
+        // colored=1, trick-camera=0). Unimplemented controls show stock
+        // defaults, not fabricated live values or writable preferences.
+        toggle("mute_master",Command::toggleMute,preview.masterMute);
+        meter("mastervolume",Command::masterVolume,preview.masterVolume);
+        fieldText("mastervolume_text");
+        toggle("mute_music",Command::toggleMusicMute,preview.musicMute);
+        meter("musicvolume",Command::musicVolume,preview.musicVolume);
+        fieldText("musicvolume_text");
+        choice("reset_userdata",Command::none);
+        toggle("soundquality1",Command::none,true);
+        fieldText("soundquality1text");
+        toggle("timelimit",Command::toggleTime,preview.timeLimit);
+        fieldText("timelimit_text");
+        toggle("autoscroll",Command::none,false);
+        fieldText("autoscroll_text");
+        toggle("coloredcursors",Command::none,true);
+        fieldText("coloredcursors_text");
         choice("cancel",Command::cancelOptions);
         choice("ok",Command::acceptOptions);
-        // Keep host shortcuts in the status bar; the authored screen does
-        // not reserve a second line under the 17-pixel Time Limit control.
-        const auto status=overSound?text("mute_master","mainmenu/strings.xml","statusbar"):
-            overLimit?text("timelimit","mainmenu/strings.xml","statusbar"):
-            "M: sound    T: time limit    Enter: apply    Esc: cancel";
-        fieldText("statusbar",0u,status);
+        const char* key=nullptr;
+        switch(s.mouse.hot.command){
+        case Command::toggleMute:key="mute_master";break;
+        case Command::toggleMusicMute:key="mute_music";break;
+        case Command::masterVolume:key="mastervolume";break;
+        case Command::musicVolume:key="musicvolume";break;
+        case Command::toggleTime:key="timelimit";break;
+        case Command::cancelOptions:key="cancel";break;
+        case Command::acceptOptions:key="ok";break;
+        case Command::none:
+            if(!s.mouse.hot.name.empty())key=s.mouse.hot.name.c_str();
+            break;
+        default:break;
+        }
+        if(key)fieldText("statusbar",text(key,"mainmenu/strings.xml","statusbar"));
     }
     void result(const State& s,const Snapshot& run) {
         const auto& p=background("gameover");
@@ -724,15 +820,103 @@ class Screen {
         button(p,s,"restart",{Command::restart},text("gameover_restart",path),green);
         button(p,s,"ok",{Command::episodes},text("gameover_continue",path),green);
     }
-    void hud(const State& s,const Snapshot& run) {
+    std::string hudCaption(const State& s,const Snapshot& run){
+        // E:407240 -> HUD +1c. G:1000f550 retains verb/target, then
+        // 1000fc90 -> 1000e740 formats names and verbs through the strings.
+        using Hit=HostMedia::WorldTarget::Status;
+        const std::string generic="generic/strings.xml";
+        const auto validId=[](const std::string& id){
+            return !id.empty() && id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")==std::string::npos;
+        };
+        const auto local=validId(run.stage)?run.stage+"/strings.xml":std::string{};
+        const auto lookup=[&](const std::string& key,std::string_view category) {
+            if(key.empty())return std::string{};
+            if(!local.empty() && game_.contains(local)){
+                if(auto name=text(key,local,category);!name.empty())return name;
+            }
+            return text(key,generic,category);
+        };
+        const auto item=s.mouse.hot.command==Command::item?s.mouse.hot.name:s.selectedItem;
+        std::string verb,target;
+        if(!item.empty())verb="use";
+        switch(run.hoverWorld.status){
+        case Hit::object:
+            target=run.hoverWorld.object;
+            if(item.empty() && run.bindings)if(const auto* def=run.bindings->cursorObject(target))
+                if(def->defaultActions.size()==1)verb=def->defaultActions.front();
+            break;
+        case Hit::floor:
+            if(item.empty())verb="goto";
+            else target="floor";
+            break;
+        case Hit::roomGoto:
+            if(item.empty()){
+                target=run.hoverWorld.room;
+                verb=target=="fro"?"end":"goto";
+            }
+            break;
+        default: break;
+        }
+        // With no cursor verb the original only renders a localized name.
+        // Never leak an internal ID or a failed diagnostic command here.
+        if(verb.empty())return lookup(target,"name");
+        auto caption=lookup(verb,"string");
+        const auto word=[&](const std::string& value){
+            if(value.empty())return;
+            if(!caption.empty())caption+=' ';
+            caption+=value;
+        };
+        if(!item.empty()){
+            auto namedItem=lookup(item,verb);
+            word(namedItem.empty()?lookup(item,"name"):namedItem);
+            word(lookup("with","string"));
+            if(target.empty())return caption+" ...";
+            auto qualified=lookup(target,"with");
+            word(qualified.empty()?lookup(target,"name"):qualified);
+        }else{
+            auto qualified=lookup(target,verb);
+            word(qualified.empty()?lookup(target,"name"):qualified);
+        }
+        return caption;
+    }
+    void hud(const State& s,const Snapshot& run,const Catalog* intro=nullptr) {
+        // G:1000f230 attaches the six panels to GUIEngine in this order.
         zone({0,0,width,worldHeight},{Command::world,run.stage});
-        background("menu_bubble");
+        background("menucentertop");
         const auto& left=background("menuleft");
         button(left,s,"head_01",{Command::neighborPortrait});
+        background("menu_bubble");
         background("menuleft_bar");
-        background("menucentertop");
-        const auto& main=background("menu");
         const auto& right=background("menuright");
+        const auto& main=background("menu");
+        if(intro){
+            // SetLevelSizeMsg (E:4409f0) posts the initial, zero-delta
+            // score. No elapsed/limit message until updates are enabled
+            // (E:43b2dc skips 438a80), so keep menuright.xml's caption.
+            button(right,s,"info",{Command::pause});
+            const auto stage=std::find_if(intro->levels.begin(),intro->levels.end(),
+                [&](const auto& level){return level.name==run.stage;});
+            const auto initial=[&](const char* name,std::string value,unsigned color){
+                const auto& field=child(right,"text",name);
+                const auto at=origin(right,field),size=position(field,"size");
+                const auto font=attr(child(field,"font"),"name");
+                if(value.empty())value=text(attr(child(field,"caption"),"text"),"generic/strings.xml");
+                authoredLabel({at.x,at.y,size.x,size.y},value,font.c_str(),color);
+                if(attr(field,"halign")=="right")frame_.labels.back().align=Label::right;
+            };
+            initial("time",{},0x7ab6b6);
+            const auto quota=s.intro.score.phase==IntroScore::Phase::visible;
+            // G:10014e26..48 chooses a muted green below the goal; the
+            // literal % is already present in XML before the score visit.
+            const auto color=quota && stage!=intro->levels.end() && stage->minquota>0?0x85b06eu:0xffffffu;
+            if(quota)initial("quota","0",color);
+            initial("percent",{},color);
+            if(s.intro.score.showTricks && stage!=intro->levels.end())
+                initial("trickcount","0/"+std::to_string(stage->reachable),0xf0f000); // G:10015a20
+            initial("bonuscount","0",0xffa000); // G:1000f7be -> 10015c20
+            frame_.controls.clear();
+            return;
+        }
         if(s.first)button(main,s,"left",{Command::prev});
         if(s.first+slots<run.items.size())button(main,s,"right",{Command::next});
         for(std::size_t i=0;i<slots && i+s.first<run.items.size();++i) {
@@ -755,7 +939,15 @@ class Screen {
         field(right,"quota",std::to_string(run.points),26,0xffffff);
         field(right,"percent","%",16,0xffffff);
         field(right,"trickcount",std::to_string(run.tricks),19,0xf0f000);
-        field(main,"text",run.status,15,0xffffff);
+        if(s.page==Page::play && run.outcome.empty()){
+            const auto caption=hudCaption(s,run);
+            if(!caption.empty()){
+                const auto& n=child(main,"text","text");
+                const auto at=origin(main,n),sz=position(n,"size");
+                authoredLabel({at.x,at.y,sz.x,sz.y},caption,attr(child(n,"font"),"name").c_str(),0xffffff);
+                frame_.labels.back().align=Label::left;
+            }
+        }
     }
 public:
     Screen(const bnd::Archive& game,const SceneAssets& art):game_(game),art_(art){}
@@ -796,6 +988,9 @@ public:
         } else if(s.page==Page::loading) {
             loading(s);
         } else if(s.page==Page::episodeIntro){
+            // 1000ef74 appends the title; 10009e40 walks earlier panels first.
+            hud(s,run,&catalog);
+            flushSprites();
             episodeTitle(s,run.stage);
         } else if(s.page==Page::selection) {
             picker(s,catalog);
@@ -819,9 +1014,7 @@ public:
             result(s,run);
         } else hud(s,run);
         if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
-        const auto err=draw::compose(sprites_,draws_,{width,height},
-            {frame_.pixels.data(),frame_.pixels.size(),0,width*4},{0,0,width,height});
-        if(err!=draw::Error::none)throw std::runtime_error("Could not compose GUI");
+        flushSprites();
         return frame_;
     }
     const Frame& frame() const noexcept {return frame_;}

@@ -102,6 +102,16 @@ public:
         return true;
     }
 
+    // 0x4454a0 / 0x447730 gate. Only for a known complete, cancel-safe
+    // order, not a way to bypass interruption callbacks of arbitrary jobs.
+    bool whole_interruptible(std::int32_t priority, std::size_t count) const noexcept {
+        if(paused_ || count != jobs_.size() || count == 0)return false;
+        for(const auto& job:jobs_)
+            if(!job || !job->traits().flags || signed_bits(job->traits().priority)<priority)return false;
+        return true;
+    }
+    void swap_orders(ActorJobQueue& other) noexcept { jobs_.swap(other.jobs_); }
+
     bool queue_and_run_immediately(Job job, TimingHost& host) {
         // 0x444d30 immediate branch; null immediate jobs are outside the model.
         if (!job) return false;

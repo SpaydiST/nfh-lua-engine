@@ -12,6 +12,13 @@ using Status=HostMedia::WorldTarget::Status;
 using Result=DiagnosticPointerResult;
 using Point=scene_media::PointI;
 
+static_assert(reversedDoorOffset(100,105,24)==18);
+static_assert(reversedDoorOffset(100,124,24)==0);
+static_assert(reversedDoorOffset(0,5,24)==0);
+static_assert(reversedDoorOffset(0xfffffff0u,5,24)==2);
+static_assert(reversedDoorOffset(100,99,2147483647)==2147483647);
+static_assert(reversedDoorOffset(100,98,2147483647)==0);
+
 static void tick(RunSession& s,unsigned n){
     while(n--){
         assert(!s.terminalReport());
@@ -37,6 +44,87 @@ int main(int argc,char** argv){
         tick(s,stage=="level_peep"?33:56);
         return m;
     };
+    const auto retarget=[&](HostMedia& h, Point pt,std::string_view item={},WorldButton b=WorldButton::left){
+        return dispatchWorldPointer(s,h,pt,item,b).result;
+    };
+    const auto localFloor=[&](const HostMedia& h,int apart){
+        const auto* room=s.data().observedRoom();
+        const auto from=s.actor()->actor()->location.position;
+        for(const auto& region:room->floors)if(!region.wall.value_or(false)){
+            for(int y=1;y<region.size.y;y+=29)for(int x=1;x<region.size.x;x+=19){
+                const Point p{room->offset.x+region.offset.x+x,room->offset.y+region.offset.y+y};
+                const auto hit=h.worldPointerTarget(p);
+                if(hit.status==Status::floor && hit.room==room->name &&
+                   std::abs(std::clamp(hit.local.x,room->path1.x,room->path2.x)-from.x)>=apart)return p;
+            }
+        }
+        assert(false && "authored room floor missing");
+        return Point{};
+    };
+    {
+        auto h=bind("level_mail");
+        const auto floor=localFloor(*h,135);
+        constexpr Point chest{985,517}, mailbox{1205,507}, fridge{1270,220};
+        assert(h->worldPointerTarget(chest).object=="anc/ark" && h->worldPointerTarget(fridge).room=="kit");
+        // Actor is already moving on an R approach. Unsupported releases
+        // (known remote fixture, absent item) restore the exact old leg.
+        assert(retarget(*h,chest,{},WorldButton::right)==Result::action);
+        tick(s,1);
+        assert(s.playerSneaking() && s.arkCommandPending() && s.actor()->target());
+        const auto target=s.actor()->target();
+        const auto where=s.actor()->actor()->location.position;
+        const auto frame=s.sceneFrame();
+        const auto before=s.trace().size();
+        assert(retarget(*h,mailbox,"mousetrap")==Result::no_action);
+        assert(retarget(*h,{917,215},"egg")==Result::no_action);
+        assert(s.trace().size()==before && s.playerSneaking() && s.arkCommandPending() &&
+               s.heldItem("mousetrap")==0 && s.actor()->target()==target && s.sceneFrame()==frame &&
+               s.actor()->actor()->location.position==where);
+        // Local floor replaces the R approach before any container callback.
+        assert(retarget(*h,floor)==Result::walk && !s.arkCommandPending() && !s.playerSneaking());
+        assert(s.sceneFrame()==frame && s.actor()->actor()->location.position==where);
+        const auto left=s.advanceScene();
+        assert(left && left->noise && !s.playerSneaking() && s.actor()->target());
+        assert(std::none_of(s.trace().begin(),s.trace().end(),
+            [](const auto& t){return t.kind==TraceKind::ark_open_started;}));
+        // A new R object action can replace a local floor walk.
+        assert(retarget(*h,chest,{},WorldButton::right)==Result::action);
+        assert(s.arkCommandPending() && !s.playerSneaking());
+        const auto step=s.advanceScene();
+        assert(step && !step->noise && s.playerSneaking() && s.actor()->target());
+        // A rejected remote action must also keep the serialized approach
+        // live; its eventual transfer occurs once, not at either release.
+        assert(retarget(*h,{917,215},"egg")==Result::no_action);
+        assert(s.arkCommandPending() && s.playerSneaking());
+        drain(s);
+        assert(s.actor()->room()=="anc" && s.heldItem("mousetrap")==1);
+    }
+    {
+        auto h=bind("level_sofa");
+        const auto floor=localFloor(*h,85);
+        assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
+        tick(s,1);
+        assert(s.playerSneaking() && s.actor()->target() && s.heldItem("egg")==0);
+        // A remote object supersedes an ordinary local R floor walk.
+        const auto towardFridge=retarget(*h,{1270,220});
+        assert(towardFridge==Result::action && s.doorCommandPending() && !s.playerSneaking());
+        drain(s);
+        assert(s.actor()->room()=="kit" && s.heldItem("egg")==1);
+    }
+    {
+        auto h=bind("level_peep");
+        const auto floor=localFloor(*h,66);
+        const auto start=s.actor()->actor()->location.position;
+        assert(retarget(*h,floor,{},WorldButton::right)==Result::walk);
+        tick(s,1);
+        assert(s.playerSneaking() && s.actor()->target() && s.actor()->actor()->location.position!=start);
+        // A remote floor replaces the in-progress local floor leg.
+        assert(retarget(*h,{2100,380})==Result::walk && s.doorCommandPending() && !s.playerSneaking());
+        drain(s);
+        assert(s.actor()->room()=="room1" && !s.playerSneaking());
+        assert((s.actor()->actor()->location.position==nfh::b84::routing::Point{757,420}));
+    }
+    std::cout<<"ACTIVE_RETARGET_OK local-floor/local-approach/remote-floor/remote-object, rejected-keeps-old, pace-reset\n";
     auto m=bind("level_peep");
     assert(m->worldPointerTarget({-1,200}).status==Status::none);
     assert(m->worldPointerTarget({3526,200}).status==Status::none);
@@ -95,6 +183,21 @@ int main(int argc,char** argv){
     tick(s,8);
     assert(s.actor()->room()=="room3" && !s.actor()->target() && !s.playerSneaking());
     m=bind("level_peep");
+    // On approach there is no active pair to reverse. Cancel the actual
+    // pending route without opening a door or changing rooms.
+    assert(dispatchWorldPointer(s,*m,{2100,380},{},WorldButton::right).result==Result::walk);
+    assert(s.doorCommandPending() && !s.inDoorPair());
+    const auto old=s.actor()->target();
+    assert(dispatchWorldPointer(s,*m,{3500,395},"egg").result==Result::no_action);
+    assert(s.doorCommandPending() && s.actor()->target()==old);
+    assert(dispatchWorldPointer(s,*m,{3500,395}).result==Result::walk);
+    assert(!s.doorCommandPending() && s.actor()->room()=="room3" && !s.playerSneaking());
+    drain(s);
+    assert((s.actor()->actor()->location.position==nfh::b84::routing::Point{379,420}));
+    assert(std::none_of(s.trace().begin(),s.trace().end(),
+        [](const auto& t){return t.kind==TraceKind::door_pair_started;}));
+    m=bind("level_peep");
+
     // A replacement floor click supersedes the older multi-room route
     // but waits for both departure/arrival reservations to be released.
     assert(dispatchWorldPointer(s,*m,{2100,380}).result==Result::walk);
@@ -102,10 +205,10 @@ int main(int argc,char** argv){
     const Point one{3040,380},last{3150,380};
     assert(m->worldPointerTarget(one).status==Status::floor && m->worldPointerTarget(one).room=="room2");
     assert(m->worldPointerTarget(last).status==Status::floor && m->worldPointerTarget(last).room=="room2");
-    assert(dispatchWorldPointer(s,*m,one).result==Result::walk); // approach too
     for(unsigned n=0;n<80 && !s.inDoorPair();++n)tick(s,1);
     assert(s.inDoorPair() && !s.actor() && s.data().observedRoom()->name=="room3");
     assert(s.doorBusy("room3/room2") && s.doorBusy("room2/room3"));
+    assert(dispatchWorldPointer(s,*m,one).result==Result::walk);
     assert(dispatchWorldPointer(s,*m,last,{},WorldButton::right).result==Result::walk);
     // Invalid releases cannot overwrite a valid buffer.
     assert(dispatchWorldPointer(s,*m,one,"egg").result==Result::no_action);
@@ -124,16 +227,58 @@ int main(int argc,char** argv){
     m=bind("level_peep");
     assert(dispatchWorldPointer(s,*m,{2100,380}).result==Result::walk);
     for(unsigned n=0;n<80 && !s.inDoorPair();++n)tick(s,1);
-    // Predict the arrival-room classification for a click back through
-    // the same pair; it may reacquire the old lease only after commit.
-    const auto back=m->worldPointerTarget({3320,290});
-    assert(back.status==Status::object && back.room=="room2" && back.object=="room2/room3");
-    assert(dispatchWorldPointer(s,*m,{3320,290}).result==Result::action);
+    // A roomless Woody has no same-room door override. A retained
+    // room-only click toward the arrival ends at the first exit.
+    const auto finish=m->worldPointerTarget({3320,290});
+    assert(finish.status==Status::roomGoto && finish.room=="room2" && finish.object.empty());
+    assert(dispatchWorldPointer(s,*m,{3320,290}).result==Result::walk);
     assert(s.doorBusy("room3/room2") && s.doorBusy("room2/room3"));
     drain(s);
-    assert(s.actor()->room()=="room3" && !s.doorBusy("room3/room2") && !s.doorBusy("room2/room3"));
+    assert(s.actor()->room()=="room2" && !s.doorBusy("room3/room2") && !s.doorBusy("room2/room3"));
     assert(std::count_if(s.trace().begin(),s.trace().end(),
-        [](const auto& t){return t.kind==TraceKind::door_committed;})==2);
+        [](const auto& t){return t.kind==TraceKind::door_committed;})==1);
+
+    const auto reverse=[&](HostMedia& h, Point to,Point back,std::string_view origin,
+                           const std::string& outName,const std::string& inName,int duration){
+        assert(dispatchWorldPointer(s,h,to).result==Result::walk);
+        for(unsigned n=0;n<150 && !s.inDoorPair();++n)tick(s,1);
+        assert(s.inDoorPair() && !s.actor());
+        const auto first=s.sceneFrame();
+        tick(s,5);
+        assert(s.inDoorPair() && s.data().observedRoom()->name==origin);
+        assert(s.doorBusy(outName) && s.doorBusy(inName));
+        const auto activation=s.activations().size();
+        assert(dispatchWorldPointer(s,h,back).result==Result::walk);
+        assert(s.doorBusy(outName) && s.doorBusy(inName));
+        tick(s,1);
+        assert(s.inDoorPair() && s.doorBusy(outName) && s.doorBusy(inName));
+        assert(s.data().observedRoom()->name==origin && s.sceneFrame()==first+6);
+        const auto proofBegin=s.activations().begin()+activation;
+        const auto out=std::u16string(outName.begin(),outName.end());
+        const auto in=std::u16string(inName.begin(),inName.end());
+        assert(std::any_of(proofBegin,s.activations().end(),[&](const auto& a){
+            return a.logicFrame==first+5 && a.packet.object==out && a.packet.animation==u"ms" && a.packet.frame==0;
+        }));
+        assert(std::any_of(proofBegin,s.activations().end(),[&](const auto& a){
+            return a.logicFrame==first+6 && a.packet.object==out && a.packet.animation==u"woody_leave" && a.packet.frame==duration-6;
+        }));
+        assert(std::any_of(proofBegin,s.activations().end(),[&](const auto& a){
+            return a.logicFrame==first+6 && a.packet.object==in && a.packet.animation==u"woody_enter" && a.packet.frame==duration-6;
+        }));
+        drain(s);
+        assert(s.actor()->room()==origin && !s.doorBusy(outName) && !s.doorBusy(inName));
+        assert(std::count_if(s.trace().begin(),s.trace().end(),
+            [](const auto& r){return r.kind==TraceKind::door_committed;})==1);
+        assert(std::count_if(s.trace().begin(),s.trace().end(),
+            [](const auto& r){return r.kind==TraceKind::door_pair_started;})==2);
+    };
+
+    m=bind("level_peep");
+    reverse(*m,{2100,380},{3500,280},"room3","room3/room2","room2/room3",24);
+    auto reverseMail=bind("level_mail");
+    reverse(*reverseMail,{1170,339},{1100,600},"anc","anc/kit","kit/anc",25);
+    auto reverseSofa=bind("level_sofa");
+    reverse(*reverseSofa,{1170,339},{1100,600},"anc","anc/kit","kit/anc",25);
 
     m=bind("level_peep");
     // The buffered object is selected while there is no visible Woody.
@@ -214,5 +359,25 @@ int main(int argc,char** argv){
     assert(s.actor()->room()=="kit" && s.heldItem("egg")==1);
     worldAction(*sofa,{917,215},"egg");
     assert(s.sceneFrame()==196 && s.heldItem("egg")==0);
-    std::cout<<"WORLD_POINTER_OK multi-hop=4 take=347 combine=1 floor=sneak wall=room-only rebind=1 mouse+arrow=1 remote-fridge=mail,sofa door-buffer=1\n";
+    // Diagnostic Pie is a deterministic second-actor fixture. Submit
+    // normal world coordinates while Woody waits on the neighbor's lease.
+    assert(s.openDiagnosticPie()==OpenStage::opened);
+    auto pie=HostMedia::bind(s,data,graphics,sound);
+    assert(pie);
+    while(s.sceneFrame()<100)tick(s,1);
+    assert(s.walkToInteraction("anc/kit"));
+    while(s.sceneFrame()<443)tick(s,1);
+    assert(!s.pieNeighbor()->actor.room && s.doorBusy("anc/kit"));
+    assert(s.routeToAdjacentRoom("kit"));
+    tick(s,2);
+    assert(s.doorCommandPending() && !s.inDoorPair() &&
+           s.actor()->actor()->animation=="ms3" && !s.actor()->target());
+    assert(dispatchWorldPointer(s,*pie,{1100,600}).result==Result::walk);
+    assert(!s.doorCommandPending() && s.actor()->room()=="anc" &&
+           s.doorBusy("anc/kit") && s.doorBusy("kit/anc"));
+    tick(s,1);
+    assert(s.doorBusy("anc/kit") && s.doorBusy("kit/anc"));
+    assert(std::none_of(s.trace().begin(),s.trace().end(),
+        [](const auto& t){return t.kind==TraceKind::door_pair_started;}));
+    std::cout<<"WORLD_POINTER_OK multi-hop=4 take=347 combine=1 floor=sneak wall=room-only rebind=1 mouse+arrow=1 remote-fridge=mail,sofa door-buffer=1 native-reverse=peep,mail,sofa approach-cancel=peep,pie\n";
 }

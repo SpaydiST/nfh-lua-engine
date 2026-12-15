@@ -1,5 +1,6 @@
 #pragma once
 #include "background_music.hpp"
+#include "gain_wave.hpp"
 #include <algorithm>
 #include <memory>
 #include <utility>
@@ -17,7 +18,20 @@ class SceneOutput {
     std::vector<std::unique_ptr<Voice>> effects_;
     std::unique_ptr<Voice> jingle_;
     bool jinglePaused_=false;
+    detail::GainLevels levels_{detail::fullGain,detail::fullGain};
 public:
+    // Master mute is the existing OutputMode::muted gate; musicMute is a
+    // gain only. It must not pause the clock or release the active jingle.
+    void setLevels(BackgroundMusic& background,int master,int music,bool musicMute) {
+        const auto requested=detail::GainLevels::from(master,music,musicMute);
+        if(requested.effects!=levels_.effects)
+            for(auto& voice:effects_)voice->setGain(requested.effects);
+        if(requested.music!=levels_.music) {
+            if(jingle_)jingle_->setGain(requested.music);
+            background.setGain(requested.music);
+        }
+        levels_=requested;
+    }
     void stop() {
         effects_.clear();
         jingle_.reset();
@@ -36,6 +50,7 @@ public:
         retire();
         if(effects_.size()>=8)return false;
         auto voice=std::make_unique<Voice>();
+        voice->setGain(levels_.effects);
         if(!voice->play(std::move(pcm)))return false;
         effects_.push_back(std::move(voice));
         return true;
@@ -46,6 +61,7 @@ public:
         // Host policy: one musical one-shot, independent of the effects limit.
         // Replace an active cue only if its successor was accepted by the device.
         auto next=std::make_unique<Voice>();
+        next->setGain(levels_.music);
         if(!next->play(hit.pcm))return false;
         jingle_=std::move(next);
         jinglePaused_=false;

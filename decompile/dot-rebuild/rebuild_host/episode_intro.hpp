@@ -38,6 +38,32 @@ struct EpisodeIntro {
     }
 };
 
+// Opening zero-delta score packet only. G:1000fab0 consumes the queue
+// once per GUI update, not per World tick or WM_PAINT. Mode 1 starts the
+// trick-count blink; mode 6 releases mode 2 strictly after start+1000;
+// mode 2 writes the numeric quota on the following pass.
+struct IntroScore {
+    enum class Phase { begin, blink, quotaPending, visible };
+    Phase phase=Phase::begin;
+    std::uint32_t lastToggle=0;
+    bool showTricks=true;
+    void update(std::uint32_t started,std::uint32_t now) noexcept {
+        if(phase==Phase::visible)return;
+        if(phase==Phase::quotaPending){
+            phase=Phase::visible;
+            showTricks=true;
+            return;
+        }
+        // G:100091f0 and 100092a0: the widget starts visible with its
+        // own stamp of zero. Late draws toggle once, never catch up.
+        phase=now>started+1000u?Phase::quotaPending:Phase::blink;
+        if(now>lastToggle+167u){
+            lastToggle=now;
+            showTricks=!showTricks;
+        }
+    }
+};
+
 // The loader's 250 ms completion hold (G:1002c207) stays responsive. Only
 // a finished bind may transition from the progress screen to the title.
 struct IntroClock {
@@ -46,6 +72,7 @@ struct IntroClock {
     std::uint64_t serial=0;
     std::uint32_t started=0,elapsed=0;
     bool sent=false;
+    IntroScore score{};
     void loaded(std::uint64_t scene,std::uint32_t now) noexcept {
         *this={Phase::complete,scene,now,0,false};
     }
@@ -53,11 +80,12 @@ struct IntroClock {
         return phase==Phase::complete && now-started>=250u;
     }
     void present(std::uint32_t now) noexcept {
-        phase=Phase::presenting;started=now;elapsed=0;
+        phase=Phase::presenting;started=now;elapsed=0;score={};
     }
     bool acknowledge(std::uint64_t scene,std::uint32_t now,bool skip) noexcept {
         if(phase!=Phase::presenting || serial!=scene || sent)return false;
         elapsed=std::min(now-started,EpisodeIntro::duration);
+        score.update(started,now);
         // Keep the native strict unsigned deadline (G:10011ebe/10011ec1).
         if(!skip && now<=started+EpisodeIntro::duration)return false;
         sent=true;
