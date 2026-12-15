@@ -1,9 +1,231 @@
 address,name,confidence,evidence
+0x401110,App::retainOptions,high,src/app/App_menu_userdata.cpp:63 — Возвращает поле +0x2c со счётчиком ссылок; 0x402890 меняет через него coloredcursors (+0x2d) из 0x40a920
+0x401150,App::retainUserData,high,src/app/App_menu_userdata.cpp:95 — Поле +0x30 заполняется из 0x40c920 в 0x40eb00; 0x401f70 передаёт объекту userdata.ngh
+0x401335,Menu::loadMainMenuStringsPart,high,src/app/App_menu_userdata.cpp:214 — Продолжение 0x401170: mainmenu\strings.xml через слот +0x14; использует EBP родителя
+0x4017e0,Menu::requestQuitIfAttached,high,src/app/App_menu_userdata.cpp:499 — Проверка +4 и вызов 0x40ff80; вызывается из 0x401e50 и подтверждения 0x401f70
+0x401990,Menu::dispatchExitLevel,medium,src/app/App_menu_userdata.cpp:609 — Делегирует через +0x18 слот +0x24; используется в ветке mm_exitlevel 0x402100 и в 0x401f70
+0x401b00,Menu::createForMode,medium,src/app/App_menu_userdata.cpp:706 — Из 0x40f490 и 0x40f600; обёртка над 0x401ca0 с проверками режима 2 и 4
+0x401e50,Menu::onQuitRequest,high,src/app/App_menu_userdata.cpp:874 — Флаг запроса +4 выбирает 0x4017e0 либо диалог STR_reallyquit через +0x58
+0x401f70,Menu::onConfirmationResult,high,src/app/App_menu_userdata.cpp:932 — Разбирает поля +4 и +8; при ответе 2 направляет ID 2 к 0x4017e0 и ID 8 к userdata.ngh с флагом 1
+0x402100,Menu::onExitLevelRequest,high,src/app/App_menu_userdata.cpp:1001 — Выбирает 0x401990 либо диалог STR_mm_exitlevel через +0x58 по флагу +4
+0x402220,Menu::promptExitLevel,high,src/app/App_menu_userdata.cpp:1059 — Диалог +0x58 с STR_mm_exitlevel без прямой ветки 0x402100
+0x402380,Menu::promptRestartLevel,high,src/app/App_menu_userdata.cpp:1121 — Извлекает STR_mm_restartlevel через STR_string и вызывает слот диалога +0x58
+0x402590,Menu::applyOptions,high,src/app/App_menu_userdata.cpp:1169 — Перенос полей UI в структуру 0x401110; +8/+0xc/+0x19/+0x2d совпадают с атрибутами 0x40a920
+0x402670,Menu::previewAudioOptions,medium,src/app/App_menu_userdata.cpp:1202 — Вызывает 0x40f030 и 0x40f070; флаг +7 обнуляет музыку и +8 разрешает воспроизведение
+0x402890,Menu::applyColoredCursors,high,src/app/App_menu_userdata.cpp:1306 — Обновляет GameOptions +0x2d; вызовы 0x405cc0 и 0x404da0 перед выбором arrow
+0x402960,Menu::applyAutoscroll,high,src/app/App_menu_userdata.cpp:1334 — Копирует байт +4 в GameOptions +4 через 0x401110; 0x40a920 сохраняет его как autoscroll
+0x4029f0,Menu::onSaveOptions,high,src/app/App_menu_userdata.cpp:1356 — Цепочка 0x40f0a0 → 0x40a920 завершает запись gameoptions.xml
+0x402a50,Menu::promptResetUserData,high,src/app/App_menu_userdata.cpp:1371 — Извлекает STR_mm_resetuserdata и вызывает слот диалога +0x58; запись не выполняет
+0x402cc0,FrameTimer::initialize,high,src/app/App_menu_userdata.cpp:1430 — Вызывается с 60 из 0x40eb00; QueryPerformanceFrequency с запасным 1000 и окно 0.5 с; начало из 0x402da0
+0x402d30,FrameTimer::sampleFps,high,src/app/App_menu_userdata.cpp:1459 — 0x410070 вызывает для +0x50; счётчик +0x40 делится на интервал 0x402da0 при превышении порога +0x3c
+0x402da0,FrameTimer::elapsedSeconds,high,src/app/App_menu_userdata.cpp:1486 — QueryPerformanceCounter или timeGetTime делится на частоту +0x30; вычитается начало +0x2c
+0x4033d0,UserPaths::initDocumentsDirectory,high,src/app/App_menu_userdata.cpp:1959 — 0x403dd0 → SHGetFolderPathA(0x8005) и два CreateDirectoryA для подпапок; буфер +0x214
+0x404ae0,Capture::findNumberedPath,medium,src/app/App_input_commands.cpp:733 — Форматирует номер с ведущими нулями и проверяет 0x416550; вызовы levelshot_ и screenshot_ в 0x408340 и 0x40f950
+0x404da0,Input::loadCursorSet,high,src/app/App_input_commands.cpp:899 — 0x402890 → регистрация wait/doorup/arrow/usewith/nocombine через объект +8
+0x405cc0,Input::unloadCursorSet,medium,src/app/App_input_commands.cpp:1420 — Перед перезагрузкой в 0x402890 выбирает wait и передаёт управление 0x405d09
+0x405d09,Input::releaseNamedCursorsPart,medium,src/app/App_input_commands.cpp:1446 — Продолжение 0x405cc0: слот +0x2c для списка имён из 0x404da0; сохранён внешний EBP
+0x406fb0,Input::buildPointerContext,high,src/app/App_input_commands.cpp:2346 — 0x407dc0 передаёт координаты; заполняет +8/+0xc и флаги +0x18…+0x1b для 0x407240
+0x407240,Input::resolveCursorAction,high,src/app/App_input_commands.cpp:2459 — В 0x407dc0 после 0x406fb0; выбор goto/use/look и курсоров doorup/usewith/wait
+0x4077a0,Input::dispatchClickAction,medium,src/app/App_input_commands.cpp:2680 — 0x407dc0 вызывает при отпускании кнопки; ветки STR_use и STR_sfx_illegal_wav
+0x407dc0,Input::onMouseEvent,high,src/app/App_input_commands.cpp:2952 — Поля +4/+6/+8/+0xc совпадают с 0x412ad0; GetDoubleClickTime и цепочка 0x406fb0 → 0x407240 → 0x4077a0
+0x4081b0,Input::releasePointerContextRefs,high,src/app/App_input_commands.cpp:3194 — Уменьшает счётчики и обнуляет первые два поля контекста после 0x407240 в 0x407dc0 и 0x408c50
 0x408340,App::handleShortcut,medium,содержит строки fill_inventory/toggle_ui/toggle_applause/analyse
+0x409110,Loading::loadGenericStrings,high,src/app/App_options_loading.cpp:7 — 0x409560 и 0x409660 → generic\strings.xml → 0x4091cc
+0x4091cc,Loading::loadLevelStringsPart,high,src/app/App_options_loading.cpp:72 — Продолжение 0x409110: путь %s\strings.xml из поля +0x4c и вызов 0x4092a3
+0x4092a3,Loading::loadBriefingPart,high,src/app/App_options_loading.cpp:127 — Продолжение 0x4091cc: формат dialogs\briefing\%s.xml и передача результата через слот +0x14
 0x40935e,App::handleShortcut,medium,содержит строки fill_inventory/toggle_ui/toggle_applause/analyse
+0x409ef0,GameOptionsXml::onElement,high,src/app/App_options_loading.cpp:1011 — Читает ingame/screen/sfx/system/capture через атрибуты +0x14; пара к сериализатору 0x40a920
+0x40a920,GameOptions::writeXml,high,src/app/App_options_loading.cpp:1389 — 0x40f0a0 → gameoptions.xml с корнем gameoptions и пятью секциями; bitdepth и backbuffer пишутся константами
+0x40b610,UserData::initStorage,medium,src/app/App_options_loading.cpp:1860 — 0x40e580 → обнуление векторов +8/+0x18 и сохранение интерфейса +0x24 для 0x40c350
+0x40c080,UserData::loadProfile,medium,src/app/App_progress.cpp:7 — Путь в +0x28; флаг сброса очищает два контейнера; разбор через 0x40e470 и 0x40e4f0 с продолжением 0x40c1c7
+0x40c350,UserData::writeXml,high,src/app/App_progress.cpp:277 — После 0x40c6d0 пишет userdata и level через XML writer; name/state/score/quota
+0x40c6d0,UserData::updateSetAwards,medium,src/app/App_progress.cpp:421 — По вызову 0x40c350 обходит наборы с индекса 1 и сравнивает состояния 4/5/6; счётчики в выводе Ghidra искажены
+0x40c920,UserData::createAndLoad,high,src/app/App_progress.cpp:562 — 0x40eb00 передаёт userdata.ngh; 0x40e580 и виртуальный +0x30 с флагом 0
+0x40ca40,UserDataXml::applyElement,medium,src/app/App_progress.cpp:603 — Читает только существующий level через +0x10; state/score/reachable/quota/minquota/time; нет создания через 0x40d9a0
+0x40d170,LevelDataXml::defineElement,medium,src/app/App_progress.cpp:890 — Парсит nextset и level; если запись не найдена вызывает 0x40d9a0; state меняется только из нуля
+0x40d9a0,LevelProgress::allocateZeroed,high,src/app/App_progress.cpp:1208 — Ветка отсутствующего уровня 0x40d170: 0x28 байт и vtable 0x4e7184; девять остальных слов обнулены
+0x40e580,UserData::allocate,high,src/app/App_main_loop_window.cpp:207 — Вызов из 0x40c920; 0x230 байт с 0x40b610 и vtable 0x4e70ac
+0x40ea50,App::formatPerformanceOverlay,high,src/app/App_main_loop_window.cpp:524 — 0x410070 → версия из 0x412e40 и подписи GFX-FPS/SFX-CPU/LOGIC-FPS; преобразование в UTF-16
+0x40eb00,App::initSubsystems,high,src/app/App_main_loop_window.cpp:554 — 0x410a40 → createFontMgr/createSFXEngine/createLoadingScreen/createGameLoader; профиль 0x40c920 и таймер 0x402cc0
+0x40ef50,App::bindMusicTracks,high,src/app/App_main_loop_window.cpp:768 — Вызов из 0x40eb00; младший бит выбирает ingame1/2 для normal/fast/slow; menu и title фиксированы
+0x40f030,App::applyMasterVolume,high,src/app/App_main_loop_window.cpp:826 — 0x402670 → SFX +0x14 с долей от 100; сохраняет процент в GameOptions +8 как в 0x40a920
+0x40f070,App::applyMusicVolume,high,src/app/App_main_loop_window.cpp:840 — 0x40eb00 подаёт GameOptions +0xc либо 0 по +0x11; SFX +0x10 получает долю от 100
+0x40f0a0,App::saveOptions,high,src/app/App_main_loop_window.cpp:852 — 0x4029f0 → 0x40a920 с опциями +0x2c и файловым интерфейсом +0x24
+0x40f180,App::retainSfxEngine,high,src/app/App_main_loop_window.cpp:913 — Возвращает поле +0x1c со счётчиком ссылок; инициализация createSFXEngine в 0x40eb00
+0x40f490,App::switchToMenu,medium,src/app/App_main_loop_window.cpp:1054 — Переходы 1 и 2 из 0x40ff90 освобождают +0x14 и вызывают 0x401b00 с режимами 0/1/2
+0x40f600,App::suspendForMenu,medium,src/app/App_main_loop_window.cpp:1118 — Переход 6 из 0x40ff90 сохраняет +0x10 в +0x14 и вызывает 0x401b00 с режимом 3
+0x40f740,App::resumeSuspendedView,high,src/app/App_main_loop_window.cpp:1175 — Переход 5 из 0x40ff90 восстанавливает +0x10 из +0x14 после 0x404da0 и обнуляет +0x14
+0x40f790,App::releaseBothViews,high,src/app/App_main_loop_window.cpp:1200 — 0x40f7d0 → виртуальные +0xc и +4 для активного +0x10 и отложенного +0x14; обе ссылки обнуляются
+0x40f7d0,App::shutdownAndQuit,high,src/app/App_main_loop_window.cpp:1223 — Переход 7 из 0x40ff90; освобождение 0x40f790 и вызов 0x411ad0 с нулём
 0x40f950,App::handleDebugKeys,medium,"unlockall, screenshot"
+0x40ff80,App::requestQuit,high,src/app/App_main_loop_window.cpp:1639 — Из 0x4017e0 присваивает +0xc значение 7; в 0x40ff90 это ветка 0x40f7d0
+0x40ff90,App::dispatchPendingTransition,high,src/app/App_main_loop_window.cpp:1649 — В 0x410070 обрабатывает поле +0xc через switch 1…7 и сбрасывает его
+0x410070,App::tickFrame,high,src/app/App_main_loop_window.cpp:1694 — 0x4124f0 → 0x40ff90 и два вызова 0x402d30; обновление статистики 0x40ea50 при showfps
+0x410210,App::create,medium,src/app/App_main_loop_window.cpp:1765 — 0x411e60 → 0x410a40 с переносом счётной ссылки на созданный объект
+0x4102c0,KeyBindings::allocate,medium,src/app/App_main_loop_window.cpp:1792 — В 0x40eb00 создаёт объект +0x38 размером 0x34 через 0x410370 перед 0x410f80
+0x410370,KeyBindings::initStorage,medium,src/app/App_main_loop_window.cpp:1840 — 0x4102c0 → массивы +8/+0x24 и дерево +0x18; эти же поля у 0x4110c0 и 0x4112c0
+0x410a40,App::allocate,high,src/app/App_main_loop_window.cpp:2314 — 0x410210 → создание 0xa8 байт с вызовом 0x40eb00 и vtable 0x4e6e80
+0x410da0,KeyBindingsXml::onElement,high,src/app/App_main_loop_window.cpp:2476 — Обработка key или shortcut/function; 0x4110c0 либо 0x4111f0 → 0x4112c0
+0x410f80,KeyBindings::loadXml,medium,src/app/App_main_loop_window.cpp:2534 — 0x40eb00 передаёт результат 0x4102c0; XML parser 0x418230 и новый обработчик 0x4118c0
+0x4110c0,KeyBindings::registerKey,high,src/app/App_main_loop_window.cpp:2627 — Ветка key из 0x410da0: индекс в массиве +8 и обратный поиск в дереве +0x14
+0x4111f0,KeyBindings::requireKeyCode,high,src/app/App_main_loop_window.cpp:2681 — Ветка shortcut из 0x410da0; поиск 0x411780 и исключение при совпадении с концом +0x18; возвращает слово [4]
+0x4112c0,KeyBindings::bindFunction,high,src/app/App_main_loop_window.cpp:2721 — Получает индекс из 0x4111f0 в 0x410da0; расширяет массив +0x24 и заменяет ссылку по индексу
+0x411970,AppMetadataXml::onElement,medium,src/app/App_main_loop_window.cpp:3152 — Ветви title и appdata; читает атрибуты через виртуальный +0x14
+0x411ad0,App::postQuit,high,src/app/App_main_loop_window.cpp:3206 — 0x40f7d0 → 0x41b450 и PostQuitMessage(param_1)
+0x411e60,App::startWithLocalizedConfig,high,src/app/App_main_loop_window.cpp:3456 — Выбирает ger-/esp-/fra- перед game.xml; создаёт приложение через 0x410210
+0x4124f0,App::guardedFrameTick,high,src/app/App_main_loop_window.cpp:3848 — Вызывает 0x410070 внутри блока с ExceptionList и продолжает через 0x41255b
+0x412580,Window::copyAnsiTextToClipboard,high,src/app/App_main_loop_window.cpp:3896 — Владелец 0x412e20; OpenClipboard и SetClipboardData(1) с копией до нулевого байта
+0x4128e0,Window::widenBytes,high,src/app/App_main_loop_window.cpp:4081 — Из 0x412f00: расширяет указанное количество байтов до short с нулевым терминатором
+0x412910,Window::pumpMessages,high,src/app/App_main_loop_window.cpp:4094 — Цикл PeekMessageA/W и DispatchMessageA/W; WM_QUIT обнуляет младший байт результата для 0x4129e0
+0x4129e0,Window::runMessageLoop,high,src/app/App_main_loop_window.cpp:4133 — Вызывает 0x412910 до нулевого AL; WaitMessage при нуле вызова +0xc
+0x412a30,Window::createHiddenWindow,high,src/app/App_main_loop_window.cpp:4168 — CreateWindowExA/W для GW и ShowWindow(0); сохраняет HWND в DAT_513e2c
+0x412ad0,Window::dispatchMouseEvent,high,src/app/App_main_loop_window.cpp:4190 — 0x412cb0 → 20 байт события мыши; изменённая кнопка +6 и знаковое старшее слово wParam через слот +0x10
+0x412be0,Window::dispatchKeyEvent,high,src/app/App_main_loop_window.cpp:4248 — 0x412cb0 → сообщения 0x100…0x103 дают виды 0…3 и структуру из трёх слов через слот +0x14
+0x412c60,Window::dispatchWindowEvent,high,src/app/App_main_loop_window.cpp:4277 — Из 0x412cb0: тип задаётся для 6 и 0x30f; в ветке 0x112 тип в декомпиле не определён; слот +0x18
+0x412cb0,Window::windowProc,high,src/app/App_main_loop_window.cpp:4299 — Адрес записан в WNDCLASS по 0x412e60; направляет мышь/клавиши и вызывает DefWindowProcA/W
+0x412e20,Window::getHandle,high,src/app/App_main_loop_window.cpp:4378 — Возвращает DAT_513e2c из 0x412a30; используется как HWND в 0x412580
+0x412e40,Window::copyVersionWords,high,src/app/App_main_loop_window.cpp:4392 — Два DWORD из DAT_513e20 и DAT_513e24 установлены в 0x412f00; потребитель 0x40ea50
+0x412e60,Window::registerClass,high,src/app/App_main_loop_window.cpp:4401 — RegisterClassA/W класса GW с обработчиком 0x412cb0 и стилем 0x1020
+0x412f00,Window::initModuleAndVersion,high,"src/app/App_main_loop_window.cpp:4439 — Сохраняет HMODULE в DAT_513e30; FindResourceA(1,16) и выделение компонентов версии для 0x412e40"
 0x413780,wstring_equals,high,используется как сравнение имён поведений и объектов
+0x419490,Surface::splitRGB565AndA8,high,Video_ddraw_crash.cpp:7. 0x416e60 создаёт форматы 6 и 0x11; на пиксель копируются младшие 16 бит и байт со сдвигом 16
+0x419b90,DirectDraw1Context::releaseDisplayResources,high,Video_ddraw_crash.cpp:358. Back/Clipper/Primary/DDrawPalette: вызовы Release и обнуление +6c/+70/+68/+7c
+0x419c20,DirectDraw1Context::createPaletteIfIndexed,high,Video_ddraw_crash.cpp:396. Только для формата 14: 0x423080 затем DDraw->CreatePalette и Primary->SetPalette
+0x419cb0,DirectDraw1Context::displayBitsPerPixel,high,Video_ddraw_crash.cpp:424. Коды 1/3/6/8/14 дают 32/24/16/16/8; вызов перед SetDisplayMode в 0x41a280
+0x419d10,DirectDraw1Context::querySurfaceFormat,high,Video_ddraw_crash.cpp:445. Строка DirectDraw1Context::querySurfaceFormat; RGBBitCount и красная маска 0x7c00/0xf800
+0x419e20,DirectDraw1Context::attachWindowClipper,high,Video_ddraw_crash.cpp:511. Оконная ветка DDraw->CreateClipper / Clipper->SetHWnd / Primary->SetClipper
+0x419f40,DirectDraw1Context::shutdownDirectDraw,high,Video_ddraw_crash.cpp:560. 0x419b90; выход из fullscreen через RestoreDisplayMode и DDSCL_NORMAL; Release и FreeLibrary
+0x41a000,DirectDraw1Context::createDisplaySurfaces,high,Video_ddraw_crash.cpp:600. Создаёт Primary и Back либо цепочку flip; вызывает 0x419d10/0x419e20/0x419c20; откат 0x419b90
+0x41a280,DirectDraw1Context::initialize,high,Video_ddraw_crash.cpp:744. Вызывается 0x41b040; DirectDrawCreate и режим окна; 0x41a000; выбор PresentFunction в +4b4
+0x41a8b0,DirectDraw1Context::releaseAviRecorder,high,Video_ddraw_crash.cpp:961. Release и очистка +4c4; 0x41a990 создаёт и запускает в этом поле запись AVI
+0x41a910,createRefCountedAviRecorder,high,Video_ddraw_crash.cpp:977. 0x21c байт; 0x423860 вызывает AVIFileInit; vtable 0x4dc82c; возврат с AddRef
+0x41a990,DirectDraw1Context::startAviCapture,high,Video_ddraw_crash.cpp:999. В +4c4 сохраняет результат 0x41a910 и передаёт имя и буфер +4a0 в 0x423b60
+0x41ab60,DirectDraw1Context::configureBmpCapture,medium,Video_ddraw_crash.cpp:1101. Устанавливает +4c0; строка с +0c и счётчик +08 совпадают со схемой имён BMP в 0x423680
+0x41ad10,WindowContext::destroy,medium,Video_ddraw_crash.cpp:1215. Базовая очистка из 0x41ad80: вектор +54 и ссылка +48; затем деструктор Context 0x426b00
+0x41ad80,DirectDraw1Context::destroy,high,Video_ddraw_crash.cpp:1229. Vtable 0x4dcbc0; 0x419f40 и Release +4c4/+4c0/+4a0; вызов из 0x41af20
+0x41ae70,DirectDraw1Context::construct,high,Video_ddraw_crash.cpp:1277. После 0x4297e0 ставит vtable 0x4dcbc0 и инициализирует +4bc из 0x418300; вызов в 0x41afc0
+0x41af20,DirectDraw1Context::scalarDeletingDestructor,high,Video_ddraw_crash.cpp:1305. 0x41ad80; _free(this) только при бите 0 аргумента
+0x41af40,RefCountedDirectDraw1Context::addRef,high,Video_ddraw_crash.cpp:1316. Инкремент +4c8; 0x41afc0 зануляет именно этот счётчик перед вызовом слота 0
+0x41af90,RefCountedDirectDraw1Context::scalarDeletingDestructor,medium,Video_ddraw_crash.cpp:1324. Thunk 0x41ad80 и условный _free; вторая оболочка деструктора рядом с 0x41af40
+0x41afc0,allocateRefCountedDirectDraw1Context,high,Video_ddraw_crash.cpp:1364. 0x4cc байт; 0x41ae70; vtable 0x4dcc38; счётчик +4c8; вызов из 0x41b040
+0x41b040,video::software::createDirectDraw1Context,high,Video_ddraw_crash.cpp:1386. Точное имя в трассировке; вызывает 0x41afc0 и 0x41a280 и возвращает ссылку
+0x41b1b0,video::software::createDirectDraw1ContextSingleWindow,high,Video_ddraw_crash.cpp:1441. Обёртка 0x41b040; передаёт один и тот же HWND в двух позициях
+0x41b1f0,video::setTraceEnabled,high,Video_ddraw_crash.cpp:1450. Запись DAT_513e50; этим флагом ограждены группы логирования 0x41b040/0x41a280/0x425c40
+0x41b2a0,WindowCompat::wideToAnsiAlloc,high,Video_ddraw_crash.cpp:1494. Два вызова WideCharToMultiByte с CP_ACP и выделение буфера длина+1; 0x41b360
+0x41b360,WindowCompat::setWindowTitle,high,Video_ddraw_crash.cpp:1575. SetWindowTextW либо 0x41b2a0 и SetWindowTextA; вызовы из обеих веток 0x428af0/0x428be0
+0x41b3b0,WindowCompat::setClassIconFromResource,high,Video_ddraw_crash.cpp:1593. LoadImageA с типом 1 и SetClassLongA с индексом -14 для окна 0x412e20
+0x423080,DisplayPalette::buildEntries,high,Video_DirectDraw1Context.cpp:7. Из 0x419c20 перед CreatePalette; +41c выбирает 0x422df0 или 0x422ca0
+0x4230a0,CAVIFile::addFrame,high,Video_DirectDraw1Context.cpp:22. Имя CAVIFile::addFrame в диагностике; AVIStreamWrite и счётчик +1f8
+0x423290,BmpCapture::encodeSurface,high,Video_DirectDraw1Context.cpp:65. BM 0x4d42; три маски каналов; отрицательная высота и данные с +0x42; из 0x423680 два прохода
+0x423430,CAVIFile::encodeDib24,high,Video_DirectDraw1Context.cpp:145. Заголовок 0x28 и 24 бита; строки снизу вверх через 0x418690 и 0x418920; вызов 0x423b60
+0x4235c0,CAVIFile::appendSurface,high,Video_DirectDraw1Context.cpp:205. Если +200 активен: 0x423430 кодирует в +210 и 0x4230a0 добавляет кадр
+0x423680,BmpCapture::queueScreenshot,high,Video_DirectDraw1Context.cpp:226. Формат %s_%04d.bmp и 0x423290 для размера и заполнения; затем CreateThread
+0x4237b0,CAVIFile::captureIfDue,high,Video_DirectDraw1Context.cpp:281. GetTickCount и интервал +20c; число прошедших интервалов передаётся в 0x4235c0
+0x423860,CAVIFile::construct,high,Video_DirectDraw1Context.cpp:314. Vtable 0x4ded14 и VideoForWindowsVersion перед AVIFileInit; вызов из 0x41a910
+0x4238e0,CAVIFile::destroy,high,Video_DirectDraw1Context.cpp:342. AVIStreamRelease и AVIFileRelease и AVIFileExit; вызов из 0x4239b0
+0x4239b0,CAVIFile::scalarDeletingDestructor,high,Video_DirectDraw1Context.cpp:382. 0x4238e0; _free(this) только при бите 0 аргумента
+0x4239d0,CAVIFile::openCompressedStream,high,Video_DirectDraw1Context.cpp:393. AVIFileOpenA и AVIFileCreateStreamA; AVIMakeCompressedStream и AVIStreamSetFormat
+0x423b60,CAVIFile::startFromSurface,high,Video_DirectDraw1Context.cpp:488. Формат 6 и непустое имя; 0x423430 создаёт DIB для 0x4239d0; +20c получает интервал кадров
+0x423d30,WindowCompat::setClassCursorFromResource,high,Video_DirectDraw1Context.cpp:554. LoadImageA с типом 2; SetCursor и SetClassLongA с индексом -12
+0x423e00,Context::setCursorVisible,high,Video_DirectDraw1Context.cpp:592. Пишет флаг +38; при положительном +34 вызывает ShowCursor
+0x423e80,ContextDeque::copyConstructRef,high,Video_DirectDraw1Context.cpp:605. Копирует ссылку в свободную ячейку с AddRef; вызывается 0x426d50
+0x424940,Context::initFromSurface,high,Video_DirectDraw1Context.cpp:1098. Вызов из 0x41a280; слот 5 поверхности определяет +0c и слот 4 определяет размеры +04/+08
+0x424b00,ContextDeque::popBack,high,Video_DirectDraw1Context.cpp:1208. Release последнего элемента из блока на 4 ссылки; уменьшает размер и сбрасывает смещение при опустошении
+0x424b50,PaintFactory::makeImage_XRGB8888_Opaque_80386,high,Video_DirectDraw1Context.cpp:1238. 0x425c40 (стр. 2025); сервер 0; выделяет 0x10; vtable 0x4dedb0
+0x424be0,PaintFactory::makeImage_XRGB8888_Opaque_MMX,high,Video_DirectDraw1Context.cpp:1260. 0x425c40 (стр. 2033); сервер 1; выделяет 0x10; vtable 0x4dedd8
+0x424c70,PaintFactory::makeImage_XRGB8888_Alpha_80386,high,Video_DirectDraw1Context.cpp:1282. 0x425c40 (стр. 2005); сервер 0; выделяет 0x10; vtable 0x4dee00
+0x424d00,PaintFactory::makeImage_XRGB8888_Alpha_MMX,high,Video_DirectDraw1Context.cpp:1304. 0x425c40 (стр. 2013); сервер 1; выделяет 0x10; vtable 0x4dee28
+0x424d90,PaintFactory::makeImage_RGB565_Opaque_80386,high,Video_DirectDraw1Context.cpp:1326. 0x425c40 (стр. 2115); сервер 0; выделяет 0x10; vtable 0x4dee50
+0x424e20,PaintFactory::makeImage_RGB565_Opaque_MMX,high,Video_DirectDraw1Context.cpp:1348. 0x425c40 (стр. 2123); сервер 1; выделяет 0x10; vtable 0x4dee78
+0x424eb0,PaintFactory::makeImage_RGB565_AlphaLow_80386,high,Video_DirectDraw1Context.cpp:1370. 0x425c40 (стр. 2051); сервер 0; выделяет 0x10; vtable 0x4deea0
+0x424f40,PaintFactory::makeImage_RGB565_AlphaLow_MMX,high,Video_DirectDraw1Context.cpp:1392. 0x425c40 (стр. 2059); сервер 1; выделяет 0x10; vtable 0x4deec8
+0x424fd0,PaintFactory::makeImage_RGB565_AlphaNorm_80386,high,Video_DirectDraw1Context.cpp:1414. 0x425c40 (стр. 2077); сервер 0; выделяет 0x10; vtable 0x4deef0
+0x425060,PaintFactory::makeImage_RGB565_AlphaNorm_MMX,high,Video_DirectDraw1Context.cpp:1436. 0x425c40 (стр. 2085); сервер 1; выделяет 0x10; vtable 0x4def18
+0x4250f0,PaintFactory::makeImage_RGB565_AlphaOther_80386,high,Video_DirectDraw1Context.cpp:1458. 0x425c40 (стр. 2094); сервер 0; выделяет 0x14; vtable 0x4def40
+0x425180,PaintFactory::makeImage_RGB565_AlphaOther_MMX,high,Video_DirectDraw1Context.cpp:1480. 0x425c40 (стр. 2102); сервер 1; выделяет 0x14; vtable 0x4def68
+0x425210,PaintFactory::makeImage_XRGB1555_Opaque_80386,high,Video_DirectDraw1Context.cpp:1502. 0x425c40 (стр. 2205); сервер 0; выделяет 0x10; vtable 0x4def90
+0x4252a0,PaintFactory::makeImage_XRGB1555_Opaque_MMX,high,Video_DirectDraw1Context.cpp:1524. 0x425c40 (стр. 2213); сервер 1; выделяет 0x10; vtable 0x4defb8
+0x425330,PaintFactory::makeImage_XRGB1555_AlphaLow_80386,high,Video_DirectDraw1Context.cpp:1546. 0x425c40 (стр. 2141); сервер 0; выделяет 0x10; vtable 0x4defe0
+0x4253c0,PaintFactory::makeImage_XRGB1555_AlphaLow_MMX,high,Video_DirectDraw1Context.cpp:1568. 0x425c40 (стр. 2149); сервер 1; выделяет 0x10; vtable 0x4df008
+0x425450,PaintFactory::makeImage_XRGB1555_AlphaNorm_80386,high,Video_DirectDraw1Context.cpp:1590. 0x425c40 (стр. 2167); сервер 0; выделяет 0x10; vtable 0x4df030
+0x4254e0,PaintFactory::makeImage_XRGB1555_AlphaNorm_MMX,high,Video_DirectDraw1Context.cpp:1612. 0x425c40 (стр. 2175); сервер 1; выделяет 0x10; vtable 0x4df058
+0x425570,PaintFactory::makeImage_XRGB1555_AlphaOther_80386,high,Video_DirectDraw1Context.cpp:1634. 0x425c40 (стр. 2184); сервер 0; выделяет 0x14; vtable 0x4df080
+0x425600,PaintFactory::makeImage_XRGB1555_AlphaOther_MMX,high,Video_DirectDraw1Context.cpp:1656. 0x425c40 (стр. 2192); сервер 1; выделяет 0x14; vtable 0x4df0a8
+0x425690,PaintFactory::makeImage_RGB332_Opaque_80386,high,Video_DirectDraw1Context.cpp:1678. 0x425c40 (стр. 2248); сервер 0; выделяет 0x10; vtable 0x4df0d0
+0x425720,PaintFactory::makeImage_RGB332_Opaque_MMX,high,Video_DirectDraw1Context.cpp:1700. 0x425c40 (стр. 2256); сервер 1; выделяет 0x10; vtable 0x4df0f8
+0x4257b0,PaintFactory::makeImage_RGB332_Alpha_shared,high,Video_DirectDraw1Context.cpp:1722. 0x425c40 (стр. 2229/2236); сервер 0/1; выделяет 0x10; vtable 0x4df120
+0x425840,PaintFactory::makeColor_32bit_80386,high,Video_DirectDraw1Context.cpp:1744. 0x426560 (стр. 2326); сервер 0; выделяет 0x10; vtable 0x4df148
+0x4258d0,PaintFactory::makeColor_32bit_MMX,high,Video_DirectDraw1Context.cpp:1766. 0x426560 (стр. 2335); сервер 1; выделяет 0x10; vtable 0x4df16c
+0x425960,PaintFactory::makeColor_RGB565_80386,high,Video_DirectDraw1Context.cpp:1788. 0x426560 (стр. 2346); сервер 0; выделяет 0x10; vtable 0x4df190
+0x4259f0,PaintFactory::makeColor_RGB565_MMX,high,Video_DirectDraw1Context.cpp:1810. 0x426560 (стр. 2353); сервер 1; выделяет 0x10; vtable 0x4df1b4
+0x425a80,PaintFactory::makeColor_XRGB1555_80386,high,Video_DirectDraw1Context.cpp:1832. 0x426560 (стр. 2362); сервер 0; выделяет 0x10; vtable 0x4df1d8
+0x425b10,PaintFactory::makeColor_XRGB1555_MMX,high,Video_DirectDraw1Context.cpp:1854. 0x426560 (стр. 2369); сервер 1; выделяет 0x10; vtable 0x4df1fc
+0x425ba0,PaintFactory::makeColor_RGB332_shared,high,Video_DirectDraw1Context.cpp:1876. 0x426560 (стр. 2378/2385); сервер 0/1; выделяет 0x10; vtable 0x4df220
+0x425c40,Context::createImagePaintServer,high,Video_DirectDraw1Context.cpp:1939. Точное имя в журнале; выбор по формату контекста и поверхности и Beautiness; обращение к слоту 6 результата
+0x426560,Context::createColorPaintServer,high,Video_DirectDraw1Context.cpp:2297. Точное имя в журнале; выбор по формату контекста и ServerType; обращение к слоту 6 результата
+0x426870,Context::createPaintServer,high,Video_DirectDraw1Context.cpp:2418. Первый DWORD описателя: 0 вызывает 0x426560; 1 вызывает 0x425c40; прочие ветви бросают исключения
+0x4269b0,Context::endFrame,high,Video_DirectDraw1Context.cpp:2477. render-re.md и LayerRenderer.h: слот 12; сохраняет ссылку до 0x424b00 и вызова слота 9
+0x426a70,Context::clearFrameStack,high,Video_DirectDraw1Context.cpp:2510. Цикл Release по деку +20 до нулевого размера +30; вызов из 0x426b00
+0x426ad0,Context::construct,high,Video_DirectDraw1Context.cpp:2545. Vtable 0x4df2c8; инициализация дека +20 и признаков курсора +34/+38; вызов 0x4297e0
+0x426b00,Context::destroy,high,Video_DirectDraw1Context.cpp:2563. Vtable 0x4df2c8; 0x426a70 и 0x421f10 для дека; Release полей +14 и +10
+0x426b80,ContextDeque::throwTooLong,high,Video_DirectDraw1Context.cpp:2583. Строка deque<T> too long и __CxxThrowException_8; проверка ёмкости в 0x426c20
+0x426c00,Context::scalarDeletingDestructor,high,Video_DirectDraw1Context.cpp:2610. 0x426b00 и условный _free по биту 0 аргумента
+0x426c20,ContextDeque::growMap,high,Video_DirectDraw1Context.cpp:2621. Увеличивает таблицу указателей блоков дека минимум на 8 при обычном росте; копирует с учётом заворота
+0x426d50,ContextDeque::pushBack,high,Video_DirectDraw1Context.cpp:2673. При необходимости 0x426c20 и блок 0x10; копирование ссылки 0x423e80 и увеличение размера +10
+0x426dd0,Context::beginFrame,high,Video_DirectDraw1Context.cpp:2699. render-re.md и LayerRenderer.h: слот 11; 0x426d50 сохраняет ссылку +14 в деке +20 перед слотом 9
+0x427230,DirectDraw1Context::presentWindow_8_16_32_80386,high,Video_DirectDraw1Context.cpp:2709. Строка в 0x422fb0 и самой функции; Lock и Unlock буфера Back; Primary->Blt по клиентской области
+0x4282e0,DirectDraw1Context::presentFullScreen_8_16_32_80386,high,Video_DirectDraw1Context.cpp:2802. Имя в 0x422fb0; копирование строк в Primary либо Back и Flip при наличии Back
+0x428af0,WindowContext::configureWindowed,high,Video_DirectDraw1Context.cpp:2885. Из оконной ветки 0x41a280; центрирование и AdjustWindowRect и SetWindowPos
+0x428be0,WindowContext::configureFullscreen,high,Video_DirectDraw1Context.cpp:2918. Из полноэкранной ветки 0x41a280; стиль 0x80000000 и SetWindowPos на (0;0) HWND_TOPMOST
+0x4297e0,WindowContext::construct,medium,Video_DirectDraw1Context.cpp:3477. Из 0x41ae70 до полей DirectDraw; 0x426ad0 и vtable 0x4df970; обнуляет +3c для HWND и вектор +54
+0x4360c0,RefField::copyAt18,high,"Level_data_loading.cpp:31. Возвращает с AddRef ссылку +0x18. В 0x43bd30 это ключ уровня из лога; в 0x478870 — база из World, а не один конкретный тип."
+0x4360f0,World::loadTricksXml,high,"Level_data_loading.cpp:45. Собирает путь к tricks.xml из +0x68, размещает результат 0x444600 в +0x14 и вызывает 0x443b40; общий этап обоих конструкторов."
+0x436270,World::getMaskedObjectFlags,high,Level_data_loading.cpp:93. Поиск объекта по имени через 0x448bf0; возвращает флаги +0x14 AND маска через 0x43c2b0 или 0 при отсутствии.
+0x436bb0,World::computeMode,high,"Level_data_loading.cpp:454. Сверяет комнаты woody/neighbor, флаг 4, заморозку, прогресс и часы; возвращает 3 при поимке, 5 при победе, 4 при провале по времени. См. score-endconditions.md §3."
+0x436fc0,RefList::makeNode,high,Level_data_loading.cpp:608. Узел 12 байт: две связи и ссылка с AddRef. Вызывается для списка актёров в 0x439c40 и его копии в 0x439cd0.
+0x437090,TreeNode::allocate24,high,"Level_data_loading.cpp:678. Выделяет 0x18 байт, нулевые связи и байты +0x14/+0x15; 0x43b6f0 превращает эти узлы в головы четырёх деревьев."
+0x437160,makeGameLogicLogWriter,high,"Level_data_loading.cpp:721. Оборачивает 0x43c520, vtable 0x4e0620; 0x437270 пишет level, 0x43af30 пишет time через тот же конструктор."
+0x437270,World::beginLogicLog,high,"Level_data_loading.cpp:767. Сохраняет writer в +0x28, запускает XML и вызывает 0x43c590 с ключом +0x68 и seed; сравнить с 0x43c650 в tick."
+0x4373a0,makeLevelTimerMessage,high,Level_data_loading.cpp:832. Создаёт сообщение 0x10 с vtable 0x4e09ec. В 0x438a80 поля +4/+8 получают elapsed/limit.
+0x437550,World::setObjectPositionAndNotify,high,"Level_data_loading.cpp:997. 0x444670 записывает X/Y; сообщение 0x4e0974 несёт имя, X, Y. Сверено со ScriptActors.h:129–151."
+0x4377f0,World::playAnimationIfChanged,high,"Level_data_loading.cpp:1125. Сравнение имени с 0x445070, обновление через 0x4450a0 и отправка 0x4e098c со стартовым кадром. ScriptActors.h:153–165."
+0x437970,World::setObjectRoomAndNotify,high,"Level_data_loading.cpp:1198. 0x448d70 ищет комнату, 0x444b30 записывает объекту +0x1c, сообщение 0x4e09bc передаёт имена объекта и комнаты."
+0x437ac0,World::applyInventoryDelta,high,Level_data_loading.cpp:1264. Знак количества выбирает 0x445f40 или 0x447a00; 0x4e09c8 несёт картинки down/hover и дельту. Парные вызовы −1/+1 в 0x4796e0 и соседних обработчиках.
+0x437de0,World::notifyMode,high,Level_data_loading.cpp:1407. Событие 0x4e09d4 с won = (режим == 5); победа не хуже рекорда обновляет лучший результат и ранг. См. score-endconditions.md §4.
+0x438070,World::addScore,high,"Level_data_loading.cpp:1538. Ограничивает сумму 0..100, при бонусе увеличивает счётчик +0x64, отправляет 0x4e09f8. Три аргумента по score-endconditions.md §2, не два как в псевдокоде."
+0x4381c0,World::postComboState,high,"Level_data_loading.cpp:1609. Сообщение 0x4e0a04 копирует +0x74/+0x70 и признаки +0x78 != 0, +0x7c; общий выход 0x438a80 и 0x438b90."
+0x438550,World::playEventSfx,high,"Level_data_loading.cpp:1686. Коды 0..6: install, small, medium, big, verybig, levelstart, applause. Проверяет +0x8b; 0x478870 передаёт 6."
+0x438690,World::postMusicCue,high,Level_data_loading.cpp:1742. Сообщение 0x4e0a1c содержит ссылку на музыку: levelstart в 0x43af30 и joke в 0x47bd00.
+0x438760,World::postObjectMarker,high,"Level_data_loading.cpp:1781. Ищет объект, передаёт marker в 0x445aa0 и копирует вычисленные X/Y в +0xc/+0x10 сообщения 0x4e0a28."
+0x4388e0,World::setActiveObjectAndSignalNeighbor,medium,"Level_data_loading.cpp:1853. Сохраняет в +0x48 только существующий объект с битом 0x20, отправляет сравнение с neighbor. Назначение выбора и +0x4c не доказано."
+0x438a80,World::tickTimers,high,"Level_data_loading.cpp:1957. Уменьшает +0x6c, +0x78 или +0x70; при ненулевом лимите отправляет elapsed/limit каждые 12 тактов и увеличивает +0x58."
+0x438b90,World::extendCombo,high,"Level_data_loading.cpp:2023. +0x70 = max(старое, аргумент), +0x74 = +0x84, +0x78 = 60; записывает флаг в +0x7c и вызывает 0x4381c0."
+0x438bd0,RefList::removeMatches,high,"Level_data_loading.cpp:2043. Удаляет все узлы с совпадающей ссылкой, обновляет связи и счётчик; 0x438c80 передаёт список World+0x2c."
+0x438c80,World::removeObject,high,"Level_data_loading.cpp:2095. Сбрасывает бит 0x20, анимацию и убирает актёра из списка; в SwitchObjectsJobCallback перед 0x43ab40."
+0x438e60,RefList::growSizeChecked,high,Level_data_loading.cpp:2186. Проверка 0x3fffffff и list<T> too long перед увеличением счётчика +8; используется в 0x439c40 и 0x439cd0.
+0x439600,World::destroy,high,"Level_data_loading.cpp:2657. Восстанавливает vtable 0x4e0a78, освобождает список +0x30, ссылки и подобъект +0x8c; обратная сторона 0x43bb90 и 0x43bd30."
+0x439c40,World::appendActor,high,Level_data_loading.cpp:3022. Вставляет узел перед головой списка +0x30 через 0x436fc0. Вызывается 0x439fe0 для флага 1 после установки 0x20.
+0x439cd0,World::update,high,"Level_data_loading.cpp:3046. Снимок списка актёров, 0x436bb0 и 0x444db0 в цикле; изменённый конечный режим пишет в +0x80 и вызывает 0x437de0."
+0x439e80,ScriptQueue::initLists,high,Level_data_loading.cpp:3158. Создаёт головы трёх списков +8/+0x14/+0x20. Объект 0x43b5d0 записан в World+0x10 и передан в 0x472390.
+0x439f00,ScriptQueue::destroyLists,high,"Level_data_loading.cpp:3177. В обратном порядке очищает три списка 0x439e80, освобождает головы и обнуляет размеры. Вызов через thunk из 0x43b650."
 0x439fe0,LevelFactory::createLevel,high,сравнивает имя уровня и роль (woody/neighbor/dog/chili/HAL/aux)
+0x43ab40,World::placeObjectInRoom,high,"Level_factory_start.cpp:7. Позиция 0x4e0974, начальная анимация ms и 0x439fe0. SwitchObjectsJobCallback передаёт имя замены и прежнюю комнату; ScriptActors.h:129–136."
+0x43af30,World::tick,high,"Level_factory_start.cpp:219. Читает лог либо обрабатывает сообщения; при кадре 0 звучит levelstart. Увеличивает +0x54 и при +0x88 вызывает 0x472390, 0x439cd0, 0x438a80."
+0x43b430,makeReplayLog,high,"Level_factory_start.cpp:464. Создаёт 0x24 байта с vtable 0x4e0ad0. Через 0x43b4d0 попадает в World+0x38, источник кадров 0x44cde0 и метаданных 0x43bd30."
+0x43b4d0,World::loadReplayLog,medium,"Level_factory_start.cpp:505. Создаёт +0x38, 0x418230 и 0x417e60 связывают XML-ввод; 0x43bd30 забирает ключ и seed, tick читает кадры."
+0x43b5d0,makeScriptQueue,high,"Level_factory_start.cpp:545. Выделяет 0x2c, вызывает 0x439e80; 0x43b9b0 кладёт результат в +0x10 для обработки в 0x472390."
+0x43b650,ScriptQueue::release,medium,Level_factory_start.cpp:567. Декремент +0x28 до нуля вызывает деструктор списков 0x439f00 через thunk и освобождение; размер объекта подтверждён 0x43b5d0.
+0x43b6f0,Level::initRegistries,high,Level_factory_start.cpp:655. Четыре дерева с головами +8/+0x14/+0x20/+0x2c и нулевыми размерами. 0x43b8f0 помещает их в объект уровня.
+0x43b7f0,Level::destroyRegistries,high,"Level_factory_start.cpp:699. Уничтожает четыре дерева из 0x43b6f0 в обратном порядке, освобождает головы и сбрасывает размеры; вызывается через 0x43b970."
+0x43b8e0,Level::addRef,medium,"Level_factory_start.cpp:729. Инкремент счётчика +0x34; парный декремент в 0x43b970, инициализация нулём в 0x43b8f0."
+0x43b8f0,makeLevel,high,"Level_factory_start.cpp:737. Выделяет 0x38, инициализирует четыре дерева, vtable 0x4e0cb0; результат 0x43b9b0 кладёт в World+4 для поиска объектов и комнат."
+0x43b970,Level::release,medium,"Level_factory_start.cpp:759. Декремент +0x34, при нуле вызов 0x43b7f0 через thunk и освобождение; 0x43b8f0 создаёт ссылку."
+0x43b9b0,World::initCommon,high,"Level_factory_start.cpp:805. Оба конструктора создают здесь уровень, две очереди сообщений и очередь скриптов; сбрасываются режим, прогресс и часы, +0x84 = 120."
+0x43bb90,World::constructFromLevel,high,"Level_factory_start.cpp:896. vtable 0x4e0a78, ключ из аргумента в +0x68, 0x4357b0, 0x4360f0 и GetTickCount для seed в отличие от 0x43bd30."
+0x43bd30,World::constructFromReplay,high,"Level_factory_start.cpp:972. После 0x43b4d0 читает ключ +0x18 и seed +0x1c из +0x38. Тот же 0x4360f0, что в обычном конструкторе."
+0x43bf00,RefWorld::constructFromLevel,high,"Level_factory_start.cpp:1065. Обёртка 0x43bb90: vtable 0x4e0cb8, refcount +0x98 = 0. Выделение 0x9c в 0x43c040."
+0x43bf90,RefWorld::release,high,"Level_factory_start.cpp:1078. Декремент +0x98, при нуле thunk 0x439600 и освобождение; соответствует обеим обёрткам 0x43bf00 и 0x43bfd0."
+0x43bfd0,RefWorld::constructFromReplay,high,"Level_factory_start.cpp:1197. Обёртка 0x43bd30: vtable 0x4e0cb8, refcount +0x98 = 0. Выделение 0x9c в 0x43c0d0."
 0x43c6c0,GameLogicLog::write_CreateGLObjMsg,high,пишет XML-сообщение CreateGLObjMsg
 0x43c780,GameLogicLog::write_AddObjectMsg,high,пишет XML-сообщение AddObjectMsg
 0x43c890,GameLogicLog::write_CreateRoomMsg,high,пишет XML-сообщение CreateRoomMsg
@@ -40,69 +262,411 @@ address,name,confidence,evidence
 0x43e160,GameLogicLog::write_LookAtObjectMsg,high,пишет XML-сообщение LookAtObjectMsg
 0x43e250,GameLogicLog::write_GoToPosMsg,high,пишет XML-сообщение GoToPosMsg
 0x43e390,GameLogicLog::write_ActivateAnimMsg,high,пишет XML-сообщение ActivateAnimMsg
+0x43ea50,LevelScript::onAddObject,high,Level_core_neighbor_ai.cpp:444. L444: Имя из +4 и координаты из +8 идут в 0x448bf0 и 0x444670; видимость +0x14 соответствует 0x43c780
+0x43ebf0,LevelScript::onSetPos,high,Level_core_neighbor_ai.cpp:482. L482: 0x448bf0 по имени +4 и 0x444670 с парой +8; схема 0x43cab0
+0x43eca0,LevelScript::onAddNeighbor,high,Level_core_neighbor_ai.cpp:512. L512: 0x448d70 берёт текущую комнату; 0x44bf30 добавляет соседа комнаты с двумя дверьми и стоимостью по схеме 0x43cb70
+0x43ed70,LevelScript::onAddHotSpot,high,Level_core_neighbor_ai.cpp:545. L545: Ключ +0x0c и смещение +4 переданы в 0x4475b0; схема 0x43cc90
+0x43ee80,LevelScript::onSetSpeed,high,Level_core_neighbor_ai.cpp:577. L577: Имя анимации и три значения переданы в 0x447520; схема 0x43cdc0
+0x43ef40,ActionRecord::releaseFields,high,Level_core_neighbor_ai.cpp:610. L610: Обнуляет восемь ссылок от +0x1c до +0; освобождает временную запись действия в 0x446de0
+0x43f0c0,LevelScript::onAddContent,high,Level_core_neighbor_ai.cpp:655. L655: 0x437ac0 меняет количество из +8 по имени из +4; схема 0x43d110
+0x43f190,LevelScript::onSetFlag,high,Level_core_neighbor_ai.cpp:688. L688: Поиск объекта из +8 либо +0x0c; маска и байт из события в 0x43c280; схема 0x43d1d0
+0x43f310,LevelScript::onAddInvObjImg,high,Level_core_neighbor_ai.cpp:750. L750: 0x448e30 находит предмет; имя и gfx в 0x44c1e0; схема 0x43d3a0
+0x43f3d0,LevelScript::onAddIngredient,high,Level_core_neighbor_ai.cpp:782. L782: 0x448950 получает комбинацию; имя и remove в 0x44a590; схема 0x43d5e0
+0x43f500,LevelScript::onChangeMoveType,high,Level_core_neighbor_ai.cpp:829. L829: Имя управляемого актёра из DAT_5195e0; sneaking записывается как 0 или 1 в +0x38; схема 0x43d710
+0x43fa70,LevelScript::onGoToPos,high,Level_core_neighbor_ai.cpp:1062. L1062: Находит комнату по +4 и проверяет door в +0x15 перед 0x4757a0; схема 0x43e250
+0x43fd00,LevelScript::onCombine,high,Level_core_neighbor_ai.cpp:1178. L1178: Разрешает оба имени через 0x448b30 и обрабатывает decline и wrong; схема 0x43df20
+0x4407f0,LevelScript::onAddObjectTrigger,high,Level_core_neighbor_ai.cpp:1675. L1675: Передаёт behavior actor actionactor object flag в 0x4726c0; схема 0x43d7a0
+0x440890,LevelScript::onAddNoiseTrigger,high,Level_core_neighbor_ai.cpp:1711. L1711: Передаёт число noise из +0x14 вместо ссылки на объект в 0x4727d0; схема 0x43d8f0
+0x440930,LevelScript::onSetStdAction,medium,Level_core_neighbor_ai.cpp:1745. L1745: Берёт текущий объект и передаёт единственное поле имени в 0x444ca0; схема 0x43da10
+0x440a40,LevelScript::onSetAnim,high,Level_core_neighbor_ai.cpp:1776. L1776: Для объекта из +4 воспроизводит анимацию +8 с кадра 0 через 0x4377f0; схема 0x43db70
+0x440b10,LevelScript::onStopJob,high,Level_core_neighbor_ai.cpp:1807. L1807: Для управляемого актёра проверяет 0x4454a0 и прерывает с приоритетом 1 без замены через 0x447730
+0x440c10,LevelScript::onPauseActor,high,Level_core_neighbor_ai.cpp:1847. L1847: Инвертирует байт +0x78 найденного актёра; проверяют 0x444db0 и 0x448180; схема 0x43dcb0
+0x440cb0,LevelScript::onAddIcon,medium,Level_core_neighbor_ai.cpp:1880. L1880: Две строки из +4 и +8 переданы 0x449be0 в карту уровня; схема 0x43dd50
+0x440d40,LevelScript::onGameOverAnim,high,Level_core_neighbor_ai.cpp:1907. L1907: По mode +0x80 выбирает failed/caught/success и ставит задания 0x4787d0; слот 43 в capture-re.md
+0x440fd0,LevelScript::rememberActivatedAnimation,medium,Level_core_neighbor_ai.cpp:2023. L2023: В отличие от 0x440a40 лишь сохраняет имя +8 через 0x4450a0; схема 0x43e390
+0x442a60,LevelScript::collectMissingContents,high,Level_core_neighbor_ai.cpp:3600. L3600: 0x449c70 перечисляет объекты; 0x447b10 даёт ключи; если у получателя нет предмета то 0x437ac0 меняет количества на +1 и −1
+0x442cd0,create_Room,high,Level_core_neighbor_ai.cpp:3722. L3722: Объект 0x28 байт с vtable 0x4e17d8; 0x44be80 получает имя и две пары координат из 0x442e60
+0x442e00,Combination::initFromRefs,high,Level_core_neighbor_ai.cpp:3775. L3775: Разыменовывает шесть полей 0x442fe0; вызывает 0x44a4d0 и устанавливает vtable 0x4e17e0
+0x442e60,LevelScript::onCreateRoom,high,Level_core_neighbor_ai.cpp:3788. L3788: Сохраняет имя в +4; path1 и path2 в 0x442cd0; 0x449ac0 регистрирует комнату; схема 0x43c890
+0x442f50,create_Combination,high,Level_core_neighbor_ai.cpp:3834. L3834: Создаёт объект 0x28 байт через 0x442e00 и возвращает ссылку вызывающему 0x442fe0
+0x442fe0,LevelScript::onCreateCombination,high,Level_core_neighbor_ai.cpp:3857. L3857: Запоминает ID в +0x10 и передаёт поля сообщения из 0x43d470 в 0x442f50 и 0x449b80
+0x443200,GLObject::releaseMembers,high,Level_core_neighbor_ai.cpp:4044. L4044: Чистит карты +0x64/+0x58/+0x4c/+0x40 и базовые ссылки в порядке обратном 0x448320
+0x4433c0,InventoryObject::releaseMembers,high,Level_core_neighbor_ai.cpp:4127. L4127: Чистит карту изображений +0x18 и базовые ссылки; парная инициализация 0x44c270
+0x4434a0,create_GLObject,high,Level_core_neighbor_ai.cpp:4166. L4166: Выделяет 0x80 байт и вызывает 0x448320; vtable 0x4e17e8; вызов из 0x4435c0
+0x443530,create_InventoryObject,high,Level_core_neighbor_ai.cpp:4188. L4188: Выделяет 0x28 байт и вызывает 0x44c270; vtable 0x4e17f4; вызов из 0x4436e0
+0x4435c0,LevelScript::onCreateGLObj,high,Level_core_neighbor_ai.cpp:4210. L4210: Проверяет 0x448bf0; создаёт недостающий объект из name/flag и регистрирует 0x449a00; схема 0x43c6c0
+0x4436e0,LevelScript::onCreateInvObj,high,Level_core_neighbor_ai.cpp:4266. L4266: Регистрирует новый предмет 0x443530 через 0x449a00 и запоминает имя в +0x0c; схема 0x43d290
+0x443920,TrickTable::findByName,high,Level_core_neighbor_ai.cpp:4494. L4494: Сравнивает имя entry+4 в векторе; 0x47ad20 проверяет Trick not found; 0x47bd00 читает награду
+0x4439d0,TrickTable::recordExecution,high,Level_core_neighbor_ai.cpp:4521. L4521: Первое выполнение повышает счётчик +4; индекс entry+0x18 растёт до 3 после выбора награды в 0x47bd00
+0x444140,TrickEntries::pushBack,high,Level_core_neighbor_ai.cpp:4975. L4975: 0x444220 добавляет ссылку в конец вектора по +8 с расширением через 0x443e10
+0x444220,TrickTable::addEntry,high,Level_core_neighbor_ai.cpp:5021. L5021: Создаёт запись 0x24 байта с именем и четырьмя наградами +8..+0x14; обнуляет +0x18; вызов из 0x444390
+0x444390,TrickXml::readTrick,high,Level_core_neighbor_ai.cpp:5096. L5096: Сравнивает имя с STR_trick; читает quota3 и другие значения для 0x444220
+0x444670,GLObject::setPosition,high,Level_core_neighbor_ai.cpp:5211. L5211: Копирует x и y в +0x28 и +0x2c; 0x43ebf0 и 0x437550
+0x444690,GLObject::getPosition,high,Level_core_neighbor_ai.cpp:5220. L5220: Копирует пару +0x28 и +0x2c в выходной буфер; 0x44a7b0 сверяет с точкой подхода
+0x4446c0,ActionRecord::copyConstruct,high,Level_core_neighbor_ai.cpp:5237. L5237: 0x446de0 копирует в новую запись восемь ссылок и always/time/noise без освобождения старых значений
+0x4449d0,ActionRecord::makeActorKey,high,Level_core_neighbor_ai.cpp:5476. L5476: Соединяет два ключа с разделителем DAT_4e1878; общий путь для 0x445ba0 0x445d30 0x447630
+0x444a70,Actor::setUsedObjectName,high,Level_core_neighbor_ai.cpp:5495. L5495: Обновляет ссылку +0x30; 0x473830 устанавливает при enter и 0x473ae0 очищает при leave
+0x444ad0,Actor::getUsedObjectName,high,Level_core_neighbor_ai.cpp:5510. L5510: Удерживает ссылку +0x30; 0x44a7b0 использует её для выхода из текущего объекта; ScriptActors.h:801
+0x444b00,GLObject::getRoom,high,Level_core_neighbor_ai.cpp:5524. L5524: Возвращает с удержанием ссылку +0x1c; сравнение комнат в 0x436bb0 и 0x44b750
+0x444b30,GLObject::setRoom,high,Level_core_neighbor_ai.cpp:5538. L5538: Заменяет ссылку +0x1c с удержанием и освобождением; парная 0x444b00; вызов 0x437970
+0x444b90,ActionRecord::assign,high,Level_core_neighbor_ai.cpp:5553. L5553: Замена восьми ссылок и полей +0x20/+0x24/+0x28; используется при чтении 0x445ba0 и записи 0x447630
+0x444ca0,GLObject::setStandardAction,medium,Level_core_neighbor_ai.cpp:5619. L5619: 0x440930 передаёт имя в ссылку +0x34; парная 0x444d00
+0x444d00,GLObject::getStandardAction,medium,Level_core_neighbor_ai.cpp:5634. L5634: Возвращает ссылку +0x34 с удержанием; вызов 0x436300 и парная 0x444ca0
+0x444d30,Actor::queueJob,high,Level_core_neighbor_ai.cpp:5648. L5648: 0x478f90 ставит задание; при immediate вызывает слот +8 и снимает завершённое через 0x478f50; SecondNeighbor.cpp:91
+0x444db0,Actor::updateJobs,high,Level_core_neighbor_ai.cpp:5664. L5664: Пропускает паузу +0x78; выполняет задания до первого незаконченного; для Woody возможен резервный 0x479170
+0x444f80,Actor::setTransitionRoom20,high,Level_core_neighbor_ai.cpp:5736. L5736: Заменяет ссылку +0x20; 0x4741e0 устанавливает найденную комнату и 0x474590 очищает после перехода
+0x444fe0,Actor::setTransitionRoom24,high,Level_core_neighbor_ai.cpp:5751. L5751: Заменяет ссылку +0x24; 0x4741e0 передаёт текущую комнату и 0x474590 очищает после перехода
+0x445040,Actor::hasCurrentJob,high,Level_core_neighbor_ai.cpp:5766. L5766: Берёт голову очереди +0x18 через 0x478eb0 и проверяет на null с освобождением ссылки; вызов 0x478870
+0x445070,GLObject::getAnimationName,high,Level_core_neighbor_ai.cpp:5783. L5783: Возвращает удерживаемую строку +0x3c; 0x4377f0 проверяет её перед проигрыванием; ScriptActors.h:803
+0x4450a0,GLObject::setAnimationName,high,Level_core_neighbor_ai.cpp:5797. L5797: Заменяет ссылку +0x3c с поддержкой null; вызывают 0x4377f0 и 0x440fd0; ScriptActors.h:158
+0x445190,HotspotMap::lowerBound,high,Level_core_neighbor_ai.cpp:5850. L5850: Спуск по ключу узла +0x0c до sentinel +0x19; 0x445aa0 отдельно проверяет обратное сравнение
+0x4451d0,ActionMap::lowerBound,high,Level_core_neighbor_ai.cpp:5878. L5878: Спуск по ключу узла +0x0c до sentinel +0x3d; 0x445ba0 и 0x445d30 проверяют обратное сравнение
+0x445210,SpeedMap::lowerBound,high,Level_core_neighbor_ai.cpp:5906. L5906: Спуск по ключу узла +0x0c до sentinel +0x1d; 0x4459c0 отдельно проверяет обратное сравнение
+0x4452d0,HotspotMap::allocateNode,high,Level_core_neighbor_ai.cpp:5968. L5968: Выделяет узел 0x1c с флагом +0x19; 0x448320 использует для заголовка +0x44
+0x445310,ActionMap::allocateNode,high,Level_core_neighbor_ai.cpp:5989. L5989: Выделяет узел 0x40 с флагом +0x3d; 0x448320 использует для заголовка +0x50
+0x445350,SpeedMap::allocateNode,high,Level_core_neighbor_ai.cpp:6010. L6010: Выделяет узел 0x20 с флагом +0x1d; 0x448320 использует для заголовка +0x68
+0x4453f0,RoomPath::makeNode,high,Level_core_neighbor_ai.cpp:6041. L6041: Создаёт 0x18 байт: предок и его стоимость с добавкой; координаты и ссылка комнаты; вызовы из 0x448060 и 0x4471a0
+0x4454a0,Actor::canInterruptJobs,high,Level_core_neighbor_ai.cpp:6073. L6073: Та же проверка приоритета и байта прерывания что в 0x447730; без изменения очереди; ScriptActors.h:335
+0x445500,GLObject::firstNonzeroContentName,high,Level_core_neighbor_ai.cpp:6100. L6100: Обходит дерево с заголовком +0x5c до ненулевого количества в node+0x10 и возвращает ключ; вызов 0x43f5b0
+0x4455c0,RoomPath::clearSearch,high,Level_core_neighbor_ai.cpp:6143. L6143: По завершении 0x448060 очищает открытый список и хранилище узлов с освобождением ссылок на комнаты
+0x445930,RoomPath::init,high,Level_core_neighbor_ai.cpp:6370. L6370: Инициализирует два списка поиска и ссылку на уровень +0x18; в 0x4484d0 используется для двух маршрутов
+0x4459c0,Actor::readAnimationSpeed,high,Level_core_neighbor_ai.cpp:6396. L6396: Ищет в +0x64 и пишет speed/start/noise только при совпадении; ScriptActors.h:874 и 0x47cb50
+0x445aa0,GLObject::getHotspotPosition,high,Level_core_neighbor_ai.cpp:6434. L6434: К позиции +0x28/+0x2c добавляет смещение из +0x40; при отсутствии ключа возвращает базовую позицию; NeighborPath.h:336
+0x445ba0,GLObject::tryGetAction,high,Level_core_neighbor_ai.cpp:6478. L6478: Ищет по имени и необязательному актёру в +0x4c и копирует через 0x444b90; при промахе 0x4354b0
+0x445d30,GLObject::hasAction,high,Level_core_neighbor_ai.cpp:6553. L6553: Как 0x445ba0 проверяет запись +0x4c но без копирования; NeighborPath.h:340
+0x445e70,RoomPath::releaseMembers,high,Level_core_neighbor_ai.cpp:6613. L6613: Освобождает ссылки +0x2c/+0x28/+0x18 и оба списка после сравнений маршрутов в 0x4484d0
+0x445f40,GLObject::removeContent,high,Level_core_neighbor_ai.cpp:6660. L6660: При отрицательной дельте в 0x437ac0 вычитает из найденного количества в +0x58 до минимума 0
+0x446020,GLObject::getContentCount,high,Level_core_neighbor_ai.cpp:6702. L6702: Берёт количество из узла карты +0x58 либо 0; ScriptActors.h:786 и 0x47e720
+0x446100,GLObject::acceptsContentKey,high,Level_core_neighbor_ai.cpp:6738. L6738: Для Woody и соседа всегда true; для других проверяет наличие ключа без проверки количества; 0x47eb20
+0x446d60,HotspotMap::getOrInsert,high,Level_core_neighbor_ai.cpp:7432. L7432: Вставка через 0x446a60 и адрес смещения node+0x10 для 0x4475b0
+0x446de0,ActionMap::getOrInsert,high,Level_core_neighbor_ai.cpp:7455. L7455: Создаёт временную запись через 0x4446c0; 0x446b20 возвращает узел; 0x447630 пишет по node+0x10
+0x446e90,ContentMap::getOrInsert,high,Level_core_neighbor_ai.cpp:7485. L7485: Пара ключ и начальное количество 0; 0x446be0 возвращает узел для обновления в 0x447a00
+0x446f10,SpeedMap::getOrInsert,high,Level_core_neighbor_ai.cpp:7505. L7505: Вставка через 0x446ca0 и адрес тройки node+0x10 для 0x447520
+0x446fa0,create_JobQueue,high,Level_core_neighbor_ai.cpp:7531. L7531: Создаёт объект 0x14 байт с заголовком списка +8 и размером +0x0c для поля +0x18 в 0x448320
+0x4470a0,RoomPath::insertByCost,high,Level_core_neighbor_ai.cpp:7592. L7592: Сравнивает стоимость +4 по возрастанию; при равенстве помещает новый узел раньше и запоминает итератор в +0x14
+0x447100,RoomPath::reconstruct,high,Level_core_neighbor_ai.cpp:7623. L7623: По цепочке предков до null добавляет имена комнат в начало пути; ветка успеха 0x448060
+0x4471a0,RoomPath::expandNeighbors,high,Level_core_neighbor_ai.cpp:7655. L7655: Обходит связи 0x44c060; обе двери требуют 0x20; манхэттенское расстояние до двери плюс стоимость перехода
+0x447520,Actor::setAnimationSpeed,high,Level_core_neighbor_ai.cpp:7808. L7808: Записывает тройку speed/start/noise в +0x64 по анимации; 0x43ee80 и ScriptActors.h:902
+0x4475b0,GLObject::setHotspotOffset,high,Level_core_neighbor_ai.cpp:7835. L7835: Пишет относительную пару координат по ключу в +0x40; 0x43ed70 и ScriptActors.h:634
+0x447630,GLObject::setAction,high,Level_core_neighbor_ai.cpp:7857. L7857: Создаёт ключ имени и актёра при наличии; в +0x4c получает запись 0x446de0 и присваивает её 0x444b90
+0x447730,Actor::interruptJobs,high,Level_core_neighbor_ai.cpp:7905. L7905: Проверяет барьер приоритета; собирает результаты слота +0x0c и необязательную замену; возвращает через 0x444d30
+0x447a00,GLObject::addContent,high,Level_core_neighbor_ai.cpp:8032. L8032: Для неотрицательной дельты 0x437ac0 создаёт ключ в +0x58 или прибавляет к имеющемуся количеству
+0x447b10,GLObject::appendPositiveContentNames,high,Level_core_neighbor_ai.cpp:8078. L8078: Обходит карту +0x58 и добавляет имена из node+0x0c только если количество положительно; используется 0x442a60
 0x447b70,Actor::onBehavior,medium,"сравнивает ""startle_woody"""
+0x447d90,Actor::dispatchJobTrigger,high,Level_core_neighbor_ai.cpp:8184. L8184: Проверяет accepts +0x14 до первого совпадения; при разрешённом прерывании вызывает trigger +0x10; ScriptActors.h:35
+0x448060,RoomPath::search,high,Level_core_neighbor_ai.cpp:8315. L8315: Извлекает первый узел 0x4470a0; совпадение комнаты ведёт в 0x447100; иначе 0x4471a0; в конце 0x4455c0
+0x448180,Actor::routeBehavior,high,Level_core_neighbor_ai.cpp:8373. L8373: При паузе +0x78 возвращает успех; для Woody 0x447b70 иначе 0x447d90; SecondNeighbor.cpp:93
+0x448270,RoomPath::searchFromRoom,high,Level_core_neighbor_ai.cpp:8394. L8394: Задаёт цель +0x28 и имя актёра +0x2c; устанавливает +0x24 и запускает 0x448060 с нулевой стартовой точкой
+0x448320,GLObject::init,high,Level_core_neighbor_ai.cpp:8422. L8422: Конструирует карты горячих точек действий содержимого и скоростей; очередь +0x18; обнуляет паузу +0x78; вызов 0x4434a0
+0x4484d0,Actor::compareTransitionRoutes,high,Level_core_neighbor_ai.cpp:8510. L8510: При отсутствии текущей комнаты сравнивает длины двух путей 0x448270 из комнат +0x24 и +0x20
+0x4486c0,StringWordMap::lowerBound,high,Level_core_neighbor_ai.cpp:8578. L8578: Дерево с 4-байтовым значением и sentinel +0x15; используется для содержимого в 0x446020 и изображений в 0x44c0c0
+0x4487a0,CombinationMap::findById,high,Level_core_neighbor_ai.cpp:8629. L8629: Целочисленный поиск в дереве +0x1c через 0x448950 с проверкой равенства индекса
+0x448950,Level::findCombination,medium,Level_core_neighbor_ai.cpp:8751. L8751: Ищет ключ в дереве +0x1c; возвращённый объект используется 0x43f3d0 для добавления и 0x44ae60 для применения
+0x4489a0,StringWordMap::find,high,Level_core_neighbor_ai.cpp:8772. L8772: 0x4486c0 и обратное сравнение ключа; при отсутствии возвращает заголовок; используется в 0x448b30 и 0x448d70
+0x448b30,Level::findObject,high,Level_core_neighbor_ai.cpp:8875. L8875: Общая таблица +4; поиск по имени с возвратом удерживаемой ссылки или null; 0x448bf0 и 0x448e30
+0x448bf0,Level::findGLObject,high,Level_core_neighbor_ai.cpp:8905. L8905: Фильтр 0x448b30 по виртуальному типу 1; актёры и игровые объекты; NeighborPath.h:316
+0x448d70,Level::findRoom,high,Level_core_neighbor_ai.cpp:8977. L8977: Ищет имя в отдельной таблице +0x10; вызовы из 0x43eca0 и NeighborPath.h:316
+0x448e30,Level::findInventoryObject,high,Level_core_neighbor_ai.cpp:9007. L9007: Фильтр 0x448b30 по типу 0; 0x437ac0 запрашивает у него изображения down и hover
+0x448fb0,Level::findIcon,medium,Level_core_neighbor_ai.cpp:9079. L9079: Ищет по имени в +0x28; парная 0x449be0; вызывается при обновлении интерфейса 0x437f70
+0x449920,StringRefMap::getOrInsert,high,Level_core_neighbor_ai.cpp:9586. L9586: Вставляет пару ключ и пустая ссылка через 0x449490; возвращает node+0x10 для 0x449a00 и 0x449ac0
+0x449a00,Level::registerObject,high,Level_core_neighbor_ai.cpp:9618. L9618: Имя из 0x418130 используется как ключ +4; 0x4435c0 и 0x4436e0 регистрируют игровые объекты и предметы
+0x449ac0,Level::registerRoom,high,Level_core_neighbor_ai.cpp:9650. L9650: Удерживает ссылку по имени в +0x10; парная 0x448d70; вызов из 0x442e60
+0x449b80,Level::registerCombination,high,Level_core_neighbor_ai.cpp:9682. L9682: 0x442fe0 передаёт комбинацию; запись по ID из +4 в таблицу +0x1c
+0x449be0,Level::setIcon,medium,Level_core_neighbor_ai.cpp:9699. L9699: Присваивает ссылку по имени в карте +0x28 по двум полям из 0x440cb0; схема 0x43dd50
+0x449c70,Level::appendObjects,high,Level_core_neighbor_ai.cpp:9722. L9722: Обходит дерево объектов с заголовком +8 и добавляет ссылки в выходной вектор для 0x442a60
+0x449d00,Combination::isWrong,high,Level_core_neighbor_ai.cpp:9754. L9754: Читает байт +0x1c; цепочка 0x442fe0 → 0x442f50 → 0x442e00 → 0x44a4d0 от поля wrong +0x14 из 0x43d470
+0x449d10,Combination::isTrick,high,Level_core_neighbor_ai.cpp:9761. L9761: Читает байт +0x1d из trick +0x15 по цепочке 0x442fe0 → 0x44a4d0; используется в 0x449f80
+0x449d40,Combination::firstRoomName,high,Level_core_neighbor_ai.cpp:9784. L9784: Первый ингредиент из списка +0x14 разрешимый через 0x448d70; вызов 0x44ae60
+0x449e00,Combination::firstGLObjectName,high,Level_core_neighbor_ai.cpp:9825. L9825: Первый ингредиент из списка +0x14 разрешимый через 0x448bf0; вызов 0x44ae60
+0x449ec0,Combination::firstInventoryName,high,Level_core_neighbor_ai.cpp:9866. L9866: Первый ингредиент из списка +0x14 разрешимый через 0x448e30; вызов 0x44ae60
+0x449f80,Combination::apply,high,Level_core_neighbor_ai.cpp:9907. L9907: Обходит расходуемые ингредиенты и выдаёт предмет через 0x437ac0 либо размещает объект через 0x43ab40
+0x44a4d0,Combination::init,high,Level_core_neighbor_ai.cpp:10168. L10168: ID +4 имя +8 анимация +0x0c список +0x10 wrong/trick +0x1c/+0x1d слой +0x20; схема 0x43d470 и 0x442fe0
+0x44a590,Combination::addIngredient,high,Level_core_neighbor_ai.cpp:10205. L10205: Добавляет имя и байт remove в список +0x10; вызов из 0x43f3d0; потребитель 0x449f80
+0x44a710,ApproachJob::init,high,Level_core_neighbor_ai.cpp:10267. L10267: Флаг +4 и приоритет 2; цель +0x0c и продолжение +0x10; нули фаз +0x14/+0x15 для 0x44a7b0
+0x44a7b0,ApproachJob::run,high,Level_core_neighbor_ai.cpp:10297. L10297: 0x445aa0 определяет точку; 0x4757a0 даёт задание движения; при совпадении следует выход или продолжение
+0x44ac80,create_ApproachJob,high,Level_core_neighbor_ai.cpp:10511. L10511: Через 0x44ab60 и 0x44aaf0 создаёт задание без продолжения; GameBuild.h:0x434cc0 и NeighborPath.h:416
+0x44ad10,create_ApproachJobWithContinuation,high,Level_core_neighbor_ai.cpp:10533. L10533: Через 0x44abe0 и 0x44a710 запоминает задание +0x10 для исполнения в 0x44a7b0
+0x44ade0,CombineJob::init,high,Level_core_neighbor_ai.cpp:10586. L10586: Приоритет 2; сохраняет ID +0x0c и точку +0x14; инициализирует фазы +0x1c и +0x1d для 0x44ae60
+0x44ae60,CombineJob::run,medium,Level_core_neighbor_ai.cpp:10610. L10610: Ищет комбинацию и её компоненты; вызывает 0x449f80 и ставит задания laydown/use
+0x44b540,create_CombineJob,high,Level_core_neighbor_ai.cpp:10859. L10859: Выделяет 0x24 байта и инициализирует 0x44ade0; вызовы из 0x4364f0 и 0x4366e0
+0x44b6a0,GoToThenJob::init,high,Level_core_neighbor_ai.cpp:10926. L10926: Приоритет 2; имя комнаты +0x0c позиция +0x10 и продолжение +0x18; фазы 0x44b750
+0x44b750,GoToThenJob::run,high,Level_core_neighbor_ai.cpp:10958. L10958: Сверяет комнату и точную позицию; один раз ставит 0x4757a0; на месте исполняет продолжение из +0x18
+0x44b950,GoToThenJob::allocateRef,high,Level_core_neighbor_ai.cpp:11060. L11060: Выделяет 0x24 байта с vtable 0x4e1a48 и вызывает 0x44b6a0 по запросу 0x44b9f0
+0x44b9f0,create_GoToThenJob,high,Level_core_neighbor_ai.cpp:11083. L11083: Оборачивает ссылку из 0x44b950; используется для подхода к Woody в 0x4782c0
+0x44be80,Room::init,high,Level_core_neighbor_ai.cpp:11359. L11359: Имя +4 и список соседей +8; границы пути +0x14 и +0x1c по цепочке 0x442e60 → 0x442cd0
+0x44bf30,Room::addNeighborLink,high,Level_core_neighbor_ai.cpp:11387. L11387: 0x43eca0 передаёт имя соседней комнаты дверь входа дверь выхода и стоимость; создаётся запись 0x18 байт
+0x44c060,Room::appendNeighborLinks,high,Level_core_neighbor_ai.cpp:11452. L11452: Копирует ссылки связей из списка с головой +0x0c в выходной список поиска 0x4471a0
+0x44c0c0,InventoryObject::getImage,high,Level_core_neighbor_ai.cpp:11478. L11478: Читает карту +0x18 с нулевым результатом при промахе; 0x437ac0 запрашивает down и hover
+0x44c1e0,InventoryObject::setImage,high,Level_core_neighbor_ai.cpp:11534. L11534: Записывает ссылку по ключу в +0x18; парная 0x44c0c0 и вызов из 0x43f310
+0x44c270,InventoryObject::init,high,Level_core_neighbor_ai.cpp:11557. L11557: Базовая часть 0x43c3b0 и пустая карта изображений +0x18 для 0x44c0c0 и 0x44c1e0; вызов 0x443530
+0x44d230,GameLogicXml::read_AddObjectMsg,high,Level_core_neighbor_ai.cpp:12347. L12347: STR_visible STR_object STR_offset и vtable 0x4e0968 в 0x43ab40; зеркальная запись 0x43c780
+0x44d420,GameLogicXml::read_CreateRoomMsg,high,Level_core_neighbor_ai.cpp:12445. L12445: Имя и три пары координат offset/path1/path2 по +8/+0x10/+0x18; схема 0x43c890
+0x44d610,GameLogicXml::read_BeginRoomMsg,high,Level_core_neighbor_ai.cpp:12529. L12529: vtable 0x4e728c и одиночное имя; 0x43ab40 открывает блок перед добавлением объектов; схема 0x43c9a0
+0x44d710,GameLogicXml::read_EndRoomMsg,high,Level_core_neighbor_ai.cpp:12575. L12575: vtable 0x4e0980 без полей завершает группу 0x43ab40; схема 0x43ca40
+0x44d7c0,GameLogicXml::read_SetPosMsg,high,Level_core_neighbor_ai.cpp:12606. L12606: vtable 0x4e0974 как в 0x437550; имя +4 и координаты +8; схема 0x43cab0
+0x44d910,GameLogicXml::read_AddNeighborMsg,high,Level_core_neighbor_ai.cpp:12659. L12659: Строки doorin и doorout; целое costs в +0x10; схема 0x43cb70
+0x44db10,GameLogicXml::read_AddHotSpotMsg,high,Level_core_neighbor_ai.cpp:12772. L12772: Пара координат +4 и имя +0x0c совпадают с 0x43cc90 и 0x43ed70
+0x44dd20,GameLogicXml::read_SetSpeedMsg,high,Level_core_neighbor_ai.cpp:12856. L12856: Анимация +4 и три целых включая noise +0x10; схема 0x43cdc0
+0x44df00,GameLogicXml::read_AddActionMsg,high,Level_core_neighbor_ai.cpp:12942. L12942: actoranim actornextanim objanim objnextanim time noise; схема 0x43ced0
+0x44e440,GameLogicXml::read_SetFlagMsg,high,Level_core_neighbor_ai.cpp:13225. L13225: Числовая mask +4 и логическое значение +8; схема 0x43d1d0
+0x44e8b0,GameLogicXml::read_CreateCombinationMsg,high,Level_core_neighbor_ai.cpp:13433. L13433: STR_animation и STR_trick; байты +0x14 и +0x15; схема 0x43d470
+0x44eb50,GameLogicXml::read_AddIngredientMsg,high,Level_core_neighbor_ai.cpp:13555. L13555: Имя +4 и STR_remove с логическим результатом +8; схема 0x43d5e0
+0x44ed60,GameLogicXml::read_CombineMsg,high,Level_core_neighbor_ai.cpp:13667. L13667: STR_object2 и STR_sneaking; координаты +0x10 и vtable 0x4e7a14; схема 0x43df20
+0x44efc0,GameLogicXml::read_ChangeMoveTypeMsg,high,Level_core_neighbor_ai.cpp:13784. L13784: Единственный признак sneaking +4; схема 0x43d710 и обработчик 0x43f500
+0x44f1d0,GameLogicXml::read_SetLevelSizeMsg,high,Level_core_neighbor_ai.cpp:13886. L13886: STR_size → пара +4 и целое +0x0c; схема 0x43dab0
+0x44f320,GameLogicXml::read_SetAnimMsg,high,Level_core_neighbor_ai.cpp:13936. L13936: STR_object +4 и второе имя +8 без номера кадра; схема 0x43db70
+0x44f530,GameLogicXml::read_PauseActorMsg,high,Level_core_neighbor_ai.cpp:14044. L14044: vtable 0x4e7984 как у 0x409880 из команды pause_neighbor в 0x408340; схема 0x43dcb0
+0x44f790,GameLogicXml::read_GameOverAnimMsg,high,Level_core_neighbor_ai.cpp:14167. L14167: STR_won +4 и vtable 0x4e09d4 из 0x437de0; схема 0x43de20
+0x44fcb0,GameLogicXml::read_GoToPosMsg,high,Level_core_neighbor_ai.cpp:14460. L14460: Координаты +0x0c и байты +0x14/+0x15; vtable 0x4e79fc как у 0x4097e0; схема 0x43e250
+0x44ff10,GameLogicXml::read_ActivateAnimMsg,high,Level_core_neighbor_ai.cpp:14574. L14574: Объект и анимация плюс целый кадр +0x0c; vtable 0x4e098c как в 0x4377f0; схема 0x43e390
+0x4501c0,GameLogicXml::read_AddObjectTriggerMsg,high,Level_core_neighbor_ai.cpp:14755. L14755: STR_behavior STR_flag STR_actionactor; ссылка на объект +0x14; схема 0x43d7a0
+0x450410,GameLogicXml::read_AddNoiseTriggerMsg,high,Level_core_neighbor_ai.cpp:14889. L14889: STR_behavior +0x0c и два целых flag и noise по +0x10/+0x14; схема 0x43d8f0
 0x450b40,GameLogicLog::write_CreateGLObjMsg_2,high,пишет XML-сообщение CreateGLObjMsg
+0x4515d0,AlarmState::isActiveDIY,high,Level_DIY.cpp:230. AL = (+0x0c в 22..24); проверки STR_alarm в 0x4516a0/0x451880
+0x4515f0,Level_DIY_Aux::initFields,high,Level_DIY.cpp:245. 0x4543c0 create_Level_DIY_Aux: new(0x14) → инициализация с PTR_LAB_004e1ba0 → PTR_FUN_004e1bb8
+0x451670,Level_DIY::initFields,high,Level_DIY.cpp:273. 0x454460 create_Level_DIY: new(0x24) → инициализация с PTR_LAB_004e1bf4 → PTR_FUN_004e1c3c
+0x4516a0,Level_DIY::handleTrigger,medium,Level_DIY.cpp:288. 0x47b930 → STR_alarm → 0x4515d0 → 0x45c600(22/22); группа DIY по состояниям и адресам; строка ошибки указывает Fitness
+0x451880,Level_DIY::acceptAlarmTrigger,medium,Level_DIY.cpp:378. AL = 0 только для STR_alarm при 0x4515d0(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
 0x451900,onBehavior_451900,medium,"сравнивает: heater_on, heater_off, water_on, water_off, change_outlet, made_electrotrap"
 0x451ae0,Level_DIY_Aux::run,high,слот 2 vtable = run
 0x451fb0,Level_DIY::run,high,слот 2 vtable = run
 0x4543c0,create_Level_DIY_Aux,high,создатель класса из LevelFactory::createLevel
 0x454460,create_Level_DIY,high,создатель класса из LevelFactory::createLevel
+0x454580,Level_Laundry_Aux::initFields,high,Level_Laundry.cpp:53. 0x456e90 create_Level_Laundry_Aux: new(0x10) → инициализация с PTR_LAB_004e2154 → PTR_FUN_004e216c; финальная запись через extraout_ECX
+0x4545a0,Level_Laundry::initFields,high,Level_Laundry.cpp:63. 0x456f30 create_Level_Laundry: new(0x24) → инициализация с PTR_LAB_004e2184 → PTR_FUN_004e21d4
 0x454600,onBehavior_454600,medium,"сравнивает: ironing, alarm, dirtycarpet"
 0x454a90,onBehavior_454a90,medium,"сравнивает: alarm, dirtycarpet"
 0x454b50,Level_Laundry_Aux::run,high,слот 2 vtable = run
 0x454e50,Level_Laundry::run,high,слот 2 vtable = run
 0x456e90,create_Level_Laundry_Aux,high,создатель класса из LevelFactory::createLevel
 0x456f30,create_Level_Laundry,high,создатель класса из LevelFactory::createLevel
+0x456fd0,AlarmState::isActiveArtSuntan,high,Level_Art.cpp:7. AL = (+0x0c в 19..21); проверки STR_alarm в 0x4570b0/0x45c6f0/0x457290/0x45c8d0
+0x456ff0,Level_Art_Aux::initFields,high,Level_Art.cpp:22. 0x458fc0 create_Level_Art_Aux: new(0x10) → инициализация с PTR_LAB_004e2664 → PTR_FUN_004e267c; финальная запись через extraout_ECX
+0x457080,Level_Art::initFields,high,Level_Art.cpp:56. 0x459060 create_Level_Art: new(0x24) → инициализация с PTR_LAB_004e26a0 → PTR_FUN_004e26c0
+0x4570b0,Level_Art::handleTrigger,medium,Level_Art.cpp:71. 0x47d370 → STR_alarm → 0x456fd0 → 0x45c600(19/19); группа Art по адресам; строка ошибки указывает Fitness
+0x457290,Level_Art::acceptAlarmTrigger,medium,Level_Art.cpp:161. AL = 0 только для STR_alarm при 0x456fd0(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
 0x457310,Level_Art_Aux::run,high,слот 2 vtable = run
 0x4576b0,Level_Art::run,high,слот 2 vtable = run
 0x458fc0,create_Level_Art_Aux,high,создатель класса из LevelFactory::createLevel
 0x459060,create_Level_Art,high,создатель класса из LevelFactory::createLevel
+0x459160,AlarmState::isActiveTutorial3,high,Level_Tutorial3.cpp:38. AL = (+0x0c в 2..4); проверки STR_alarm в 0x459eb0/0x459a90
+0x459180,Level_Tutorial3_HAL::initFields,high,Level_Tutorial3.cpp:53. 0x45a240 create_Level_Tutorial3_HAL: new(0x20) → инициализация с PTR_LAB_004e2a10 → PTR_FUN_004e2a40
+0x4591a0,Level_Tutorial3_Neighbor::initFields,high,Level_Tutorial3.cpp:65. 0x45a2e0 create_Level_Tutorial3_Neighbor: new(0x1c) → инициализация с PTR_LAB_004e2a28 → PTR_FUN_004e2a58
+0x459220,Level_Tutorial3_HAL::isNeighborInLivingRoom,high,Level_Tutorial3.cpp:98. ищет STR_neighbor через 0x448bf0; сравнивает имя результата 0x444b00 с STR_lir; вызывается 0x459520
 0x459370,onBehavior_459370,medium,"сравнивает: target, take, marbles, anc, hide"
+0x4594a0,Level_Tutorial3_HAL::acceptAncTrigger,medium,Level_Tutorial3.cpp:197. при STR_anc требует +0x10 == 7; другие строки пропускает; соседний run 0x459520
 0x459520,Level_Tutorial3_HAL::run,high,слот 2 vtable = run
+0x459a90,Level_Tutorial3_Neighbor::acceptAlarmTrigger,medium,Level_Tutorial3.cpp:388. AL = 0 только для STR_alarm при 0x459160(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
 0x459b10,Level_Tutorial3_Neighbor::run,high,слот 2 vtable = run
 0x459eb0,onBehavior_459eb0,medium,"сравнивает: alarm, start, marbles"
 0x45a240,create_Level_Tutorial3_HAL,high,создатель класса из LevelFactory::createLevel
 0x45a2e0,create_Level_Tutorial3_Neighbor,high,создатель класса из LevelFactory::createLevel
+0x45a380,TutorialState::advanceSavingPrevious,high,Level_Tutorial2.cpp:7. +0x10 получает старое +0x0c; затем +0x0c получает аргумент; используется в HAL 0x45a550 и 0x459520
+0x45a390,Level_Tutorial2_HAL::initFields,high,Level_Tutorial2.cpp:16. 0x45b320 create_Level_Tutorial2_HAL: new(0x20) → инициализация с PTR_LAB_004e2d20 → PTR_FUN_004e2d50
+0x45a3b0,Level_Tutorial2_Neighbor::initFields,high,Level_Tutorial2.cpp:28. 0x45b3c0 create_Level_Tutorial2_Neighbor: new(0x1c) → инициализация с PTR_LAB_004e2d38 → PTR_FUN_004e2d68
 0x45a3d0,onBehavior_45a3d0,medium,"сравнивает: take, marker, anc, marbles"
+0x45a4d0,Level_Tutorial2_HAL::acceptAncTrigger,medium,Level_Tutorial2.cpp:63. при STR_anc требует +0x10 == 6 или 10; прочие строки пропускает; соседний run 0x45a550
 0x45a550,Level_Tutorial2_HAL::run,high,слот 2 vtable = run
 0x45acd0,Level_Tutorial2_Neighbor::run,high,слот 2 vtable = run
 0x45ae00,onBehavior_45ae00,medium,"сравнивает: start, mum_smeared, marbles"
 0x45b320,create_Level_Tutorial2_HAL,high,создатель класса из LevelFactory::createLevel
 0x45b3c0,create_Level_Tutorial2_Neighbor,high,создатель класса из LevelFactory::createLevel
+0x45b460,Level_Tutorial1_HAL::setState,high,Level_Tutorial1.cpp:7. пишет +0x0c; 0x45b4a0 передаёт поле +0x10; 0x45b600 устанавливает 1/2/9
+0x45b470,Level_Tutorial1_HAL::initFields,high,Level_Tutorial1.cpp:15. 0x45bbb0 create_Level_Tutorial1_HAL: new(0x20) → инициализация с PTR_LAB_004e2ec8 → PTR_FUN_004e2ee0
+0x45b4a0,Level_Tutorial1_HAL::handleTrigger,high,Level_Tutorial1.cpp:35. строка Level_Tutorial1::handleTrigger : Unexpected trigger; проверяет STR_target; передаёт +0x10 в 0x45b460
 0x45b600,Level_Tutorial1_HAL::run,high,слот 2 vtable = run
 0x45bbb0,create_Level_Tutorial1_HAL,high,создатель класса из LevelFactory::createLevel
+0x45bc50,PetScript::setState,high,Level_Suntan.cpp:7. запись +0x10; вызовы из 0x45bdd0 и 0x45bfa0; последний переключается по +0x10
+0x45bc60,PetScript::isOutsideSleepState,high,Level_Suntan.cpp:15. AL = (+0x10 != 2); 0x45bfa0 в состоянии 2 использует STR_sleep; 0x45bdd0 и 0x45be80 проверяют перед wakeup
+0x45bc70,Level_DogChili::initFields,high,Level_Suntan.cpp:22. 0x45c560 инициализирует эту структуру до установки PTR_FUN_004e301c; временная таблица PTR_LAB_004e3004
+0x45bcb0,PetScript::updateBarkVariant,high,Level_Suntan.cpp:46. при совпадении результатов 0x444b00 пишет 1 или 3 в +0x14 по сравнению координат; 0x45bfa0 выбирает bark1 либо bark3
 0x45bdd0,onBehavior_45bdd0,medium,"сравнивает: wakeup, whistle"
 0x45be80,onBehavior_45be80,medium,"сравнивает: pause, wakeup, whistle, resume"
 0x45bfa0,Level_Tutorial1_Dog::run,low,шлёт startle_woody; fallasleep/sleep/wakeup/bark1/bark3
+0x45c560,create_Level_DogChili,high,Level_Suntan.cpp:386. LevelFactory::createLevel 0x439fe0: роли dog и chili вызывают одну фабрику; new(0x24) → 0x45bc70 → PTR_FUN_004e301c
+0x45c600,ScriptState::setStateResumeAndAux,high,Level_Suntan.cpp:414. пишет аргументы 1/2/3 в +0x0c/+0x10/+0x14; вызывают run DIY и Piano и другие; 0x4516a0 копирует +0x10 в +0x0c
+0x45c620,Level_Suntan::initFields,high,Level_Suntan.cpp:424. 0x45e5a0 create_Level_Suntan: new(0x24) → инициализация с PTR_LAB_004e30e8 → PTR_FUN_004e3130
+0x45c650,Level_Suntan::areBothEwersAbsent,high,Level_Suntan.cpp:440. AL = 1 только когда 0x479ff0 ложно для STR_bal_ewer и STR_bal_ewer_poisoned; вызывает 0x45caf0
+0x45c6f0,Level_Suntan::handleTrigger,high,Level_Suntan.cpp:461. строка Level_Suntan::handleTrigger; после 0x47d370 ветка STR_alarm проверяет 0x456fd0 и выставляет пару 19/19
+0x45c8d0,Level_Suntan::acceptAlarmTrigger,medium,Level_Suntan.cpp:547. AL = 0 только для STR_alarm при 0x456fd0(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
+0x45c950,Level_Suntan::queueEwerSequence,high,Level_Suntan.cpp:566. 0x45caf0 дважды вызывает этот помощник; добавляет neighbor/take_low и действие с bal/ewer и bal; передаёт очередь в 0x444d30
 0x45caf0,Level_Suntan::run,high,слот 2 vtable = run
 0x45e5a0,create_Level_Suntan,high,создатель класса из LevelFactory::createLevel
+0x45e640,Level_Mail::setStateAndResume,high,Level_Mail.cpp:7. аргументы 1/2 в +0x10/+0x14; 0x45e770 переключается по +0x10 и передаёт старое состояние вторым; 0x45e690 восстанавливает его
+0x45e660,Level_Mail::initFields,high,Level_Mail.cpp:16. 0x45f5d0 create_Level_Mail: new(0x20) → инициализация с PTR_LAB_004e34e0 → PTR_FUN_004e34f8
+0x45e690,Level_Mail::restoreAndDispatchBehavior,medium,Level_Mail.cpp:30. +0x10 ← +0x14; затем 0x47e120; см. setter 0x45e640 и switch в 0x45e770
 0x45e770,Level_Mail::run,high,слот 2 vtable = run
 0x45f5d0,create_Level_Mail,high,создатель класса из LevelFactory::createLevel
+0x45f670,RefSlot::assignRetaining,high,Level_Barbecue.cpp:7. для нового указателя вызывает слот +0; для старого слот +4; затем заменяет значение; вызовы из 0x439fe0 и 0x470860
+0x45f730,Level_Barbecue::initFields,high,Level_Barbecue.cpp:53. 0x461700 create_Level_Barbecue: new(0x24) → инициализация с PTR_LAB_004e378c → PTR_FUN_004e37a4
+0x45f760,Level_Barbecue::handleTrigger,medium,Level_Barbecue.cpp:69. 0x47d370 → STR_alarm → 0x462c50 → 0x45c600(21/21); группа Barbecue по адресам; строка ошибки указывает Fitness
+0x45f940,Level_Barbecue::acceptAlarmTrigger,medium,Level_Barbecue.cpp:159. AL = 0 только для STR_alarm при 0x462c50(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
 0x45f9c0,Level_Barbecue::run,high,слот 2 vtable = run
 0x461700,create_Level_Barbecue,high,создатель класса из LevelFactory::createLevel
+0x4617a0,Level_Pie::initFields,high,Level_Pie.cpp:7. 0x462bb0 create_Level_Pie: new(0x1c) → инициализация с PTR_LAB_004e3ab8 → PTR_FUN_004e3ad0
+0x4617d0,Level_Pie::restoreAndDispatchBehavior,medium,Level_Pie.cpp:21. +0x0c ← +0x10; затем 0x47e120; форма совпадает с 0x470700; граница модуля выведена из адреса
 0x461940,Level_Pie::run,high,слот 2 vtable = run
 0x462bb0,create_Level_Pie,high,создатель класса из LevelFactory::createLevel
+0x462c50,AlarmState::isActiveFitnessBarbecue,high,Level_Fitness.cpp:7. AL = (+0x0c в 21..23); проверки STR_alarm в 0x462ea0/0x45f760/0x462e20/0x45f940
+0x462c70,Level_Fitness::initFields,high,Level_Fitness.cpp:22. 0x4651f0 create_Level_Fitness: new(0x24) → инициализация с PTR_LAB_004e3d24 → PTR_FUN_004e3d3c
+0x462ca0,Level_Fitness::positionNeighborAtFrontOutside,medium,Level_Fitness.cpp:37. callback из 0x462ea0; STR_fro → STR_fro_outside → 0x445aa0 со STR_neighbor → 0x437550
+0x462d90,Level_Fitness::queueDogWakeup,high,Level_Fitness.cpp:72. 0x462ea0 передаёт callback в 0x47c6c0; вызов ScriptQueue::sendBehavior с wakeup/dog/neighbor
+0x462e20,Level_Fitness::acceptAlarmTrigger,medium,Level_Fitness.cpp:101. AL = 0 только для STR_alarm при 0x462c50(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
 0x462ea0,onBehavior_462ea0,medium,"сравнивает: skate, alarm"
 0x463670,Level_Fitness::run,high,слот 2 vtable = run
 0x4651f0,create_Level_Fitness,high,создатель класса из LevelFactory::createLevel
+0x465290,AlarmState::isActiveHunter,high,Level_Hunter.cpp:7. AL = (+0x0c в 27..29); проверки STR_alarm в 0x465420/0x465600
+0x4652b0,Level_Hunter::initFields,high,Level_Hunter.cpp:22. 0x4684c0 create_Level_Hunter: new(0x24) → инициализация с PTR_LAB_004e4158 → PTR_FUN_004e41cc
+0x465420,Level_Hunter::handleTrigger,high,Level_Hunter.cpp:79. строка Level_Hunter::handleTrigger; после 0x47b930 ветка STR_alarm проверяет 0x465290 и выставляет пару 27/27
+0x465600,Level_Hunter::acceptAlarmTrigger,medium,Level_Hunter.cpp:165. AL = 0 только для STR_alarm при 0x465290(this) != 0 по младшему байту; иначе AL = 1; класс по окружению
+0x465680,Level_Hunter::queueHatSequence,high,Level_Hunter.cpp:184. 0x4659a0 вызывает обработчик с действиями putbackhat или riphat и bed/hat; give
 0x4659a0,Level_Hunter::run,high,слот 2 vtable = run
 0x4684c0,create_Level_Hunter,high,создатель класса из LevelFactory::createLevel
+0x468580,Level_Pig::isWakeupState,high,Level_Pig.cpp:7. +0x0c равен 7 или 8; 0x468650 отбрасывает STR_wakeup в остальных состояниях; также проверяется в 0x4688e0
+0x4685a0,Level_Pig::blocksAlarm,high,Level_Pig.cpp:17. AL учитывает +0x0c в 29..31 или 0x468580; фильтр 0x468650 отклоняет STR_alarm при этом условии
+0x468620,Level_Pig::initFields,high,Level_Pig.cpp:49. 0x46b6e0 create_Level_Pig: new(0x24) → инициализация с PTR_LAB_004e4694 → PTR_FUN_004e46ac
 0x468650,onBehavior_468650,medium,"сравнивает: alarm, wakeup"
 0x4688e0,onBehavior_4688e0,medium,"сравнивает: alarm, wakeup"
 0x468c40,Level_Pig::run,high,слот 2 vtable = run
 0x46b6e0,create_Level_Pig,high,создатель класса из LevelFactory::createLevel
+0x46b7e0,Level_Bath::initFields,high,Level_Bath.cpp:38. 0x46c490 create_Level_Bath: new(0x18) → инициализация с PTR_LAB_004e4a18 → PTR_FUN_004e4a30
+0x46b820,Level_Bath::handleTrigger,medium,Level_Bath.cpp:61. строка Level05::handleTrigger; +0x0c ← +0x10 через local_18; затем 0x47e120; привязка к Bath по блоку адресов
+0x46ba20,Level_Bath::queueBookSequence,high,Level_Bath.cpp:127. 0x46c530 вызывает обработчик с ветками read_book и read_stickybook по сравнению lir/book и lir/stickybook
+0x46bc90,Level_Bath::isBathFilled,high,Level_Bath.cpp:197. строка Level_Bath::isBathFilled : Empty bath tub not found; инвертирует флаг 0x20 объекта toi/tub_empty; вызов в 0x46c530
+0x46bd50,Level_Bath::queueCandySequence,high,Level_Bath.cpp:228. 0x46c530: выбор eat_candy либо eat_bathcandy со spit; младший байт результата отличает ветки
+0x46c0a0,Level_Bath::queuePuddingSequence,high,Level_Bath.cpp:325. 0x46c530: ветви для milkbottle и foambottle с make_pudding либо make_foampudding и repair
 0x46c490,create_Level_Bath,high,создатель класса из LevelFactory::createLevel
 0x46c530,Level_Bath::run,high,слот 2 vtable = run
+0x46d3a0,Level_Piano::blocksPhone,high,Level_Piano.cpp:301. AL = (+0x0c в 14..19); 0x46d5e0 отклоняет STR_phone; 0x46d420 проверяет перед переходом 17/17
+0x46d3d0,Level_Piano::initFields,high,Level_Piano.cpp:317. 0x46f100 create_Level_Piano: new(0x20) → инициализация с PTR_LAB_004e4d60 → PTR_FUN_004e4d78
+0x46d420,Level_Piano::handleTrigger,medium,Level_Piano.cpp:342. Level05::handleTrigger; +0x0c ← +0x10; затем 0x47e120 и проверка STR_phone через 0x46d3a0
+0x46d5e0,Level_Piano::filterPhoneTrigger,medium,Level_Piano.cpp:421. при STR_phone и 0x46d3a0 возвращает AL=0; иначе передаёт управление в 0x47d410
 0x46d6a0,Level_Piano::run,high,слот 2 vtable = run
 0x46f100,create_Level_Piano,high,создатель класса из LevelFactory::createLevel
+0x46f1a0,Level_Sofa::initFields,high,Level_Sofa.cpp:7. 0x470600 create_Level_Sofa: new(0x24) → инициализация с PTR_LAB_004e4f78 → PTR_FUN_004e4f90
+0x46f1f0,Level_Sofa::resolveSofaName,high,Level_Sofa.cpp:33. обёртка 0x47a0b0 с STR_lir_sofa; результат используется в 0x46f4c0 и 0x46f650 для sit и surprise
+0x46f260,Level_Sofa::resolveToiletName,high,Level_Sofa.cpp:42. обёртка 0x47a0b0 с STR_toi_toilet; 0x46f650 case 11 использует результат для действия с бумагой и без неё
+0x46f2d0,Level_Sofa::handleTrigger,medium,Level_Sofa.cpp:51. строка Level05::handleTrigger; +0x0c ← +0x10; затем 0x47e120; привязка к Sofa по блоку адресов и полям
+0x46f4c0,Level_Sofa::queueSofaSit,high,Level_Sofa.cpp:111. 0x46f650 case 1; индекс +0x14: 0/4 → sit_beer; 1 → sit_remo; прочие → sit; цель 0x46f1f0 передаётся в 0x479c70
 0x46f650,Level_Sofa::run,high,слот 2 vtable = run
 0x470600,create_Level_Sofa,high,создатель класса из LevelFactory::createLevel
+0x4706a0,ScriptState::setStateAndResume,high,Level_Peep.cpp:7. аргументы 1/2 в +0x0c/+0x10; вызовы из Peep и Sofa и Pie и учебных скриптов; 0x46f650 явно задаёт пару 0x0c/0x0c
+0x4706c0,Level_Peep::initFields,high,Level_Peep.cpp:16. 0x4712d0 create_Level_Peep: new(0x1c) → инициализация с PTR_LAB_004e514c → PTR_FUN_004e5164
+0x470700,Level_Peep::restoreAndDispatchBehavior,medium,Level_Peep.cpp:40. +0x0c ← +0x10; затем 0x47e120; см. 0x4706a0 и switch в 0x470860; привязка без таблицы виртуальных вызовов
+0x4707e0,Level_Peep::queueSofaSit,high,Level_Peep.cpp:51. 0x470860 case 2 вызывает перед инкрементом +0x14; 0x479c70 получает lir/sofa и sit_remo для 1 и 3 либо sit
 0x470860,Level_Peep::run,high,слот 2 vtable = run
 0x4712d0,create_Level_Peep,high,создатель класса из LevelFactory::createLevel
+0x472010,ScriptQueue::allocSortedEntryNode,high,"Level_api_jobs.cpp:7. 0x4729c0 вставляет узел 0x14 байт: две связи, удержанное имя и два поля записи."
+0x4720b0,ScriptQueue::eraseMatchingEntries,high,"Level_api_jobs.cpp:47. 0x472350 перед вставкой сравнивает записи через 0x471b10; удаляются все совпадения, счётчик уменьшается."
+0x472120,ScriptQueue::removeFirstByName,high,"Level_api_jobs.cpp:82. В списке +0x14 останавливается на первом wstring_equals, освобождает узел и уменьшает счётчик +0x18."
+0x472350,ScriptQueue::enqueueUniqueBehavior,high,Level_api_jobs.cpp:180. 0x4728d0 и 0x472390 передают запись; удаляет совпадения через 0x4720b0 и добавляет в хвост +0x20.
 0x4728d0,ScriptQueue::sendBehavior,medium,"ставит в очередь (цель, поведение, от кого, кому)"
+0x4729c0,ScriptQueue::insertSortedEntry,high,"Level_api_jobs.cpp:517. Ищет первый ключ не меньше param_2 в списке +0x14, вставляет перед ним узел 0x472010; вызовы из 0x4772f0 и 0x47cb50."
 0x4732d0,Level::lookAt,medium,"играет sfx/illegal.wav, если Вуди нельзя осмотреть; слова lookat, lookat_inv"
-0x476f50,TriggerManager::checkNoiseTriggers,low,"обход таблицы триггеров, вызов 0x472120"
-0x4772f0,TriggerManager::checkObjectTriggers,low,обход таблицы триггеров
+0x4737a0,EnterJob::init,high,"Level_api_jobs.cpp:1167. Цепочка 0x473e20 → 0x473cf0; сохраняет основную и запасную ссылки +0xc/+0x10, которые проверяет 0x473830."
+0x473830,EnterJob::run,high,"Level_api_jobs.cpp:1194. GameBuild.h:150 и SecondNeighbor.cpp:955; выбирает основную или запасную цель, сохраняет её у актёра и ставит STR_enter."
+0x473a60,LeaveJob::init,high,Level_api_jobs.cpp:1286. Цепочка 0x473ea0 → 0x473d90; удерживает единственную цель +0xc для 0x473ae0.
+0x473ae0,LeaveJob::run,high,Level_api_jobs.cpp:1305. GameBuild.h:151 и SecondNeighbor.cpp:959; очищает занятый объект через 0x444a70 и ставит STR_leave.
+0x473cf0,EnterJob::allocRef,high,"Level_api_jobs.cpp:1394. 0x473e20 вызывает эту обёртку; выделяет 0x18 байт, вызывает 0x4737a0 и ставит таблицу 0x4e531c."
+0x473d90,LeaveJob::allocRef,high,"Level_api_jobs.cpp:1416. 0x473ea0 вызывает эту обёртку; выделяет 0x14 байт, вызывает 0x473a60 и ставит таблицу 0x4e5334."
+0x473e20,makeEnterJob,high,Level_api_jobs.cpp:1438. NeighborPathProgram.h:280–282 и GameBuild.h:152: Enter передаёт основную и запасную цель в 0x473cf0.
+0x473ea0,makeLeaveJob,high,Level_api_jobs.cpp:1459. NeighborPath.h:328–332 и GameBuild.h:153: pathLeave передаёт actor+0x30 в фабрику 0x473d90.
+0x473f60,UseJob::setStartOffset,medium,Level_api_jobs.cpp:1511. После создания парного UseJob в 0x4741e0 записывает поле +0x20; 0x4772f0 передаёт его в 0x4377f0 и вычитает из длительности.
+0x474050,RoomTransitionJob::init,high,"Level_api_jobs.cpp:1556. Цепочка 0x474a20 → 0x474510 → 0x474190; удерживает комнату +0x14 и пару объектов +0xc/+0x10, сбрасывает флаги."
+0x474130,RoomTransitionJob::rememberOrigin,high,"Level_api_jobs.cpp:1602. 0x474590 передаёт имя текущей комнаты, удерживается в +0x18; +0x24 отмечает инициализацию."
+0x474190,RoomTransitionJob::initRef,high,"Level_api_jobs.cpp:1618. 0x474510 передаёт три ссылки для 0x474050, устанавливает таблицу 0x4e5370 и обнуляет +0x28."
+0x4741e0,queuePairedEnterLeave,high,"Level_api_jobs.cpp:1629. Разрешает комнату через 0x448d70, перемещает актёра, передаёт две цели с STR_enter и STR_leave в 0x478030."
+0x474510,RoomTransitionJob::allocRef,high,Level_api_jobs.cpp:1762. 0x474a20 вызывает аллокатор; 0x2c байт и вызов 0x474190 для комнаты и пары объектов.
+0x474590,RoomTransitionJob::run,high,"Level_api_jobs.cpp:1784. Разрешает оба объекта +0xc/+0x10, запускает парный переход 0x4741e0 и снимает флаг 8 с обоих по завершении."
+0x474a20,makeRoomTransitionJob,high,Level_api_jobs.cpp:1933. Вызывается 0x475c80 при несовпадении комнаты маршрута; передаёт три параметра в 0x474510.
+0x475160,OpenObjectJob::run,medium,"Level_api_jobs.cpp:2298. Состояние +0x11 защищает первый вызов; 0x477f60 с целью +0xc и STR_open, затем очередь 0x444d30."
+0x475480,RouteList::popFront,high,Level_api_jobs.cpp:2439. После постановки 0x474a20 функция 0x475c80 вызывает это снятие первого узла списка +0x1c.
+0x475540,MoveJob::initPoint,high,"Level_api_jobs.cpp:2489. 0x4757a0 → 0x475680; сохраняет X/Y в +0xc/+0x10, имя комнаты в +0x18, флаг +0x14 = 0."
+0x4755e0,MoveJob::initRoom,high,"Level_api_jobs.cpp:2519. 0x475850 → 0x475710; обнуляет X/Y, сохраняет комнату в +0x18 и выбирает режим +0x14 = 1."
+0x475680,MoveJob::allocPointRef,high,"Level_api_jobs.cpp:2549. 0x4757a0 создаёт ссылку через эту функцию; 0x2c байт, 0x475540, таблица 0x4e53d0."
+0x475710,MoveJob::allocRoomRef,high,"Level_api_jobs.cpp:2571. 0x475850 создаёт ссылку через эту функцию; 0x2c байт, 0x4755e0, та же таблица 0x4e53d0."
+0x4757a0,makeMoveToPointJob,high,Level_api_jobs.cpp:2593. ScriptActors.h:811–818 и GameBuild.h:154: actor_walk передаёт имя комнаты и POINT в 0x475680.
+0x475850,makeMoveToRoomJob,high,Level_api_jobs.cpp:2625. 0x4762e0 ставит результат в очередь; 0x475710 → 0x4755e0 включает режим комнаты без координат.
+0x475940,RouteBuilder::buildToPoint,medium,"Level_api_jobs.cpp:2698. 0x475b30 вызывает из ветки +0x14 = 0; передаёт комнату и точку в буфер пути, общий поиск 0x448060."
+0x475a40,RouteBuilder::buildToRoom,medium,"Level_api_jobs.cpp:2746. 0x475b30 вызывает из ветки +0x14 = 1; целевая комната без точки, общий поиск 0x448060."
+0x475b30,MoveJob::prepareRoute,high,"Level_api_jobs.cpp:2794. Ставит +0x15, выбирает поиск до точки или до комнаты по +0x14 и пропускает первый узел полученного пути."
+0x475c80,MoveJob::run,high,"Level_api_jobs.cpp:2851. NeighborPathProgram.h:217–223 и GameBuild.h:157: programWalking проверяет слот +8; вызывает 0x475b30, читает путь +0x20/+0x24."
+0x476220,WalkToRoomJob::init,high,"Level_api_jobs.cpp:3091. 0x4764b0 → 0x476420; удерживает имя комнаты +0xc, сбрасывает флаг отправки +0x10."
+0x4762e0,WalkToRoomJob::run,medium,Level_api_jobs.cpp:3119. Ищет комнату по +0xc и ставит 0x475850 в очередь один раз по флагу +0x10; следующее выполнение завершает задачу.
+0x476420,WalkToRoomJob::allocRef,high,"Level_api_jobs.cpp:3173. Фабрика 0x4764b0 передаёт имя и флаг; выделяет 0x18 байт, вызывает 0x476220, таблица 0x4e5400."
+0x4764b0,makeWalkToRoomJob,high,Level_api_jobs.cpp:3195. NeighborPathProgram.h:319–321 и GameBuild.h:158: ветка Walk передаёт имя комнаты в 0x476420.
+0x476530,SequenceJob::run,high,Level_api_jobs.cpp:3221. При +0x14 = 0 завершает задачу; иначе снимает первый элемент +0x10 и ставит его актёру через 0x444d30.
+0x476620,SequenceJob::init,high,"Level_api_jobs.cpp:3267. 0x476770 → 0x476660; инициализирует заголовок списка +0x10 и счётчик +0x14, приоритет 2."
+0x476660,SequenceJob::allocRef,high,"Level_api_jobs.cpp:3282. 0x476770 вызывает аллокатор; 0x1c байт, инициализация 0x476620, таблица 0x4e5430."
+0x4766e0,SequenceJob::append,high,Level_api_jobs.cpp:3304. NeighborPathProgram.h:572–575 и GameBuild.h:160: вставка очередной дочерней задачи перед заголовком списка +0x10.
+0x476770,makeSequenceJob,high,Level_api_jobs.cpp:3328. NeighborPathProgram.h:572 и GameBuild.h:161: создаёт контейнер для дочерних задач через 0x476660.
+0x4768e0,UseEntry::copyRefs,high,Level_api_jobs.cpp:3403. 0x476b20 копирует полезную часть узла: четыре указателя с удержанием каждого ненулевого.
+0x4769b0,UseJob::setAuxRefs,high,Level_api_jobs.cpp:3445. 0x478120 после 0x477e00 заменяет ссылки +0x18 и +0x1c; их передаёт сообщение 0x476bb0.
+0x476a20,UseEntry::clearRefs,high,Level_api_jobs.cpp:3467. 0x477e00 освобождает временную запись после вставки; четыре ссылки сбрасываются в обратном порядке.
+0x476ad0,UseEntryNode::clearPayload,high,Level_api_jobs.cpp:3508. 0x477b60 перед освобождением узла вызывает 0x476a20 для четырёх ссылок по смещению +8.
+0x476b20,UseJob::allocEntryNode,high,Level_api_jobs.cpp:3552. 0x477e00 создаёт узел 0x18 байт: две связи и копирование через 0x4768e0 от смещения 8.
+0x476bb0,UseJob::postBeginMessage,high,"Level_api_jobs.cpp:3585. 0x4772f0 при +0x24 = 0 отправляет сообщение 0x4e5448 с полями +0x18 и +0x1c, если задано первое."
+0x476da0,UseJob::postEndMessage,high,Level_api_jobs.cpp:3690. На второй фазе 0x4772f0 и при очистке 0x476f50 отправляет тот же тип 0x4e5448 без пары данных.
+0x476f50,UseJob::restoreActionState,medium,"Level_api_jobs.cpp:3779. При +0x24 восстанавливает анимации из узлов +0x10, вызывает тот же 0x476da0, что и 0x4772f0. Точный повод очистки не подтверждён."
+0x4772f0,UseJob::run,high,"Level_api_jobs.cpp:3933. GameBuild.h:162, SecondNeighbor.cpp:957 и ObjectWaiting.h:175–209: useHook; список +0x10 и фаза +0x24. CaptureActions.h:41–45 проверяет тот же слот."
+0x477b60,UseEntryList::eraseRange,high,"Level_api_jobs.cpp:4307. Цикл от param_2 до param_3 отвязывает каждый узел, вызывает 0x476ad0 и уменьшает счётчик."
+0x477c70,UseEntryList::destroy,high,"Level_api_jobs.cpp:4358. Удаляет диапазон через 0x477b60, освобождает заголовок списка и обнуляет поля +4/+8."
+0x477cb0,UseJob::destroyState,high,Level_api_jobs.cpp:4381. Сбрасывает ссылки +0x1c/+0x18 из 0x4769b0 и удаляет список целей +0xc через 0x477b60.
+0x477d50,UseJob::init,high,"Level_api_jobs.cpp:4412. 0x477ed0 создаёт пустой список +0x10, обнуляет фазу +0x24; параметры задают байты +0x25 и +4."
+0x477e00,UseJob::appendAction,high,Level_api_jobs.cpp:4442. 0x477f60 и 0x478030 добавляют пары цель/действие через 0x476b20; CaptureActions.h:42–45 читает узел +8/+0xc.
+0x477ed0,UseJob::allocRef,high,"Level_api_jobs.cpp:4480. Фабрики 0x477f60, 0x478030 и 0x478120 выделяют через неё 0x2c байт; 0x477d50 и таблица 0x4e546c."
+0x477f60,makeUseJob,high,"Level_api_jobs.cpp:4502. ScriptActors.h:821–829 и GameBuild.h:163: actor_use строит задачу через 0x477ed0, добавляет одну пару в 0x477e00."
+0x478030,makePairedUseJob,high,Level_api_jobs.cpp:4538. Два вызова 0x477e00 для одной задачи; 0x4741e0 передаёт пары с STR_enter и STR_leave.
+0x478120,makeUseJobWithAuxRefs,high,Level_api_jobs.cpp:4577. Вызов из 0x4732d0; одна пара через 0x477e00 и две дополнительные ссылки через 0x4769b0.
+0x4782c0,EndJob::queuePositioning,high,"Level_api_jobs.cpp:4688. 0x478ca0 вызывает перед анимациями; +0xd = 1, координаты актёров ограничены границами комнаты, 0x44b9f0 → 0x444d30."
+0x478500,EndJob::runNeighborCaptureBranch,medium,Level_api_jobs.cpp:4788. Ветка 0x478ca0 выбирает вариант STR_kill1 и ставит задачу; CaptureActions.h:36–41 и GameBuild.h:164 подтверждают место вызова.
+0x478870,EndJob::runWoodyBranch,high,"Level_api_jobs.cpp:4947. Вызывается 0x478ca0 для STR_woody; режимы 3/4/5 дают fear, lose, triumph, затем сообщение о результате."
+0x478ca0,EndJob::run,high,Level_api_jobs.cpp:5142. NeighborPath.h:278–285 и GameBuild.h:165: слот +8 EndJob; выбирает ветку для STR_woody и STR_neighbor.
+0x479230,SwitchObjectsJobCallback::init,high,Level_api_jobs.cpp:5419. 0x47add0 передаёт имена +4/+8 и флаг +0xc; ObjectWaiting.h:211–218 подтверждает порядок.
+0x4792c0,SwitchObjectsJobCallback::Do,high,Level_api_jobs.cpp:5440. Две диагностики SwitchObjectsJobCallback::Do; удаляет старый объект и размещает новый в его комнате. ObjectWaiting.h:211–218.
+0x479ff0,isObjectPresent,high,"Level_api_jobs.cpp:5920. Диагностика isObjectPresent, поиск по имени 0x448bf0 и проверка флага 0x20."
+0x47a1d0,findPetInRoom,high,"Level_api_jobs.cpp:5996. NeighborPathProgram.h:123 и GameBuild.h:172: сначала STR_dog, затем STR_chili; проверяет флаг 0x20 и имя комнаты."
+0x47a4a0,CreateGoToObjXJob,high,"Level_api_jobs.cpp:6107. Две диагностики CreateGoToObjXJob; в одной комнате берёт X точки подхода, Y актёра и вызывает 0x44b9f0."
+0x47a960,CreateGoToObjectJob,high,"Level_api_jobs.cpp:6278. Диагностика CreateGoToObjectJob; 0x445aa0 даёт точку подхода для актёра, передаваемую в 0x44b9f0."
+0x47aa90,isActorAtObject,high,Level_api_jobs.cpp:6317. Диагностика isActorAtObject; сравнивает комнаты и обе координаты с точкой подхода. См. NeighborPath.h:334–338.
+0x47ac20,objHasAnim,high,Level_api_jobs.cpp:6382. Диагностика objHasAnim; сравнивает текущую анимацию через 0x445070 и wstring_equals. NeighborPathProgram.h:357–359.
+0x47ad20,trickHasBeenExecuted,high,Level_api_jobs.cpp:6417. Диагностика trickHasBeenExecuted; у трюка из 0x443920 проверяет знаковое поле +0x18 > 0.
+0x47add0,SwitchObjectsJobCallback::allocRef,high,Level_api_jobs.cpp:6442. 0x47ae70 перед финальной задачей вызывает аллокатор 0x14 байт с 0x479230 и таблицей 0x4e1bd0.
+0x47ae70,AddRepairJobs,high,"Level_api_jobs.cpp:6465. Диагностика AddRepairJobs; при необходимости подход, затем STR_repair либо STR_clean и callback. ObjectWaiting.h:220–226."
 0x47b930,onBehavior_47b930,medium,"сравнивает: electrotrap, marbles"
+0x47ba80,TrickReactionJob::init,high,"Level_api_jobs.cpp:6910. 0x47c290 → 0x47c0c0; имя +0xc, нормализованный флаг +0x10, режим +0x14, нет дочерней задачи."
+0x47baf0,TrickReactionJob::initWithAction,high,"Level_api_jobs.cpp:6929. 0x47c320 → 0x47c160 → 0x47bca0; создаёт UseJob для заданной цели либо STR_neighbor, сохраняет в +0x18."
+0x47bc00,TrickReactionJob::initWithChild,high,"Level_api_jobs.cpp:6970. 0x47c3b0 → 0x47c1e0; кроме имени, флага и режима удерживает дочернюю задачу в +0x18."
+0x47bc90,markLevelModeDirty,high,Level_api_jobs.cpp:6993. Callback из 0x47bd00 устанавливает world+0x8a = 1; назначение этого байта отмечено в ScriptActors.h:78.
+0x47bca0,TrickReactionJob::initActionRef,high,"Level_api_jobs.cpp:7001. 0x47c160 передаёт пять параметров в 0x47baf0, ставит таблицу 0x4e5944 и сбрасывает +0x20."
+0x47bd00,TrickReactionJob::run,high,"Level_api_jobs.cpp:7014. Находит трюк через 0x443920, начисляет очки 0x438070, ставит jingle_joke и последовательность с реакцией и callback."
+0x47c0c0,TrickReactionJob::allocRef,high,Level_api_jobs.cpp:7186. 0x47c290 выделяет здесь 0x24 байт для 0x47ba80 и таблицы 0x4e5944.
+0x47c160,TrickReactionJob::allocActionRef,high,Level_api_jobs.cpp:7209. 0x47c320 выделяет здесь 0x24 байт с пятью аргументами для 0x47bca0.
+0x47c1e0,TrickReactionJob::allocChildRef,high,Level_api_jobs.cpp:7232. 0x47c3b0 выделяет здесь 0x24 байт для 0x47bc00 и таблицы 0x4e5944.
+0x47c290,makeTrickReactionJob,high,"Level_api_jobs.cpp:7255. NeighborPathProgram.h:585 и GameBuild.h:179: ветка React без действия, три параметра до 0x47ba80."
+0x47c320,makeTrickReactionJobWithAction,high,Level_api_jobs.cpp:7277. NeighborPathProgram.h:582–584 и GameBuild.h:180: React с действием и целью через 0x47c160.
+0x47c3b0,makeTrickReactionJobWithSequence,high,Level_api_jobs.cpp:7300. NeighborPathProgram.h:571–581 и GameBuild.h:181: React с последовательностью через 0x47c1e0.
+0x47c480,FunctionJobCallback::init,high,"Level_api_jobs.cpp:7353. 0x47c6c0 передаёт адрес функции, сохраняется в +4; 0x47c4a0 вызывает его."
+0x47c4a0,FunctionJobCallback::invoke,high,"Level_api_jobs.cpp:7362. Косвенный вызов указателя +4, который 0x47c480 устанавливает для 0x47c6c0."
+0x47c4f0,CallbackJob::init,high,"Level_api_jobs.cpp:7377. 0x47c5b0 передаёт callback, удерживаемый в +0xc; приоритет +8 = 2."
+0x47c550,CallbackJob::run,high,"Level_api_jobs.cpp:7392. Вызывает виртуальный метод +8 у ссылки +0xc из 0x47c4f0, устанавливает младший байт результата в 1."
+0x47c5b0,CallbackJob::allocRef,high,Level_api_jobs.cpp:7408. 0x47c640 и 0x47c6c0 вызывают общий аллокатор 0x14 байт; 0x47c4f0 и таблица 0x4e59b8.
+0x47c640,makeCallbackJob,high,Level_api_jobs.cpp:7430. NeighborPathProgram.h:348 и GameBuild.h:182: готовый объект callback передаётся в 0x47c5b0.
+0x47c6c0,makeFunctionCallbackJob,high,Level_api_jobs.cpp:7451. NeighborPathProgram.h:344 и GameBuild.h:183: оборачивает указатель через 0x47c480 в объект для 0x47c5b0.
+0x47c7b0,WalkStepJob::init,high,Level_api_jobs.cpp:7503. 0x47d030 передаёт точку +0xc/+0x10 и флаг +0x15; поля используются в 0x47cb50.
+0x47c7f0,getActorMotionClass,high,Level_api_jobs.cpp:7521. NeighborPathProgram.h:361 и GameBuild.h:184: индекс 0–3 из текущей анимации по семействам mg/ms.
+0x47ca40,WalkStepJob::clearRoomEntry,medium,Level_api_jobs.cpp:7583. При +0x16 вызывает 0x472120 с именем комнаты актёра. Обратная операция 0x47cb50: вставка и +0x16 = 1.
+0x47cb50,WalkStepJob::run,high,"Level_api_jobs.cpp:7631. NeighborPathProgram.h:217–223 и GameBuild.h:185: шаг к X/Y, анимация mg, позиция через 0x437550 и проверка прибытия."
+0x47d030,makeWalkStepJob,high,"Level_api_jobs.cpp:7828. 0x475c80 передаёт точку промежуточного или конечного шага в 0x47c7b0, результат ставит через 0x444d30."
 0x47d410,onBehavior_47d410,medium,"сравнивает: soap_on_floor, toi/groundsoap, stuffed_toilet"
 0x47e120,onBehavior_47e120,medium,"сравнивает: mum_smeared, dirty_microwave, soap_on_floor, toi/groundsoap, stuffed_toilet"
+0x47e4c0,TimedWaitJob::init,medium,"Level_api_jobs.cpp:8480. Путь 0x4772f0 → 0x47e520: остаток длительности в +0xc, флаг из +4 и приоритет из +8."
+0x47e520,makeTimedWaitJob,medium,Level_api_jobs.cpp:8502. 0x4772f0 создаёт вложенную задачу с остатком длительности вместо 0x47f660; 0x47e4c0 сохраняет поля.
+0x47f240,ProgressBarJob::init,high,"Level_helpers.cpp:19. Цепочка 0x47f660 → 0x47f2f0; длительность +0xc, счётчик +0x10, ссылка на цель +0x14."
+0x47f2f0,ProgressBarJob::allocRef,high,"Level_helpers.cpp:57. Фабрика 0x47f660 вызывает этот аллокатор: 0x1c байт, 0x47f240, таблица 0x4e5c3c."
+0x47f390,ProgressBarJob::postCompletion,high,Level_helpers.cpp:80. Шлёт сообщение 0x4e5c30 с целью из +0x14 и фиксированным значением 100; тот же формат в 0x47f4b0.
+0x47f4b0,ProgressBarJob::run,high,Level_helpers.cpp:137. Для STR_progressbar вычисляет точку через 0x445aa0 и процент из счётчика +0x10 и длительности +0xc.
+0x47f660,makeProgressBarJob,high,"Level_helpers.cpp:229. 0x4772f0 создаёт задачу при установленном +0x25 и наличии цели, передаёт три параметра в 0x47f2f0."
+0x47f764,throwInvalidStringPosition,high,Level_helpers.cpp:297. Диагностика invalid string position и безвозвратный вызов __CxxThrowException_8.
+0x47f7a4,throwStringTooLong,high,Level_helpers.cpp:312. Диагностика string too long и безвозвратный вызов __CxxThrowException_8.
+0x47f828,throwBadAllocation,high,Level_helpers.cpp:365. Ветка отказа operator_new 0x47f740; bad allocation и безвозвратный __CxxThrowException_8.

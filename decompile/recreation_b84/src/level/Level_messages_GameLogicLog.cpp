@@ -18,7 +18,7 @@ FUN_0043c040(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    puVar1 = FUN_0043bf00(this_00,param_1,param_2,param_3,param_4,param_5);
+    puVar1 = RefWorld::constructFromLevel(this_00,param_1,param_2,param_3,param_4,param_5);
   }
   *(undefined4 **)this = puVar1;
   if (puVar1 != (undefined4 *)0x0) {
@@ -41,7 +41,7 @@ FUN_0043c0d0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    puVar1 = FUN_0043bfd0(this_00,param_1,param_2,param_3,param_4,param_5);
+    puVar1 = RefWorld::constructFromReplay(this_00,param_1,param_2,param_3,param_4,param_5);
   }
   *(undefined4 **)this = puVar1;
   if (puVar1 != (undefined4 *)0x0) {
@@ -139,7 +139,7 @@ int __thiscall FUN_0043c2c0(void *this,void *param_1,undefined4 *param_2)
       }
       piVar2 = FUN_00418130(param_1,(int *)&local_18);
       local_4._0_1_ = 2;
-      FUN_00448950((void *)*piVar2,(int *)&local_1c);
+      Level::findCombination((void *)*piVar2,(int *)&local_1c);
       local_4._0_1_ = 4;
       if (local_18 != (int *)0x0) {
         (**(code **)(*local_18 + 4))();

@@ -1,0 +1,17 @@
+# Advance the reconstructed Peep script into its sofa branch.
+script step
+# First request deliberately waits for a host observation.
+script step
+lir/sofa variant lir/sofa_fartbag
+script step
+# Example host confirmation after applying the deferred replacement.
+lir/sofa variant lir/sofa
+script step
+script step
+script step
+script step
+script step
+script step
+script step
+kit/binoculars_glue present
+script step

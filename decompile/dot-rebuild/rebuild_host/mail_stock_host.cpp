@@ -1,0 +1,287 @@
+#include "mail_stock_host.hpp"
+
+namespace nfh::rebuild {
+namespace jt=door_timing;
+namespace nm=b84::motion;
+namespace {
+std::string text(const bnd::Bytes& bytes){return {bytes.begin(),bytes.end()};}
+class Continuation final:public jt::ActorJob {
+public:
+    using Body=std::function<jt::Step(jt::ActorJobQueue&,jt::TimingHost&)>;
+    explicit Continuation(Body body,std::uint8_t flags=0):ActorJob({flags,2}),body_(std::move(body)){}
+    jt::Step run(jt::ActorJobQueue& q,jt::TimingHost& h) override {return body_(q,h);}
+private: Body body_;
+};
+}
+
+std::unique_ptr<MailStockHost> MailStockHost::bind(const HostSession& session,LiveDoors& doors,
+        mtick::WorldTick& world,Audio audio,Animation visuals,b84::rebuild::ReactionScorer* campaignScorer){
+    if(!session.active() || session.activeId()!="level_mail")return {};
+    try {
+        const auto& arc=session.levelData();
+        auto profile=mail::Profile::bind(arc);
+        auto mover=nm::ClassicStockMover::bind(arc,"level_mail");
+        if(!profile || !mover)return {};
+        const auto generic=nfh84::assets::parseObjectsXml(text(arc.read("generic/objects.xml")));
+        const auto local=nfh84::assets::parseObjectsXml(text(arc.read("level_mail/objects.xml")));
+        auto records=ClassicSceneRegistry::build(profile->layout(),generic,local);
+        if(!records || !records->find("neighbor") || !records->find("neighbor")->active)return {};
+        return std::unique_ptr<MailStockHost>(new MailStockHost(std::move(*profile),std::move(*mover),std::move(*records),
+            doors,world,std::move(audio),std::move(visuals),campaignScorer));
+    } catch(const std::exception&) {return {};}
+}
+mtick::WorldTick::ActorRef MailStockHost::schedule(){
+    if(!script_.expired())return {};
+    auto character=std::make_shared<mtick::TickActor>(actorId());
+    auto script=std::make_shared<mail::StockScript>(profile_,actorId(),*this,scorer());
+    script_=script;
+    character->jobs.push(std::move(script));
+    return character;
+}
+jt::Name MailStockHost::name(Id id) const {
+    const auto* r=records_.get(id);
+    return r?PeepSceneRecords::toName(r->name):jt::Name{};
+}
+jt::Name MailStockHost::animation(Id id) const {
+    if(id==actorId())return actor_.snapshot().animation;
+    const auto* r=records_.get(id);return r?r->animation:jt::Name{};
+}
+void MailStockHost::setAnimation(Id id,const jt::Name& pose){
+    if(id==actorId())(void)actor_.setScheduledPose(pose);
+    else records_.setPose(id,pose);
+}
+MailStockHost::Observation MailStockHost::observation() const {
+    const auto script=script_.lock();
+    return {actor_.snapshot(),script?script->state():nfh84::episodes::Mail{},
+            script?script->fault():mail::Fault::actorLost,scorer().score().progress,scorer().distinctCount()};
+}
+std::vector<PeepSceneRecords::Record> MailStockHost::drawRecords() const {
+    auto all=records_.snapshot();
+    const auto at=actor_.snapshot();
+    for(auto& record:all)if(record.id==actorId()){
+        record.room=at.room;record.point=at.position;record.animation=at.animation;
+    }
+    return all;
+}
+std::uint64_t MailStockHost::generation(std::string_view name) const noexcept {
+    const auto* r=records_.find(name);return r?r->incarnation:0;
+}
+const PeepSceneRecords::Record* MailStockHost::live(mail::Identity identity,bool active) const noexcept {
+    const auto* r=records_.get(identity.id);
+    return r && r->incarnation==identity.incarnation && (!active || r->active)?r:nullptr;
+}
+std::optional<mail::Record> MailStockHost::observe(std::string_view key) const {
+    const auto* e=records_.find(key);return e?std::optional{mail::Record{{e->id,e->incarnation},e->active}}:std::nullopt;
+}
+std::optional<mail::Motion> MailStockHost::motionFor(Id actor,mail::SharedTrick kind,mail::Identity variant) const {
+    const auto& spec=mail::descriptor(kind);
+    const auto person=observe("neighbor");
+    const auto* object=live(variant,true);
+    if(actor!=actorId() || !person || !person->active || !object || object->name!=spec.variant ||
+       object->room!=spec.room || !object->incarnation)return {};
+    const auto at=actor_.snapshot();
+    const auto item=target(*object);
+    const auto reach=item?actor_.liveContact(*item):std::nullopt;
+    if(!at.room || !reach)return {};
+    // Both profile-verified variants start absent and enter the registry only
+    // as ordinary object replacements. Neither has a 0x4 source or a flag
+    // mutation in this install/clean path. This is not a default for actors.
+    return mail::Motion{person->identity,variant,*at.room,reach->room,{at.position.x,at.position.y},
+                        {reach->contact.x,reach->contact.y},false,static_cast<std::uint32_t>(at.mode),
+                        at.animation.value_or(u"")};
+}
+std::optional<nm::StockNeighborGoal> MailStockHost::behaviorGoal(const mail::BehaviorMove& move) const {
+    const auto* object=live(move.target,true);
+    if(used_ || move.actor!=actorId() || !object || object->name!=move.targetName ||
+       (object->name!=mail::descriptor(mail::SharedTrick::mum).variant &&
+        object->name!=mail::descriptor(mail::SharedTrick::microwave).variant) ||
+       object->room!=move.room || actor_.snapshot().room!=move.room)return {};
+    const auto item=target(*object);
+    if(!item)return {};
+    std::optional<nm::StockNeighborGoal> result;
+    if(move.kind==mail::MoveKind::objectX)result=actor_.goToObjectX(*item);
+    else if(move.kind==mail::MoveKind::fullContact){
+        const auto reach=actor_.liveContact(*item);
+        if(reach)result=nm::StockNeighborGoal{reach->room,reach->contact};
+    }
+    if(!result || result->contact!=b84::routing::Point{move.destination.x,move.destination.y})return {};
+    return result;
+}
+MailStockHost::Job MailStockHost::makeBehaviorMove(const mail::BehaviorMove& move){
+    auto goal=behaviorGoal(move);
+    return goal?actor_.makeApproach(std::move(*goal),actorId()):Job{};
+}
+bool MailStockHost::arrived(const mail::BehaviorMove& move) const {
+    const auto at=actor_.snapshot();
+    const auto goal=behaviorGoal(move);
+    return goal && at.position==goal->contact && at.phase==nm::StockNeighborPhase::arrived &&
+           at.failure==nm::StockNeighborFailure::none;
+}
+void MailStockHost::pollBehaviors(){
+    if(!world_.updates_enabled())return;
+    const auto actor=world_.find_actor(actorId());
+    const auto script=script_.lock();
+    if(!actor || !script || script->fault()!=mail::Fault::none)return;
+    // Spatial hit consumes the once rule before dispatch. A blocked interrupt
+    // is retried as a pending message, without sampling distance a second time.
+    mum_.poll(actorId(),*this);
+    microwave_.poll(actorId(),*this);
+    auto& q=actor->jobs;
+    for(auto* rule:{&mum_,&microwave_}){
+        if(rule->status()!=mail::TriggerStatus::pending)continue;
+        if(used_)return; // preserve the actual mailbox Leave, even after a swap
+        const auto state=script->state();
+        const auto at=actor_.snapshot();
+        const bool bare=q.size()==1 && q.has_interruptible_prefix(script,0);
+        const bool route=((state.resume<=1 && state.state==2) || (state.resume==3 && state.state==4) ||
+                          (state.resume==5 && state.state==6) || (state.resume==7 && state.state==8));
+        // The two identities are the exact guarded Approach and the walk it
+        // submitted, not arbitrary jobs with flag 1. Never drop a door lease,
+        // Enter/Leave, timed use, sequence, or child of another behavior.
+        const bool walking=route && at.phase==nm::StockNeighborPhase::walking &&
+            at.failure==nm::StockNeighborFailure::none &&
+            at.mode==(state.resume==7?nm::MoveMode::mr:nm::MoveMode::normal) &&
+            q.size()==3 && q.head()==walkLeaf_.lock() && q.has_interruptible_prefix(approachOwner_.lock(),1) &&
+            q.has_interruptible_prefix(script,2);
+        if(!bare && !walking)return;
+        auto ready=rule->prepare(actorId(),*this,scorer());
+        if(!ready || (walking && (!actor_.interruptLocalWalk(q.head()) ||
+                                  !q.discard_interruptible_prefix(script,2))))return;
+        auto job=rule->accept(std::move(*ready));
+        if(!job)return;
+        script->resumeForSharedBehavior();
+        q.push(std::move(job));
+        return;
+    }
+}
+std::optional<nm::ClassicStockTarget> MailStockHost::target(const Record& entry){
+    if(!entry.room || !entry.point)return std::nullopt;
+    return nm::ClassicStockTarget{entry.name,*entry.room,*entry.point};
+}
+MailStockHost::Job MailStockHost::approach(nm::StockNeighborGoal goal){
+    return actor_.makeApproach(std::move(goal),actorId(),[this](auto door,auto room){return doors_.flags(door,room);},
+        [this](const nm::AuthoredDoorLeg& edge,Id actor)->std::optional<nm::NeighborDoorLease>{
+            const auto* a=records_.find(edge.departure.name),*b=records_.find(edge.arrival.name);
+            if(!a || !b || !doors_.reserve(a->name,b->name,actor))return std::nullopt;
+            auto release=[this,a,b,actor](void*){(void)doors_.release(a->name,b->name,actor);};
+            return nm::NeighborDoorLease{a->id,b->id,std::shared_ptr<void>(this,std::move(release))};
+        });
+}
+MailStockHost::Job MailStockHost::makeApproach(const mail::ContactRequest& req){
+    const auto* record=live(req.marker,false);
+    const auto initial=record?target(*record):std::nullopt;
+    if(req.actor!=actorId() || !initial || initial->name!=req.retainedTarget || !actor_.liveContact(*initial))return {};
+    return std::make_shared<Continuation>([this,request=req,step=0u](jt::ActorJobQueue& q,jt::TimingHost& h)mutable{
+        if(step==0 && used_) {
+            const auto* previous=live(*used_,false);
+            const auto from=previous?target(*previous):std::nullopt;
+            const auto* action=previous?profile_.action(previous->name,"leave","neighbor"):nullptr;
+            auto leave=action?timedUse(*used_,*action,false):nullptr;
+            if(!from || !leave || !actor_.applyLeave(*from))return jt::Step::complete;
+            used_.reset();step=1;
+            q.queue_and_run_immediately(std::move(leave),h);
+            return jt::Step::running;
+        }
+        if(step<2) {
+            const auto* marker=live(request.marker,false);
+            const auto now=marker?target(*marker):std::nullopt;
+            const auto contact=now?actor_.liveContact(*now):std::nullopt;
+            if(!contact || used_)return jt::Step::complete;
+            auto walk=approach({contact->room,contact->contact});
+            if(!walk)return jt::Step::complete;
+            approachOwner_=q.head();
+            walkLeaf_=walk;
+            step=2;q.push(std::move(walk));return jt::Step::running;
+        }
+        return jt::Step::complete;
+    },req.flags);
+}
+bool MailStockHost::atContact(const mail::ContactRequest& req) const {
+    const auto* record=live(req.marker,false);
+    const auto point=record?target(*record):std::nullopt;
+    const auto contact=point?actor_.liveContact(*point):std::nullopt;
+    const auto at=actor_.snapshot();
+    return req.actor==actorId() && contact && record->name==req.retainedTarget && at.room==contact->room &&
+           at.position==contact->contact && at.phase==nm::StockNeighborPhase::arrived &&
+           at.failure==nm::StockNeighborFailure::none;
+}
+std::shared_ptr<jt::UseTimingJob> MailStockHost::timedUse(mail::Identity id,const mail::TimedAction& a,bool active){
+    const auto* e=live(id,active);
+    if(!e || e->name!=a.target || a.definition.actor!="neighbor")return {};
+    const auto action=bindQuietAction(a.definition,id.id,a.logicDelay<0?std::nullopt:std::optional{a.logicDelay});
+    if(!action)return {};
+    const jt::ResolvedUsePhase inputs{{*action},std::nullopt};
+    return std::make_shared<jt::UseTimingJob>(actorId(),0,false,jt::JobTraits{1,2},[inputs](bool){return inputs;});
+}
+std::shared_ptr<jt::UseTimingJob> MailStockHost::makeUse(const mail::UseRequest& req){
+    return req.actor==actorId()?timedUse(req.target,req.action,true):nullptr;
+}
+MailStockHost::Job MailStockHost::makeEnter(const mail::UseRequest& req){
+    if(req.actor!=actorId() || req.action.definition.name!="enter" ||
+       (req.action.target!="anc/mailbox" && req.action.target!="anc/mailbox_trap"))return {};
+    auto use=makeUse(req);
+    if(!use)return {};
+    return std::make_shared<Continuation>([this,id=req.target,use=std::move(use),started=false](jt::ActorJobQueue& q,jt::TimingHost& h)mutable{
+        if(started)return jt::Step::complete;
+        const auto* found=live(id,true);
+        const auto selected=found?target(*found):std::nullopt;
+        const auto marker=actor_.authoredContact("anc/mailbox");
+        if(used_ || !selected || !marker || !actor_.canEnter(*marker,*selected))return jt::Step::complete;
+        used_=id;started=true;
+        q.queue_and_run_immediately(std::move(use),h);
+        return jt::Step::running;
+    });
+}
+bool MailStockHost::entered(const mail::UseRequest& req) const {
+    return req.actor==actorId() && used_==req.target && live(req.target,true);
+}
+bool MailStockHost::restore(const mail::RestoreRequest& req){
+    const auto* old=live(req.replaced,true),*next=live(req.ordinary,false);
+    const auto& recipes=profile_.supportedRecipes();
+    if(std::none_of(recipes.begin(),recipes.end(),[&](const auto& r){
+        return r.product==req.outgoing && r.source==req.incoming;
+    }))return false;
+    if(req.actor!=actorId() || !old || !next || old->name!=req.outgoing || next->name!=req.incoming || req.layer!=1 ||
+       old->room!=next->room ||
+       !records_.replace(old->id,old->incarnation,next->id,next->incarnation,std::nullopt,req.layer,u"ms"))return false;
+    if(visuals_)visuals_({PeepSceneRecords::toName(req.incoming),u"ms",0});
+    return true;
+}
+bool MailStockHost::setMotionMode(Id id,std::uint32_t mode){return id==actorId() && actor_.setNativeMotionMode(mode);}
+bool MailStockHost::setContext80ToOne(Id id){if(id!=actorId())return false;context80_=true;return true;}
+std::optional<mail::Combo> MailStockHost::combo() const {
+    return mail::Combo{world_.timers().combo_remaining!=0,profile_.layout().angryTime};
+}
+void MailStockHost::emit(const mail::Notice& e){
+    if(e.kind==mail::NoticeKind::extendCombo){
+        auto& timer=world_.timers();
+        timer.combo_remaining=std::max(timer.combo_remaining,e.numeric);
+        timer.combo_baseline=profile_.layout().angryTime;
+        timer.combo_pause=60;
+        timer.combo_flag=e.comboWasActive?1:0;
+    }
+    if(audio_ && e.kind==mail::NoticeKind::eventSfx)audio_(e.numeric,{});
+    if(audio_ && e.kind==mail::NoticeKind::musicCue)audio_(std::nullopt,e.name);
+}
+bool MailStockHost::canInstall(const mail::Recipe& recipe,std::string_view room) const noexcept {
+    const auto* canonical=profile_.recipe(recipe.source,recipe.ingredient);
+    if(!canonical || recipe.product!=canonical->product || recipe.room!=canonical->room ||
+       recipe.container!=canonical->container || recipe.authoredProductLayer!=canonical->authoredProductLayer ||
+       recipe.quota!=canonical->quota || recipe.evaluation!=canonical->evaluation)return false;
+    const auto* before=records_.find(recipe.source),*after=records_.find(recipe.product);
+    return room==recipe.room && before && before->active && before->room==room && before->point &&
+           after && !after->active && after->incarnation!=std::numeric_limits<std::uint64_t>::max();
+}
+bool MailStockHost::install(const mail::Recipe& recipe,std::string_view room){
+    if(!canInstall(recipe,room))return false;
+    const auto* before=records_.find(recipe.source),*after=records_.find(recipe.product);
+    // Loader 0x10009f8d..0x10009ffa: layer defaults to 1 (Mail's only
+    // explicit value is microwave=2). World 0x44a243 -> 0x43ab40 always
+    // starts ms at frame zero; these four recipes have no animation override.
+    const auto layer=recipe.authoredProductLayer.value_or(1);
+    if(!records_.replace(before->id,before->incarnation,after->id,after->incarnation,before->point,
+                         layer,u"ms"))return false;
+    if(visuals_)visuals_({PeepSceneRecords::toName(recipe.product),u"ms",0});
+    return true;
+}
+}

@@ -4,8 +4,8 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x45f670  FUN_0045f670  (47 байт)
-void __thiscall FUN_0045f670(void *this,int *param_1)
+// ===== 0x45f670  RefSlot::assignRetaining  (47 байт)  [high: Level_Barbecue.cpp:7. для нового указателя вызывает слот +0; для старого слот +4; затем заменяет значение; вызовы из 0x439fe0 и 0x470860]
+void __thiscall RefSlot::assignRetaining(void *this,int *param_1)
 
 {
   if ((undefined4 *)*param_1 != (undefined4 *)0x0) {
@@ -50,8 +50,8 @@ undefined4 * __thiscall FUN_0045f6b0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x45f730  FUN_0045f730  (39 байт)
-void __fastcall FUN_0045f730(undefined4 *param_1)
+// ===== 0x45f730  Level_Barbecue::initFields  (39 байт)  [high: Level_Barbecue.cpp:53. 0x461700 create_Level_Barbecue: new(0x24) → инициализация с PTR_LAB_004e378c → PTR_FUN_004e37a4]
+void __fastcall Level_Barbecue::initFields(undefined4 *param_1)
 
 {
   *(undefined1 *)(param_1 + 1) = 0;
@@ -66,9 +66,9 @@ void __fastcall FUN_0045f730(undefined4 *param_1)
   return;
 }
 
-// ===== 0x45f760  FUN_0045f760  (479 байт)
+// ===== 0x45f760  Level_Barbecue::handleTrigger  (479 байт)  [medium: Level_Barbecue.cpp:69. 0x47d370 → STR_alarm → 0x462c50 → 0x45c600(21/21); группа Barbecue по адресам; строка ошибки указывает Fitness]
 void __thiscall
-FUN_0045f760(void *this,void *param_1,void *param_2,undefined4 *param_3,int *param_4,int *param_5)
+Level_Barbecue::handleTrigger(void *this,void *param_1,void *param_2,undefined4 *param_3,int *param_4,int *param_5)
 
 {
   bool bVar1;
@@ -94,14 +94,14 @@ FUN_0045f760(void *this,void *param_1,void *param_2,undefined4 *param_3,int *par
     piVar3 = param_4;
     piVar2 = FUN_00418130(param_1,(int *)&local_24);
     local_4._0_1_ = 9;
-    FUN_00448bf0((void *)*piVar2,&param_5,piVar3);
+    Level::findGLObject((void *)*piVar2,&param_5,piVar3);
     local_4._0_1_ = 0xb;
     if (local_24 != (int *)0x0) {
       (**(code **)(*local_24 + 4))();
     }
     local_24 = (int *)0x0;
     FUN_00422c40(param_5 != (int *)0x0,"Level_Fitness::handleTrigger : Object not found");
-    piVar3 = FUN_00444b00(param_5,(int *)&local_18);
+    piVar3 = GLObject::getRoom(param_5,(int *)&local_18);
     local_4._0_1_ = 0xc;
     piVar3 = FUN_00418130((void *)*piVar3,(int *)&piStack_1c);
     local_4._0_1_ = 0xd;
@@ -144,9 +144,9 @@ FUN_0045f760(void *this,void *param_1,void *param_2,undefined4 *param_3,int *par
         (**(code **)(**(int **)((int)this + 0x18) + 4))();
       }
       *(int **)((int)this + 0x18) = piVar3;
-      iVar5 = FUN_00462c50((int)this);
+      iVar5 = AlarmState::isActiveFitnessBarbecue((int)this);
       if ((char)iVar5 == '\0') {
-        FUN_0045c600(this_00,0x15,0x15,*(undefined4 *)((int)this + 0x14));
+        ScriptState::setStateResumeAndAux(this_00,0x15,0x15,*(undefined4 *)((int)this + 0x14));
       }
     }
   }
@@ -156,8 +156,8 @@ FUN_0045f760(void *this,void *param_1,void *param_2,undefined4 *param_3,int *par
   return;
 }
 
-// ===== 0x45f940  FUN_0045f940  (124 байт)
-uint __thiscall FUN_0045f940(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
+// ===== 0x45f940  Level_Barbecue::acceptAlarmTrigger  (124 байт)  [medium: Level_Barbecue.cpp:159. AL = 0 только для STR_alarm при 0x462c50(this) != 0 по младшему байту; иначе AL = 1; класс по окружению]
+uint __thiscall Level_Barbecue::acceptAlarmTrigger(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
 
 {
   bool bVar1;
@@ -167,7 +167,7 @@ uint __thiscall FUN_0045f940(void *this,undefined4 param_1,undefined4 param_2,un
   bVar1 = wstring_equals(param_3,STR_alarm);
   uVar2 = CONCAT31(extraout_var,bVar1);
   if (bVar1) {
-    uVar2 = FUN_00462c50((int)this);
+    uVar2 = AlarmState::isActiveFitnessBarbecue((int)this);
     if ((char)uVar2 != '\0') {
       return uVar2 & 0xffffff00;
     }
@@ -284,7 +284,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     local_128 = &stack0xfffffeb4;
     FUN_00479c70(param_1,param_2,STR_kit_meatbowl,STR_take);
     local_128 = &stack0xfffffebc;
-    bVar2 = FUN_0047ac20(param_1,STR_bal_barbecue,STR_empty);
+    bVar2 = objHasAnim(param_1,STR_bal_barbecue,STR_empty);
     iVar10 = 1;
     if (bVar2) {
       iVar7 = 3;
@@ -322,41 +322,41 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     iVar7 = 6;
     break;
   case (int *)0x6:
-    piVar6 = FUN_00476770(&local_6c);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_6c);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_6c);
     local_128 = &stack0xfffffebc;
     uVar3 = FUN_0047a130(param_1,STR_bal_beer,STR_bal_fuelbeer);
     if ((char)uVar3 == '\0') {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_8c,STR_bal_beer,STR_take);
+      puVar4 = makeUseJob(&local_8c,STR_bal_beer,STR_take);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
       _local_4 = CONCAT31(uStack_3,8);
-      FUN_004766e0(local_120,(int *)*puVar4);
+      SequenceJob::append(local_120,(int *)*puVar4);
       piVar5 = &local_8c;
     }
     else {
       *(undefined1 *)((int)this + 0x1c) = 1;
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_54,STR_bal_fuelbeer,STR_take);
+      puVar4 = makeUseJob(&local_54,STR_bal_fuelbeer,STR_take);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*puVar4);
+      SequenceJob::append(local_120,(int *)*puVar4);
       FUN_0044bb80(&local_54);
       piVar5 = FUN_00451de0(&local_10,&STR_bal_fuelbeer,&STR_bal_beer);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_10);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_10c);
+      piVar5 = makeCallbackJob(&local_10c);
       local_128 = &stack0xfffffec4;
       _local_4 = CONCAT31(uStack_3,7);
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       piVar5 = &local_10c;
     }
     FUN_0044bb80(piVar5);
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 5;
     iVar7 = 7;
@@ -373,18 +373,18 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x8:
     uStack_3 = uVar1;
-    piVar6 = FUN_00476770(&local_104);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_104);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_104);
     if (*(char *)((int)this + 0x1c) == '\0') {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_44,STR_bal_barbecue,STR_pour_beer);
+      puVar4 = makeUseJob(&local_44,STR_bal_barbecue,STR_pour_beer);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*puVar4);
+      SequenceJob::append(local_120,(int *)*puVar4);
       FUN_0044bb80(&local_44);
       local_128 = &stack0xfffffebc;
-      FUN_00444d30(param_2,piVar6,param_1,'\0');
+      Actor::queueJob(param_2,piVar6,param_1,'\0');
       iVar10 = 7;
       if (*(char *)((int)this + 0x1d) == '\0') {
         iVar7 = 0xb;
@@ -396,43 +396,43 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
       }
     }
     else {
-      piVar5 = FUN_0047c6c0(&local_4c,FUN_0047b350);
+      piVar5 = makeFunctionCallbackJob(&local_4c,FUN_0047b350);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*piVar5);
+      SequenceJob::append(local_120,(int *)*piVar5);
       FUN_0044bb80(&local_4c);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_fc,STR_bal_barbecue,STR_pour_fuel);
+      puVar4 = makeUseJob(&local_fc,STR_bal_barbecue,STR_pour_fuel);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_fc);
       piVar5 = FUN_00451de0(&local_84,&STR_bal_barbecue,&STR_bal_barbecue_burn);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_84);
       local_128 = &stack0xfffffec4;
-      FUN_0047c640(&local_2c);
+      makeCallbackJob(&local_2c);
       local_128 = &stack0xfffffeb8;
-      piVar5 = FUN_0047c3b0(&local_f4);
+      piVar5 = makeTrickReactionJobWithSequence(&local_f4);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_f4);
       FUN_0044bb80(&local_2c);
       local_118 = (int *)0x2;
       piVar5 = FUN_0045f6b0(&local_ec,&local_118);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_ec);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_7c);
+      piVar5 = makeCallbackJob(&local_7c);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_7c);
       local_128 = &stack0xfffffec0;
-      piVar5 = FUN_0044ac80(&local_e4);
+      piVar5 = create_ApproachJob(&local_e4);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_e4);
       local_128 = &stack0xfffffebc;
-      FUN_00444d30(param_2,piVar6,param_1,'\0');
+      Actor::queueJob(param_2,piVar6,param_1,'\0');
       iVar8 = *(int *)((int)this + 0xc);
       iVar10 = 7;
       *(undefined1 *)((int)this + 0x1c) = 0;
@@ -444,125 +444,125 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     local_128 = &stack0xfffffebc;
     uStack_3 = uVar1;
     FUN_0047a0b0((int *)&local_118,param_1,STR_bed_extinguisher);
-    piVar6 = FUN_00476770(&local_dc);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_dc);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_dc);
     local_128 = &stack0xfffffeb8;
-    puVar4 = FUN_00477f60(&local_74,local_118,STR_take);
+    puVar4 = makeUseJob(&local_74,local_118,STR_take);
     piVar6 = local_120;
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(local_120,(int *)*puVar4);
+    SequenceJob::append(local_120,(int *)*puVar4);
     FUN_0044bb80(&local_74);
     piVar5 = FUN_00451e80(&local_d4,&local_118);
-    FUN_0045f670(&local_124,piVar5);
+    RefSlot::assignRetaining(&local_124,piVar5);
     FUN_0044bb80(&local_d4);
     local_128 = &stack0xfffffec4;
-    piVar5 = FUN_0047c640(&local_1c);
+    piVar5 = makeCallbackJob(&local_1c);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_1c);
     local_128 = &stack0xfffffec0;
-    piVar5 = FUN_0044ac80(&local_cc);
+    piVar5 = create_ApproachJob(&local_cc);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_cc);
     local_128 = (undefined1 *)0x0;
     piVar5 = FUN_0045f6b0(&local_c4,&local_128);
-    FUN_0045f670(&local_124,piVar5);
+    RefSlot::assignRetaining(&local_124,piVar5);
     FUN_0044bb80(&local_c4);
     local_128 = &stack0xfffffec4;
-    piVar5 = FUN_0047c640(&local_3c);
+    piVar5 = makeCallbackJob(&local_3c);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_3c);
     local_128 = &stack0xfffffec0;
     bVar2 = wstring_equals(local_118,STR_bed_extinguisher_knotted);
     if (bVar2) {
-      piVar5 = FUN_0047c6c0(&local_bc,FUN_0047b350);
+      piVar5 = makeFunctionCallbackJob(&local_bc,FUN_0047b350);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_bc);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_64,STR_bal_barbecue_burn,STR_extinguish_explo);
+      puVar4 = makeUseJob(&local_64,STR_bal_barbecue_burn,STR_extinguish_explo);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_64);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_b4,STR_bal_barbecue_burn,STR_repair_extinguisher);
+      puVar4 = makeUseJob(&local_b4,STR_bal_barbecue_burn,STR_repair_extinguisher);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_b4);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_24,STR_bal_barbecue_burn,STR_extinguish);
+      puVar4 = makeUseJob(&local_24,STR_bal_barbecue_burn,STR_extinguish);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_24);
       piVar5 = FUN_00457610(&local_ac,&STR_bal_barbecue_burn,&STR_extinguished);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_ac);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_5c);
+      piVar5 = makeCallbackJob(&local_5c);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_5c);
       local_128 = &stack0xfffffebc;
-      piVar5 = FUN_0047c290(&local_a4);
+      piVar5 = makeTrickReactionJob(&local_a4);
       local_128 = &stack0xfffffec4;
       _local_4 = CONCAT31(uStack_3,0x21);
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       piVar5 = &local_a4;
     }
     else {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_34,STR_bal_barbecue_burn,STR_extinguish);
+      puVar4 = makeUseJob(&local_34,STR_bal_barbecue_burn,STR_extinguish);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_34);
       piVar5 = FUN_00457610(&local_9c,&STR_bal_barbecue_burn,&STR_extinguished);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_9c);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_114);
+      piVar5 = makeCallbackJob(&local_114);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_114);
       piVar5 = FUN_00413f70(&local_14,L"shout0_medium");
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_94,STR_neighbor,(undefined4 *)*piVar5);
+      puVar4 = makeUseJob(&local_94,STR_neighbor,(undefined4 *)*piVar5);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_94);
       FUN_0044bb80(&local_14);
-      piVar5 = FUN_0047c6c0(&local_110,FUN_0047bc90);
+      piVar5 = makeFunctionCallbackJob(&local_110,markLevelModeDirty);
       local_128 = &stack0xfffffec4;
       _local_4 = CONCAT31(uStack_3,0x27);
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       piVar5 = &local_110;
     }
     FUN_0044bb80(piVar5);
     local_128 = &stack0xfffffeb8;
-    puVar4 = FUN_00477f60(&local_108,STR_bal_barbecue_burn,STR_repair);
+    puVar4 = makeUseJob(&local_108,STR_bal_barbecue_burn,STR_repair);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*puVar4);
+    SequenceJob::append(piVar6,(int *)*puVar4);
     FUN_0044bb80(&local_108);
     piVar5 = FUN_00451de0(&local_100,&STR_bal_barbecue_burn,&STR_bal_barbecue);
-    FUN_0045f670(&local_124,piVar5);
+    RefSlot::assignRetaining(&local_124,piVar5);
     FUN_0044bb80(&local_100);
     local_128 = &stack0xfffffec4;
-    piVar5 = FUN_0047c640(&local_f8);
+    piVar5 = makeCallbackJob(&local_f8);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_f8);
     piVar5 = FUN_00457610(&local_f0,&STR_bal_barbecue,&STR_empty);
-    FUN_0045f670(&local_124,piVar5);
+    RefSlot::assignRetaining(&local_124,piVar5);
     FUN_0044bb80(&local_f0);
     local_128 = &stack0xfffffec4;
-    piVar5 = FUN_0047c640(&local_e8);
+    piVar5 = makeCallbackJob(&local_e8);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_e8);
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     if (*(char *)((int)this + 0x1d) == '\0') {
       uVar3 = *(undefined4 *)((int)this + 0xc);
       iVar8 = 0xb;
@@ -571,7 +571,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
       uVar3 = *(undefined4 *)((int)this + 0xc);
       iVar8 = 10;
     }
-    FUN_0045c600(this,iVar8,uVar3,7);
+    ScriptState::setStateResumeAndAux(this,iVar8,uVar3,7);
     piVar5 = (int *)FUN_0044bb80((int *)&local_118);
     goto switchD_0045fa0c_caseD_12;
   case (int *)0xa:
@@ -595,52 +595,52 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xc:
     uStack_3 = uVar1;
-    piVar6 = FUN_00476770(&local_e0);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_e0);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_e0);
     local_128 = &stack0xfffffebc;
     uVar3 = FUN_0047a130(param_1,STR_bal_spray,STR_bal_growspray);
     if ((char)uVar3 == '\0') {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_a8,STR_bal_spray,STR_spray);
+      puVar4 = makeUseJob(&local_a8,STR_bal_spray,STR_spray);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*puVar4);
+      SequenceJob::append(local_120,(int *)*puVar4);
       FUN_0044bb80(&local_a8);
     }
     else {
-      piVar5 = FUN_0047c6c0(&local_d8,FUN_0047b350);
+      piVar5 = makeFunctionCallbackJob(&local_d8,FUN_0047b350);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*piVar5);
+      SequenceJob::append(local_120,(int *)*piVar5);
       FUN_0044bb80(&local_d8);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_d0,STR_bal_growspray,STR_growspray);
+      puVar4 = makeUseJob(&local_d0,STR_bal_growspray,STR_growspray);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_d0);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_c8,STR_bal_plant,STR_grow);
+      puVar4 = makeUseJob(&local_c8,STR_bal_plant,STR_grow);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_c8);
       local_128 = &stack0xfffffeb4;
-      piVar5 = FUN_0047c320(&local_c0);
+      piVar5 = makeTrickReactionJobWithAction(&local_c0);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_c0);
       piVar5 = FUN_00451de0(&local_b8,&STR_bal_plant,&STR_bal_plant_dead);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_b8);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_b0);
+      piVar5 = makeCallbackJob(&local_b0);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_b0);
       *(undefined1 *)((int)this + 0x1d) = 1;
     }
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xb;
     iVar7 = 0xd;
@@ -657,26 +657,26 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xe:
     uStack_3 = uVar1;
-    piVar6 = FUN_00476770(&local_a0);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_a0);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_a0);
     local_128 = &stack0xfffffebc;
-    bVar2 = FUN_0047ac20(param_1,STR_bal_barbecue,STR_empty);
+    bVar2 = objHasAnim(param_1,STR_bal_barbecue,STR_empty);
     piVar6 = local_120;
     if (!bVar2) {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_98,STR_bal_barbecue,STR_take);
+      puVar4 = makeUseJob(&local_98,STR_bal_barbecue,STR_take);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_98);
     }
     local_128 = &stack0xfffffeb8;
-    puVar4 = FUN_00477f60(&local_90,STR_bal_barbecue,STR_give);
+    puVar4 = makeUseJob(&local_90,STR_bal_barbecue,STR_give);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*puVar4);
+    SequenceJob::append(piVar6,(int *)*puVar4);
     FUN_0044bb80(&local_90);
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xd;
     iVar7 = 0xf;
@@ -702,58 +702,58 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x11:
     uStack_3 = uVar1;
-    piVar6 = FUN_00476770(&local_88);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_88);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_88);
     local_128 = &stack0xfffffebc;
     uVar3 = FUN_0047a130(param_1,STR_lir_chair,STR_lir_chair_pins);
     piVar6 = local_120;
     if ((char)uVar3 != '\0') {
-      piVar5 = FUN_0047c6c0(&local_80,FUN_0047b350);
+      piVar5 = makeFunctionCallbackJob(&local_80,FUN_0047b350);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_80);
       local_128 = &stack0xfffffec0;
-      piVar5 = FUN_00473e20(&local_78);
+      piVar5 = makeEnterJob(&local_78);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_78);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_70,STR_lir_table,STR_cry);
+      puVar4 = makeUseJob(&local_70,STR_lir_table,STR_cry);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_70);
       local_128 = &stack0xfffffebc;
-      piVar5 = FUN_0047c290(&local_68);
+      piVar5 = makeTrickReactionJob(&local_68);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_68);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_60,STR_lir_table,STR_repair);
+      puVar4 = makeUseJob(&local_60,STR_lir_table,STR_repair);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_60);
       piVar5 = FUN_00451de0(&local_58,&STR_lir_chair_pins,&STR_lir_chair);
-      FUN_0045f670(&local_124,piVar5);
+      RefSlot::assignRetaining(&local_124,piVar5);
       FUN_0044bb80(&local_58);
       local_128 = &stack0xfffffec4;
-      piVar5 = FUN_0047c640(&local_50);
+      piVar5 = makeCallbackJob(&local_50);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_50);
     }
     local_128 = &stack0xfffffec0;
-    piVar5 = FUN_00473e20(&local_48);
+    piVar5 = makeEnterJob(&local_48);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*piVar5);
+    SequenceJob::append(piVar6,(int *)*piVar5);
     FUN_0044bb80(&local_48);
     local_128 = &stack0xfffffeb8;
-    puVar4 = FUN_00477f60(&local_40,STR_lir_table,STR_eat);
+    puVar4 = makeUseJob(&local_40,STR_lir_table,STR_eat);
     local_128 = &stack0xfffffec4;
-    FUN_004766e0(piVar6,(int *)*puVar4);
+    SequenceJob::append(piVar6,(int *)*puVar4);
     FUN_0044bb80(&local_40);
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xf;
     iVar7 = 0x13;
@@ -772,40 +772,40 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x14:
     uStack_3 = uVar1;
-    piVar6 = FUN_00476770(&local_38);
-    FUN_0045f670(&local_120,piVar6);
+    piVar6 = makeSequenceJob(&local_38);
+    RefSlot::assignRetaining(&local_120,piVar6);
     FUN_0044bb80(&local_38);
     local_128 = &stack0xfffffebc;
     uVar3 = FUN_0047a130(param_1,STR_lir_wine,STR_lir_vinegar);
     if ((char)uVar3 == '\0') {
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_18,STR_lir_wine,STR_drink);
+      puVar4 = makeUseJob(&local_18,STR_lir_wine,STR_drink);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*puVar4);
+      SequenceJob::append(local_120,(int *)*puVar4);
       FUN_0044bb80(&local_18);
     }
     else {
-      piVar5 = FUN_0047c6c0(&local_30,FUN_0047b350);
+      piVar5 = makeFunctionCallbackJob(&local_30,FUN_0047b350);
       piVar6 = local_120;
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(local_120,(int *)*piVar5);
+      SequenceJob::append(local_120,(int *)*piVar5);
       FUN_0044bb80(&local_30);
       local_128 = &stack0xfffffeb8;
-      puVar4 = FUN_00477f60(&local_28,STR_lir_vinegar,STR_drink);
+      puVar4 = makeUseJob(&local_28,STR_lir_vinegar,STR_drink);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*puVar4);
+      SequenceJob::append(piVar6,(int *)*puVar4);
       FUN_0044bb80(&local_28);
       local_128 = &stack0xfffffebc;
-      piVar5 = FUN_0047c290(&local_20);
+      piVar5 = makeTrickReactionJob(&local_20);
       local_128 = &stack0xfffffec4;
-      FUN_004766e0(piVar6,(int *)*piVar5);
+      SequenceJob::append(piVar6,(int *)*piVar5);
       FUN_0044bb80(&local_20);
       local_128 = &stack0xfffffeb0;
-      FUN_0047ae70(param_1,param_2,piVar6,STR_lir_vinegar);
+      AddRepairJobs(param_1,param_2,piVar6,STR_lir_vinegar);
     }
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,piVar6,param_1,'\0');
+    Actor::queueJob(param_2,piVar6,param_1,'\0');
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0x13;
     iVar7 = 1;
@@ -820,9 +820,9 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     local_128 = &stack0xfffffec0;
     *(undefined4 *)((int)param_2 + 0x38) = 2;
     local_118 = (int *)&stack0xfffffebc;
-    piVar5 = FUN_004764b0((int *)&local_11c);
+    piVar5 = makeWalkToRoomJob((int *)&local_11c);
     local_128 = &stack0xfffffebc;
-    FUN_00444d30(param_2,(int *)*piVar5,param_1,cVar9);
+    Actor::queueJob(param_2,(int *)*piVar5,param_1,cVar9);
     FUN_0044bb80((int *)&local_11c);
     iVar10 = *(int *)((int)this + 0x14);
     iVar8 = 0x15;
@@ -848,7 +848,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     piVar5 = param_1;
     goto switchD_0045fa0c_caseD_12;
   }
-  piVar5 = (int *)FUN_0045c600(this,iVar7,iVar8,iVar10);
+  piVar5 = (int *)ScriptState::setStateResumeAndAux(this,iVar7,iVar8,iVar10);
 switchD_0045fa0c_caseD_12:
   if (local_124 != (int *)0x0) {
     piVar5 = (int *)(**(code **)(*local_124 + 4))();
@@ -871,7 +871,7 @@ undefined4 * __cdecl create_Level_Barbecue(undefined4 *param_1)
     piVar1 = (int *)0x0;
   }
   else {
-    FUN_0045f730(piVar1);
+    Level_Barbecue::initFields(piVar1);
     *piVar1 = (int)&PTR_FUN_004e37a4;
     piVar1[8] = 0;
   }

@@ -1,0 +1,105 @@
+#include "actor_lab.hpp"
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace nfh::rebuild {
+namespace {
+std::string asText(const bnd::Bytes& data){return {data.begin(),data.end()};}
+std::vector<nfh84::assets::ObjectIndex> readScopes(const bnd::Archive& archive,const std::string& stage) {
+    if(stage.empty()||stage.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
+        throw std::invalid_argument("invalid scope for native actor definitions");
+    std::vector<nfh84::assets::ObjectIndex> scopes;
+    const auto add=[&](const std::string& path){
+        try {
+            auto bytes=archive.read(path);
+            scopes.push_back(nfh84::assets::parseObjectsXml(asText(bytes)));
+        } catch(const std::out_of_range&) {
+            // Archive entry missing. A malformed present scope must fail closed.
+        }
+    };
+    add("generic/objects.xml");
+    if(stage!="generic")add(stage+"/objects.xml");
+    return scopes;
+}
+b84::routing::Point point(nfh84::config::Point x) noexcept { return {x.x,x.y}; }
+}
+
+ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
+                   const nfh84::config::Layout& layout,std::string_view id,
+                   const std::optional<ObservedActorPose>& observed) {
+    const nfh84::config::Room* room=nullptr;
+    const nfh84::config::Placement* spawn=nullptr;
+    std::size_t roomIdx=0;
+    for(std::size_t i=0;i<layout.rooms.size();++i) {
+        const auto& r=layout.rooms[i];
+        for(const auto& def:r.placements) if(def.kind==nfh84::config::Placement::Kind::actor && def.name==id) {
+            if(spawn){status_=ActorBindStatus::ambiguous_placement;return;}
+            room=&r;spawn=&def;roomIdx=i;
+        }
+    }
+    if(!spawn)return;
+    b84::routing::Point start{};
+    std::string animation;
+    if(observed){
+        room=nullptr;
+        for(std::size_t i=0;i<layout.rooms.size();++i) if(layout.rooms[i].name==observed->room) {
+            room=&layout.rooms[i];roomIdx=i;break;
+        }
+        if(!room || observed->animation.empty()){status_=ActorBindStatus::no_pose;return;}
+        start=observed->position;
+        animation=observed->animation;
+    } else {
+        if(!spawn->position||!spawn->animation){status_=ActorBindStatus::no_pose;return;}
+        start=point(*spawn->position);
+        animation=*spawn->animation;
+    }
+    auto scopes=readScopes(archive,stage);
+    std::optional<b84::motion::BoundActorSpeeds> selected;
+    unsigned definitions=0;
+    for(const auto& scope:scopes) {
+        if(!scope.object(id))continue;
+        if(++definitions>1){status_=ActorBindStatus::ambiguous_definition;return;}
+        selected=b84::motion::bindActorSpeeds(scope,id);
+    }
+    if(!selected){status_=ActorBindStatus::no_definition;return;}
+    // The verified normal walk patterns cover both axes. Prefer exposing
+    // missing speed records over moving with guessed defaults.
+    for(const char* anim:{"mg0","mg1","mg2","mg3"}) {
+        const auto speed=selected->table.lookup(anim);
+        if(!speed||speed->speed<=0){status_=ActorBindStatus::unknown_speeds;return;}
+    }
+    b84::motion::Actor actor{{std::string(id),{roomIdx},start},
+                             b84::motion::MoveMode::normal,std::move(animation),false};
+    live_.emplace(Live{std::move(actor),room->name,{point(room->path1),point(room->path2)},
+                        std::move(selected->table),std::nullopt});
+    status_=ActorBindStatus::ready;
+}
+bool ActorLab::click(std::string_view name,b84::routing::Point roomLocal) {
+    if(!live_||name!=live_->room)return false;
+    live_->pending.emplace(b84::motion::WalkStep{b84::motion::projectRoomClick(live_->path,roomLocal)});
+    return true;
+}
+bool ActorLab::walkToContact(const b84::motion::AuthoredApproach& contact) {
+    if(!live_ || live_->room!=contact.room || live_->pending)return false;
+    live_->pending.emplace(b84::motion::WalkStep{contact.contact});
+    return true;
+}
+bool ActorLab::setScheduledPose(std::string_view pose) {
+    if(!live_ || live_->pending || pose.empty())return false;
+    live_->actor.animation=pose;
+    return true;
+}
+bool ActorLab::walkToEdge(std::string_view name,bool right) {
+    if(!live_)return false;
+    return click(name,right?live_->path.path2:live_->path.path1);
+}
+std::optional<b84::motion::MotionTick> ActorLab::step() {
+    if(!live_||!live_->pending)return std::nullopt;
+    auto result=b84::motion::tickWalkStep(live_->actor,*live_->pending,live_->path,live_->speeds);
+    if(result.status==b84::motion::StepStatus::arrived ||
+       result.status==b84::motion::StepStatus::missing_speed ||
+       result.status==b84::motion::StepStatus::invalid_mode) live_->pending.reset();
+    return result;
+}
+}

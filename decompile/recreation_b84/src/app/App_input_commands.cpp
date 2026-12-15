@@ -214,7 +214,7 @@ void * __thiscall FUN_004043f0(void *this,void *param_1,uint param_2,uint param_
   undefined4 *puVar7;
   
   if (*(uint *)((int)param_1 + 0x14) < param_2) {
-    FUN_0047f764();
+    throwInvalidStringPosition();
   }
   uVar5 = *(int *)((int)param_1 + 0x14) - param_2;
   if (param_3 < uVar5) {
@@ -367,7 +367,7 @@ int __thiscall FUN_004045d0(void *this,uint param_1,uint param_2)
   undefined4 *puVar4;
   
   if (*(uint *)((int)this + 0x14) < param_1) {
-    FUN_0047f764();
+    throwInvalidStringPosition();
   }
   uVar2 = *(int *)((int)this + 0x14) - param_1;
   if (uVar2 < param_2) {
@@ -385,7 +385,7 @@ int __thiscall FUN_004045d0(void *this,uint param_1,uint param_2)
              uVar2 - param_2);
     uVar2 = *(int *)((int)this + 0x14) - param_2;
     if (uVar2 == 0xffffffff) {
-      FUN_0047f7a4();
+      throwStringTooLong();
     }
     if (*(uint *)((int)this + 0x18) < uVar2) {
       FUN_00404810(uVar2);
@@ -416,7 +416,7 @@ bool __thiscall FUN_00404690(void *this,uint param_1,char param_2)
   uint uVar1;
   
   if (param_1 == 0xffffffff) {
-    FUN_0047f7a4();
+    throwStringTooLong();
   }
   uVar1 = *(uint *)((int)this + 0x18);
   if (uVar1 < param_1) {
@@ -730,10 +730,10 @@ void FUN_00404ac0(void)
   return;
 }
 
-// ===== 0x404ae0  FUN_00404ae0  (209 байт)
+// ===== 0x404ae0  Capture::findNumberedPath  (209 байт)  [medium: src/app/App_input_commands.cpp:733 — Форматирует номер с ведущими нулями и проверяет 0x416550; вызовы levelshot_ и screenshot_ в 0x408340 и 0x40f950]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-uint __fastcall FUN_00404ae0(int param_1,LPSTR param_2,undefined4 param_3,undefined4 param_4)
+uint __fastcall Capture::findNumberedPath(int param_1,LPSTR param_2,undefined4 param_3,undefined4 param_4)
 
 {
   uint uVar1;
@@ -815,7 +815,7 @@ int * FUN_00404bc0(int *param_1,undefined4 *param_2)
     (**(code **)(*(int *)param_1[1] + 4))();
   }
   param_1[1] = (int)param_2;
-  FUN_0040f180();
+  App::retainSfxEngine();
   puStack_18 = &stack0xffffffc4;
   local_4._0_1_ = 4;
   uStack_40 = 0x404c3a;
@@ -865,7 +865,7 @@ int * FUN_00404bc0(int *param_1,undefined4 *param_2)
     (**(code **)(*piStack_1c + 4))();
   }
   uStack_40 = 0x404d22;
-  FUN_00404da0(param_1);
+  Input::loadCursorSet(param_1);
   return param_1;
 }
 
@@ -881,7 +881,7 @@ undefined4 __fastcall FUN_00404d40(undefined4 param_1)
 void __fastcall FUN_00404d60(int param_1)
 
 {
-  FUN_00405cc0(param_1);
+  Input::unloadCursorSet(param_1);
   if (*(int **)(param_1 + 4) != (int *)0x0) {
     (**(code **)(**(int **)(param_1 + 4) + 4))();
   }
@@ -896,11 +896,11 @@ void __fastcall FUN_00404d60(int param_1)
   return;
 }
 
-// ===== 0x404da0  FUN_00404da0  (3864 байт)
+// ===== 0x404da0  Input::loadCursorSet  (3864 байт)  [high: src/app/App_input_commands.cpp:899 — 0x402890 → регистрация wait/doorup/arrow/usewith/nocombine через объект +8]
 /* WARNING: Heritage AFTER dead removal. Example location: r0x73727567 : 0x00404fb7 */
 /* WARNING: Restarted to delay deadcode elimination for space: ram */
 
-void FUN_00404da0(int *param_1)
+void Input::loadCursorSet(int *param_1)
 
 {
   int *piVar1;
@@ -958,7 +958,7 @@ void FUN_00404da0(int *param_1)
       (**(code **)(*piStack_3c + 4))();
     }
     ppiStack_5c = (int **)0x404e13;
-    piVar1 = (int *)FUN_00401110();
+    piVar1 = (int *)App::retainOptions();
     if (unaff_EBX != (int *)0x0) {
       ppiStack_5c = (int **)0x404e29;
       (**(code **)(*unaff_EBX + 4))();
@@ -1417,8 +1417,8 @@ void FUN_00404da0(int *param_1)
   return;
 }
 
-// ===== 0x405cc0  FUN_00405cc0  (64 байт)
-void FUN_00405cc0(int param_1)
+// ===== 0x405cc0  Input::unloadCursorSet  (64 байт)  [medium: src/app/App_input_commands.cpp:1420 — Перед перезагрузкой в 0x402890 выбирает wait и передаёт управление 0x405d09]
+void Input::unloadCursorSet(int param_1)
 
 {
   void *pvStack_10;
@@ -1430,7 +1430,7 @@ void FUN_00405cc0(int param_1)
   if (*(int **)(param_1 + 8) != (int *)0x0) {
     local_8 = 0;
     (**(code **)(**(int **)(param_1 + 8) + 0x1c))(L"wait");
-    FUN_00405d09();
+    Input::releaseNamedCursorsPart();
     return;
   }
   return;
@@ -1443,8 +1443,8 @@ undefined * Catch_00405d00(void)
   return &DAT_405d06;
 }
 
-// ===== 0x405d09  FUN_00405d09  (195 байт)
-void FUN_00405d09(void)
+// ===== 0x405d09  Input::releaseNamedCursorsPart  (195 байт)  [medium: src/app/App_input_commands.cpp:1446 — Продолжение 0x405cc0: слот +0x2c для списка имён из 0x404da0; сохранён внешний EBP]
+void Input::releaseNamedCursorsPart(void)
 
 {
   int iVar1;
@@ -1724,7 +1724,7 @@ int * FUN_004060e0(int *param_1,undefined4 *param_2,undefined4 *param_3)
   if (&stack0x00000000 != &DAT_000024) {
     (**(code **)(in_stack_ffffffdc + 4))();
   }
-  piVar1 = (int *)FUN_0040f180();
+  piVar1 = (int *)App::retainSfxEngine();
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
   }
@@ -1747,7 +1747,7 @@ int * FUN_004060e0(int *param_1,undefined4 *param_2,undefined4 *param_3)
   param_1[0x13] = (int)param_3;
   FUN_00406970((int)param_1);
   uVar2 = FUN_0040eef0((int)param_2,2);
-  FUN_0040ef50(uVar2);
+  App::bindMusicTracks(uVar2);
   return param_1;
 }
 
@@ -1876,7 +1876,7 @@ int * FUN_004063d0(int *param_1,int *param_2,int param_3)
   if (&stack0x00000000 != &DAT_000024) {
     (**(code **)(in_stack_ffffffdc + 4))();
   }
-  piVar1 = (int *)FUN_0040f180();
+  piVar1 = (int *)App::retainSfxEngine();
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
   }
@@ -1903,7 +1903,7 @@ int * FUN_004063d0(int *param_1,int *param_2,int param_3)
     (**(code **)(*param_2 + 4))();
   }
   uVar2 = FUN_0040eef0((int)param_2,2);
-  FUN_0040ef50(uVar2);
+  App::bindMusicTracks(uVar2);
   return param_1;
 }
 
@@ -2174,7 +2174,7 @@ void FUN_00406970(int param_1)
   piStack_440 = (int *)0x0;
   pvStack_c._0_1_ = 9;
   pvStack_c._1_3_ = 0;
-  piVar3 = (int *)FUN_00401110();
+  piVar3 = (int *)App::retainOptions();
   cStack_441 = *(char *)(*piVar3 + 0x2f);
   if (piStack_44c != (int *)0x0) {
     (**(code **)(*piStack_44c + 4))();
@@ -2200,7 +2200,7 @@ void FUN_00406970(int param_1)
     } while (pcVar4[1] != '\0');
     builtin_strncpy(pcVar4 + 1,"GameLogicLog",0xd);
     puStack_470 = (undefined1 *)0x406bc8;
-    uVar5 = FUN_00404ae0(2,aCStack_218,acStack_418,&DAT_4e7c3c);
+    uVar5 = Capture::findNumberedPath(2,aCStack_218,acStack_418,&DAT_4e7c3c);
     if ((char)uVar5 != '\0') {
       puStack_470 = (undefined1 *)0x406be1;
       piVar3 = FUN_00414270((int *)&piStack_44c);
@@ -2216,12 +2216,12 @@ void FUN_00406970(int param_1)
     }
   }
   if (*(int *)(param_1 + 0x44) == 0) {
-    FUN_00401110();
+    App::retainOptions();
     puStack_438 = &stack0xfffffb98;
     puStack_430 = &stack0xfffffb94;
     pvStack_c._0_1_ = 0x1b;
     puStack_470 = (undefined1 *)0x406dec;
-    puVar2 = (undefined4 *)FUN_00401150();
+    puVar2 = (undefined4 *)App::retainUserData();
     puStack_470 = (undefined1 *)*puVar2;
     puStack_42c = (undefined1 *)&puStack_470;
     puStack_434 = (undefined1 *)&piStack_474;
@@ -2280,12 +2280,12 @@ void FUN_00406970(int param_1)
     if (unaff_EBX != (int *)0x0) {
       (**(code **)(*unaff_EBX + 4))();
     }
-    FUN_00401110();
+    App::retainOptions();
     puStack_434 = &stack0xfffffb98;
     puStack_42c = &stack0xfffffb94;
     pvStack_c._0_1_ = 0x11;
     puStack_470 = (undefined1 *)0x406ccc;
-    puVar2 = (undefined4 *)FUN_00401150();
+    puVar2 = (undefined4 *)App::retainUserData();
     puStack_470 = (undefined1 *)*puVar2;
     puStack_430 = (undefined1 *)&puStack_470;
     puStack_438 = (undefined1 *)&piStack_474;
@@ -2343,10 +2343,10 @@ void FUN_00406970(int param_1)
   return;
 }
 
-// ===== 0x406fb0  FUN_00406fb0  (644 байт)
+// ===== 0x406fb0  Input::buildPointerContext  (644 байт)  [high: src/app/App_input_commands.cpp:2346 — 0x407dc0 передаёт координаты; заполняет +8/+0xc и флаги +0x18…+0x1b для 0x407240]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void __fastcall FUN_00406fb0(int param_1,undefined4 param_2,void *param_3,undefined4 param_4)
+void __fastcall Input::buildPointerContext(int param_1,undefined4 param_2,void *param_3,undefined4 param_4)
 
 {
   bool bVar1;
@@ -2392,7 +2392,7 @@ void __fastcall FUN_00406fb0(int param_1,undefined4 param_2,void *param_3,undefi
   uVar3 = FUN_00406950();
   if ((char)uVar3 != '\0') goto LAB_0040719a;
   if ((piStack_4 == (int *)0x0) && (unaff_EBP != (int *)0x0)) {
-    FUN_0045f670(&piStack_4,unaff_EBP + 5);
+    RefSlot::assignRetaining(&piStack_4,unaff_EBP + 5);
   }
   puStack_54 = (undefined1 *)0x4070de;
   bVar1 = wstring_equals(piStack_4,piStack_30);
@@ -2401,8 +2401,8 @@ LAB_0040712d:
     if ((piStack_4 != (int *)0x0) && (unaff_EBP != (int *)0x0)) {
       if ((char)unaff_EBP[8] == '\0') {
         *(undefined1 *)((int)param_3 + 0x19) = 1;
-        FUN_0045f670((void *)((int)param_3 + 4),(int *)&piStack_4);
-        FUN_0045f670(param_3,&STR_floor);
+        RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
+        RefSlot::assignRetaining(param_3,&STR_floor);
         *(int *)((int)param_3 + 0x10) = unaff_EBP[6];
         *(int *)((int)param_3 + 0x14) = unaff_EBP[7];
       }
@@ -2412,7 +2412,7 @@ LAB_0040712d:
         }
         else if (unaff_retaddr == (int *)0x0) {
           *(undefined1 *)((int)param_3 + 0x1a) = 1;
-          FUN_0045f670((void *)((int)param_3 + 4),(int *)&piStack_4);
+          RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
           goto LAB_0040719a;
         }
         *(undefined1 *)((int)param_3 + 0x1b) = 1;
@@ -2426,8 +2426,8 @@ LAB_0040712d:
       if ((iVar4 != 0) && (unaff_retaddr == (int *)0x0)) goto LAB_0040712d;
     }
     *(undefined1 *)((int)param_3 + 0x18) = 1;
-    FUN_0045f670((void *)((int)param_3 + 4),(int *)&piStack_4);
-    FUN_0045f670(param_3,(int *)&stack0xffffffcc);
+    RefSlot::assignRetaining((void *)((int)param_3 + 4),(int *)&piStack_4);
+    RefSlot::assignRetaining(param_3,(int *)&stack0xffffffcc);
   }
 LAB_0040719a:
   pvStack_c._0_1_ = 4;
@@ -2456,8 +2456,8 @@ LAB_0040719a:
   return;
 }
 
-// ===== 0x407240  FUN_00407240  (1363 байт)
-void __fastcall FUN_00407240(int *param_1)
+// ===== 0x407240  Input::resolveCursorAction  (1363 байт)  [high: src/app/App_input_commands.cpp:2459 — В 0x407dc0 после 0x406fb0; выбор goto/use/look и курсоров doorup/usewith/wait]
+void __fastcall Input::resolveCursorAction(int *param_1)
 
 {
   int *piVar1;
@@ -2494,7 +2494,7 @@ void __fastcall FUN_00407240(int *param_1)
         }
         if (cStack_21 != '\0') {
           piVar4 = FUN_00413f70((int *)&local_14,L"camera");
-          FUN_0045f670(&local_20,piVar4);
+          RefSlot::assignRetaining(&local_20,piVar4);
           if (local_14 != (int *)0x0) {
             (**(code **)(*local_14 + 4))();
           }
@@ -2510,19 +2510,19 @@ void __fastcall FUN_00407240(int *param_1)
           if (*(char *)((int)param_1 + 0x19) == '\0') {
             if (*(char *)((int)param_1 + 0x1a) != '\0') {
               piVar4 = FUN_00413f70((int *)&piStack_10,L"move");
-              FUN_0045f670(&local_20,piVar4);
+              RefSlot::assignRetaining(&local_20,piVar4);
               FUN_0044bb80((int *)&piStack_10);
               piStack_10 = (int *)&stack0xffffffc8;
               bVar3 = FUN_00413840((undefined4 *)param_1[1],(ushort *)&DAT_4e7c34);
               if (bVar3) {
                 piVar4 = FUN_00413f70((int *)&piStack_10,(short *)&DAT_4e7c2c);
-                FUN_0045f670(&local_1c,piVar4);
+                RefSlot::assignRetaining(&local_1c,piVar4);
                 FUN_0044bb80((int *)&piStack_10);
-                FUN_0045f670(&local_18,param_1 + 1);
+                RefSlot::assignRetaining(&local_18,param_1 + 1);
               }
               else {
-                FUN_0045f670(&local_1c,&STR_goto);
-                FUN_0045f670(&local_18,param_1 + 1);
+                RefSlot::assignRetaining(&local_1c,&STR_goto);
+                RefSlot::assignRetaining(&local_18,param_1 + 1);
               }
               goto LAB_00407715;
             }
@@ -2535,21 +2535,21 @@ void __fastcall FUN_00407240(int *param_1)
           FUN_0044bb80((int *)&piStack_10);
           if (cStack_21 != '\0') {
             piVar4 = FUN_00413f70((int *)&piStack_10,L"usewith");
-            FUN_0045f670(&local_20,piVar4);
+            RefSlot::assignRetaining(&local_20,piVar4);
             FUN_0044bb80((int *)&piStack_10);
-            FUN_0045f670(&local_1c,&STR_use);
-            FUN_0045f670(&local_18,&STR_floor);
+            RefSlot::assignRetaining(&local_1c,&STR_use);
+            RefSlot::assignRetaining(&local_18,&STR_floor);
             goto LAB_00407715;
           }
           piVar4 = FUN_00413f70((int *)&piStack_10,L"move");
-          FUN_0045f670(&local_20,piVar4);
+          RefSlot::assignRetaining(&local_20,piVar4);
           FUN_0044bb80((int *)&piStack_10);
-          FUN_0045f670(&local_1c,&STR_goto);
+          RefSlot::assignRetaining(&local_1c,&STR_goto);
           piVar4 = FUN_00413cd0(&piStack_10);
           _local_4 = CONCAT31(uStack_3,0x11);
           ppiVar5 = &local_18;
 LAB_00407702:
-          FUN_0045f670(ppiVar5,piVar4);
+          RefSlot::assignRetaining(ppiVar5,piVar4);
           ppiVar5 = &piStack_10;
         }
         else {
@@ -2557,12 +2557,12 @@ LAB_00407702:
           piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x30) + 0x18))();
           pvStack_c._0_1_ = 7;
           iStack_40 = 0x4073cf;
-          FUN_0045f670(auStack_24,piVar4);
+          RefSlot::assignRetaining(auStack_24,piVar4);
           if (local_1c != (int *)0x0) {
             (**(code **)(*local_1c + 4))();
           }
           iStack_40 = 0x4073ea;
-          FUN_0045f670(&local_20,param_1);
+          RefSlot::assignRetaining(&local_20,param_1);
           local_18 = &iStack_40;
           iStack_40 = *param_1;
           local_20 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x30) + 0x14))();
@@ -2581,10 +2581,10 @@ LAB_00407702:
                         piStack_10 = (int *)&stack0xffffffc8;
                         bVar3 = wstring_equals(local_1c,STR_look);
                         if (bVar3) {
-                          FUN_0045f670(&local_20,(int *)&STR_look);
+                          RefSlot::assignRetaining(&local_20,(int *)&STR_look);
                         }
                         else {
-                          FUN_0045f670(&local_20,&STR_use);
+                          RefSlot::assignRetaining(&local_20,&STR_use);
                         }
                         goto LAB_00407715;
                       }
@@ -2621,7 +2621,7 @@ LAB_004076fe:
           }
           piVar4 = FUN_00413f70((int *)&local_14,L"usewith");
           _local_4 = CONCAT31(uStack_3,8);
-          FUN_0045f670(&local_20,piVar4);
+          RefSlot::assignRetaining(&local_20,piVar4);
           ppiVar5 = &local_14;
         }
         FUN_0044bb80((int *)ppiVar5);
@@ -2629,7 +2629,7 @@ LAB_004076fe:
       }
       piVar4 = FUN_00413f70((int *)&local_14,L"nocombine");
       _local_4 = CONCAT31(uStack_3,6);
-      FUN_0045f670(&local_20,piVar4);
+      RefSlot::assignRetaining(&local_20,piVar4);
     }
     else {
       piVar4 = (int *)(**(code **)(**(int **)(unaff_EDI + 0x34) + 0x3c))();
@@ -2677,8 +2677,8 @@ LAB_00407715:
   return;
 }
 
-// ===== 0x4077a0  FUN_004077a0  (1555 байт)
-void __thiscall FUN_004077a0(void *this,int param_1)
+// ===== 0x4077a0  Input::dispatchClickAction  (1555 байт)  [medium: src/app/App_input_commands.cpp:2680 — 0x407dc0 вызывает при отпускании кнопки; ветки STR_use и STR_sfx_illegal_wav]
+void __thiscall Input::dispatchClickAction(void *this,int param_1)
 
 {
   int *piVar1;
@@ -2727,7 +2727,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
         }
         piVar1[3] = 0x3f000000;
         piVar1[2] = 0x3f800000;
-        FUN_0045f670(piVar1 + 1,&STR_sfx_illegal_wav);
+        RefSlot::assignRetaining(piVar1 + 1,&STR_sfx_illegal_wav);
         piVar2 = *(int **)(iVar6 + 0x10);
       }
       else {
@@ -2742,7 +2742,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
         if (unaff_EBX != (int *)0x0) {
           (**(code **)(*unaff_EBX + 4))();
         }
-        FUN_0045f670(piVar1 + 1,(int *)((int)this + 4));
+        RefSlot::assignRetaining(piVar1 + 1,(int *)((int)this + 4));
         piVar1[3] = (int)&puStack_3c;
         piVar1[4] = 0;
         *(undefined1 *)(piVar1 + 5) = uVar7;
@@ -2765,7 +2765,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
         if (unaff_EBX != (int *)0x0) {
           (**(code **)(*unaff_EBX + 4))();
         }
-        FUN_0045f670(piVar1 + 2,(int *)((int)this + 4));
+        RefSlot::assignRetaining(piVar1 + 2,(int *)((int)this + 4));
         if (piStack_4 != (int *)0x0) {
           (**(code **)*piStack_4)();
         }
@@ -2778,7 +2778,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
         *(undefined1 *)(piVar1 + 6) = uVar7;
         piStack_4c = piStack_4;
         piVar2 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))();
-        FUN_0045f670(piVar1 + 3,piVar2);
+        RefSlot::assignRetaining(piVar1 + 3,piVar2);
         goto LAB_00407bb9;
       }
       piStack_4c = (int *)0x407c00;
@@ -2792,7 +2792,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
       if (unaff_EBX != (int *)0x0) {
         (**(code **)(*unaff_EBX + 4))();
       }
-      FUN_0045f670(piVar1 + 1,(int *)((int)this + 4));
+      RefSlot::assignRetaining(piVar1 + 1,(int *)((int)this + 4));
       *(undefined1 *)((int)piVar1 + 0x15) = 0;
       if ((int *)piVar1[2] != (int *)0x0) {
         (**(code **)(*(int *)piVar1[2] + 4))();
@@ -2821,7 +2821,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
           (**(code **)(*unaff_EDI + 4))();
         }
         piStack_4c = (int *)0x407a26;
-        FUN_0045f670(piVar2 + 1,this);
+        RefSlot::assignRetaining(piVar2 + 1,this);
         piStack_4c = *(int **)this;
         iVar3 = (**(code **)(**(int **)(iVar6 + 0x30) + 0x14))();
         if (iVar3 == 0) {
@@ -2836,7 +2836,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
           uStack_70 = 0;
           piVar5 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))(&piStack_4c);
           iStack_60 = 0x407ab2;
-          FUN_0045f670(piVar2 + 2,piVar5);
+          RefSlot::assignRetaining(piVar2 + 2,piVar5);
           if (piVar1 != (int *)0x0) {
             (**(code **)(*piVar1 + 4))();
           }
@@ -2864,7 +2864,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
           (**(code **)(*unaff_EDI + 4))();
         }
         piStack_4c = (int *)0x40795b;
-        FUN_0045f670(piVar2 + 1,this);
+        RefSlot::assignRetaining(piVar2 + 1,this);
         if ((int *)piVar2[2] != (int *)0x0) {
           (**(code **)(*(int *)piVar2[2] + 4))();
         }
@@ -2875,7 +2875,7 @@ void __thiscall FUN_004077a0(void *this,int param_1)
         piStack_4c = STR_use;
         piVar1 = (int *)(**(code **)(**(int **)(iVar6 + 0x34) + 0x40))();
         iStack_60 = 0x4079ba;
-        FUN_0045f670(piVar2 + 3,piVar1);
+        RefSlot::assignRetaining(piVar2 + 3,piVar1);
         if (piStack_1c != (int *)0x0) {
           (**(code **)(*piStack_1c + 4))();
         }
@@ -2949,8 +2949,8 @@ LAB_00407d89:
   return;
 }
 
-// ===== 0x407dc0  FUN_00407dc0  (977 байт)
-undefined4 __thiscall FUN_00407dc0(void *this,int param_1)
+// ===== 0x407dc0  Input::onMouseEvent  (977 байт)  [high: src/app/App_input_commands.cpp:2952 — Поля +4/+6/+8/+0xc совпадают с 0x412ad0; GetDoubleClickTime и цепочка 0x406fb0 → 0x407240 → 0x4077a0]
+undefined4 __thiscall Input::onMouseEvent(void *this,int param_1)
 
 {
   ushort uVar1;
@@ -3097,8 +3097,8 @@ LAB_00408038:
     (**(code **)(**(int **)((int)this + 0x30) + 0x18))();
     local_8 = CONCAT31(local_8._1_3_,0xc);
     ppiStack_a8 = (int **)0x408074;
-    FUN_00406fb0((int)this,*(undefined4 *)(param_1 + 0xc),local_68,*(undefined4 *)(param_1 + 8));
-    FUN_00407240(local_68);
+    Input::buildPointerContext((int)this,*(undefined4 *)(param_1 + 0xc),local_68,*(undefined4 *)(param_1 + 8));
+    Input::resolveCursorAction(local_68);
     if (((*(ushort *)(param_1 + 6) & 1) == 0) || ((*(byte *)(param_1 + 4) & 1) != 0)) {
       bVar3 = false;
     }
@@ -3107,7 +3107,7 @@ LAB_00408038:
     }
     if ((((*(ushort *)(param_1 + 6) & 2) != 0) && ((*(byte *)(param_1 + 4) & 2) == 0)) || (bVar3)) {
       ppiStack_a8 = (int **)0x4080ac;
-      FUN_004077a0(local_68,(int)this);
+      Input::dispatchClickAction(local_68,(int)this);
     }
     local_8._0_1_ = 0xb;
     if (local_38 != (int *)0x0) {
@@ -3115,7 +3115,7 @@ LAB_00408038:
     }
     local_38 = (int *)0x0;
     local_8._0_1_ = 10;
-    FUN_004081b0(local_68);
+    Input::releasePointerContextRefs(local_68);
     local_8._0_1_ = 7;
     if (local_3c != (int *)0x0) {
       (**(code **)(*local_3c + 4))();
@@ -3162,10 +3162,10 @@ LAB_00408038:
     local_84[4] = 0;
     local_8._0_1_ = 2;
     ppiStack_a8 = (int **)0x407e66;
-    FUN_00406fb0((int)this,*(undefined4 *)(param_1 + 0xc),local_84,*(undefined4 *)(param_1 + 8));
-    FUN_00407240(local_84);
+    Input::buildPointerContext((int)this,*(undefined4 *)(param_1 + 0xc),local_84,*(undefined4 *)(param_1 + 8));
+    Input::resolveCursorAction(local_84);
     local_8 = (uint)local_8._1_3_ << 8;
-    FUN_004081b0(local_84);
+    Input::releasePointerContextRefs(local_84);
   }
   if (*(int *)(param_1 + 0xc) < 8) {
     ppiStack_a8 = (int **)0x408171;
@@ -3191,8 +3191,8 @@ undefined4 Catch_00408191(void)
   return 0x407ece;
 }
 
-// ===== 0x4081b0  FUN_004081b0  (96 байт)
-void FUN_004081b0(int *param_1)
+// ===== 0x4081b0  Input::releasePointerContextRefs  (96 байт)  [high: src/app/App_input_commands.cpp:3194 — Уменьшает счётчики и обнуляет первые два поля контекста после 0x407240 в 0x407dc0 и 0x408c50]
+void Input::releasePointerContextRefs(int *param_1)
 
 {
   
@@ -3241,7 +3241,7 @@ void FUN_00408210(int *param_1)
   DAT_513cc0 = *ppiVar2;
   DAT_513cc4 = (undefined4)(1000 / (longlong)(int)DAT_513cc0);
   piStack_224 = (int *)0x408293;
-  piVar3 = (int *)FUN_00401110();
+  piVar3 = (int *)App::retainOptions();
   cVar1 = *(char *)(*piVar3 + 0x2c);
   if (local_218 != (int *)0x0) {
     piStack_224 = (int *)0x4082a5;
@@ -3249,7 +3249,7 @@ void FUN_00408210(int *param_1)
   }
   if (cVar1 != '\0') {
     piStack_224 = DAT_513cc0;
-    FUN_0040ea50();
+    App::formatPerformanceOverlay();
     piStack_224 = FUN_00413f70((int *)&local_214,local_210);
     piStack_224 = (int *)*piStack_224;
     local_218 = (int *)&piStack_224;
@@ -3315,7 +3315,7 @@ char __thiscall App::handleShortcut(void *this,int *param_1,undefined4 *param_2)
           FUN_00409860(&piStack_420,piVar3);
           pvStack_c._0_1_ = 3;
           FUN_0044bb80((int *)&local_424);
-          FUN_0045f670(piStack_420 + 1,&STR_neighbor);
+          RefSlot::assignRetaining(piStack_420 + 1,&STR_neighbor);
           (**(code **)(**(int **)((int)this + 0x14) + 8))();
           FUN_0044bb80((int *)&piStack_420);
         }
@@ -3417,7 +3417,7 @@ LAB_004084c0:
                         piVar4 = FUN_00413f70((int *)&stack0xfffffbd4,L"woody");
                         piVar3 = piStack_420;
                         pvStack_c._0_1_ = 0xe;
-                        FUN_0045f670(piStack_420 + 1,piVar4);
+                        RefSlot::assignRetaining(piStack_420 + 1,piVar4);
                         pvStack_c._0_1_ = 0xd;
                         FUN_0044bb80((int *)&stack0xfffffbd4);
                         *(undefined1 *)(piVar3 + 2) = 0;
@@ -3446,7 +3446,7 @@ LAB_004084c0:
                           piVar4 = FUN_00413f70((int *)&local_424,L"neighbor");
                           piVar3 = piStack_420;
                           pvStack_c._0_1_ = 0x12;
-                          FUN_0045f670(piStack_420 + 1,piVar4);
+                          RefSlot::assignRetaining(piStack_420 + 1,piVar4);
                           pvStack_c._0_1_ = 0x11;
                           FUN_0044bb80((int *)&local_424);
                           local_424 = (int *)&stack0xfffffbc0;
@@ -3470,7 +3470,7 @@ LAB_004084c0:
                             if (bVar2) {
                               piStack_420 = (int *)&stack0xfffffbc0;
                               pvStack_c._0_1_ = 0x13;
-                              puVar5 = (undefined4 *)FUN_00401150();
+                              puVar5 = (undefined4 *)App::retainUserData();
                               (**(code **)(*(int *)*puVar5 + 0x10))();
                               FUN_0044bb80((int *)&stack0xfffffbcc);
                               pvStack_14 = (void *)((uint)pvStack_14 & 0xffffff00);
@@ -3538,7 +3538,7 @@ LAB_0040895c:
         pcVar9 = pcVar6 + 1;
       } while (pcVar6[1] != '\0');
       builtin_strncpy(pcVar6 + 1,"levelshot_",0xb);
-      uVar7 = FUN_00404ae0(2,aCStack_218,acStack_418,&DAT_4e7a90);
+      uVar7 = Capture::findNumberedPath(2,aCStack_218,acStack_418,&DAT_4e7a90);
       if ((char)uVar7 == '\0') {
         return cStack_419;
       }
@@ -3795,11 +3795,11 @@ undefined4 __fastcall FUN_00408c50(int param_1)
       puStack_30 = (undefined1 *)0x0;
       local_34 = (int *)0x0;
       iStack_20._0_1_ = 0x11;
-      FUN_00406fb0(param_1,*(undefined4 *)(param_1 + 0x3c),&local_44,*(undefined4 *)(param_1 + 0x38)
+      Input::buildPointerContext(param_1,*(undefined4 *)(param_1 + 0x3c),&local_44,*(undefined4 *)(param_1 + 0x38)
                   );
-      FUN_00407240((int *)&local_44);
+      Input::resolveCursorAction((int *)&local_44);
       iStack_20._0_1_ = 1;
-      piVar9 = (int *)FUN_004081b0((int *)&local_44);
+      piVar9 = (int *)Input::releasePointerContextRefs((int *)&local_44);
       uVar2 = (undefined1)iStack_20;
     }
   }

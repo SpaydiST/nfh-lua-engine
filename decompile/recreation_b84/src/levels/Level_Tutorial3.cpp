@@ -35,8 +35,8 @@ void __fastcall thunk_FUN_00457010(int param_1)
   return;
 }
 
-// ===== 0x459160  FUN_00459160  (24 байт)
-int __fastcall FUN_00459160(int param_1)
+// ===== 0x459160  AlarmState::isActiveTutorial3  (24 байт)  [high: Level_Tutorial3.cpp:38. AL = (+0x0c в 2..4); проверки STR_alarm в 0x459eb0/0x459a90]
+int __fastcall AlarmState::isActiveTutorial3(int param_1)
 
 {
   int iVar1;
@@ -50,8 +50,8 @@ int __fastcall FUN_00459160(int param_1)
   return CONCAT31(uVar2,1);
 }
 
-// ===== 0x459180  FUN_00459180  (27 байт)
-void __fastcall FUN_00459180(undefined4 *param_1)
+// ===== 0x459180  Level_Tutorial3_HAL::initFields  (27 байт)  [high: Level_Tutorial3.cpp:53. 0x45a240 create_Level_Tutorial3_HAL: new(0x20) → инициализация с PTR_LAB_004e2a10 → PTR_FUN_004e2a40]
+void __fastcall Level_Tutorial3_HAL::initFields(undefined4 *param_1)
 
 {
   *(undefined1 *)(param_1 + 1) = 0;
@@ -62,8 +62,8 @@ void __fastcall FUN_00459180(undefined4 *param_1)
   return;
 }
 
-// ===== 0x4591a0  FUN_004591a0  (33 байт)
-void __fastcall FUN_004591a0(undefined4 *param_1)
+// ===== 0x4591a0  Level_Tutorial3_Neighbor::initFields  (33 байт)  [high: Level_Tutorial3.cpp:65. 0x45a2e0 create_Level_Tutorial3_Neighbor: new(0x1c) → инициализация с PTR_LAB_004e2a28 → PTR_FUN_004e2a58]
+void __fastcall Level_Tutorial3_Neighbor::initFields(undefined4 *param_1)
 
 {
   *(undefined1 *)(param_1 + 1) = 0;
@@ -95,8 +95,8 @@ undefined4 * __thiscall FUN_004591d0(void *this,int *param_1)
   return this;
 }
 
-// ===== 0x459220  FUN_00459220  (333 байт)
-undefined4 FUN_00459220(void *param_1)
+// ===== 0x459220  Level_Tutorial3_HAL::isNeighborInLivingRoom  (333 байт)  [high: Level_Tutorial3.cpp:98. ищет STR_neighbor через 0x448bf0; сравнивает имя результата 0x444b00 с STR_lir; вызывается 0x459520]
+undefined4 Level_Tutorial3_HAL::isNeighborInLivingRoom(void *param_1)
 
 {
   bool bVar1;
@@ -115,13 +115,13 @@ undefined4 FUN_00459220(void *param_1)
   puVar3 = STR_neighbor;
   piVar2 = FUN_00418130(param_1,(int *)&local_18);
   local_4._0_1_ = 3;
-  FUN_00448bf0((void *)*piVar2,&local_1c,puVar3);
+  Level::findGLObject((void *)*piVar2,&local_1c,puVar3);
   local_4._0_1_ = 5;
   if (local_18 != (int *)0x0) {
     (**(code **)(*local_18 + 4))();
   }
   local_18 = (int *)0x0;
-  piVar2 = FUN_00444b00(local_1c,(int *)&local_20);
+  piVar2 = GLObject::getRoom(local_1c,(int *)&local_20);
   if (local_20 != (int *)0x0) {
     puStack_10 = &stack0xffffffd4;
     local_4._0_1_ = 7;
@@ -190,12 +190,12 @@ void __thiscall onBehavior_459370(void *this,undefined4 param_1,undefined4 param
       uVar2 = *(undefined4 *)((int)this + 0x14);
     }
   }
-  FUN_0045a380(this,uVar2);
+  TutorialState::advanceSavingPrevious(this,uVar2);
   return;
 }
 
-// ===== 0x4594a0  FUN_004594a0  (118 байт)
-bool __thiscall FUN_004594a0(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
+// ===== 0x4594a0  Level_Tutorial3_HAL::acceptAncTrigger  (118 байт)  [medium: Level_Tutorial3.cpp:197. при STR_anc требует +0x10 == 7; другие строки пропускает; соседний run 0x459520]
+bool __thiscall Level_Tutorial3_HAL::acceptAncTrigger(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
 
 {
   bool bVar1;
@@ -277,9 +277,9 @@ uint __thiscall Level_Tutorial3_HAL::run(void *this,int *param_1)
     break;
   case 5:
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_anc_ark_dummy);
+    World::removeObject(param_1,STR_anc_ark_dummy);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_anc_ark,STR_anc);
+    World::placeObjectInRoom(param_1,STR_anc_ark,STR_anc);
     piVar2 = FUN_00413f70((int *)&local_2c,L"tut_take_marbles");
     local_10 = &stack0xffffffb4;
     local_4._0_1_ = 8;
@@ -292,13 +292,13 @@ uint __thiscall Level_Tutorial3_HAL::run(void *this,int *param_1)
     break;
   case 6:
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_anc_kit_dummy);
+    World::removeObject(param_1,STR_anc_kit_dummy);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_anc_kit,STR_anc);
+    World::placeObjectInRoom(param_1,STR_anc_kit,STR_anc);
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_kit_anc_dummy);
+    World::removeObject(param_1,STR_kit_anc_dummy);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_kit_anc,STR_kit);
+    World::placeObjectInRoom(param_1,STR_kit_anc,STR_kit);
     piVar2 = FUN_00413f70((int *)&local_28,L"tut_put_marbles");
     local_10 = &stack0xffffffb4;
     local_4._0_1_ = 9;
@@ -333,7 +333,7 @@ uint __thiscall Level_Tutorial3_HAL::run(void *this,int *param_1)
     break;
   case 9:
     local_10 = &stack0xffffffb8;
-    uVar3 = FUN_00459220(param_1);
+    uVar3 = Level_Tutorial3_HAL::isNeighborInLivingRoom(param_1);
     if ((char)uVar3 == '\0') goto switchD_00459552_caseD_3;
     uVar6 = 10;
     break;
@@ -341,21 +341,21 @@ uint __thiscall Level_Tutorial3_HAL::run(void *this,int *param_1)
     local_10 = &stack0xffffffb4;
     (**(code **)(*param_1 + 0x40))();
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_lir_anc_dummy);
+    World::removeObject(param_1,STR_lir_anc_dummy);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_lir_anc,STR_lir);
+    World::placeObjectInRoom(param_1,STR_lir_anc,STR_lir);
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_anc_lir_dummy);
+    World::removeObject(param_1,STR_anc_lir_dummy);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_anc_lir,STR_anc);
+    World::placeObjectInRoom(param_1,STR_anc_lir,STR_anc);
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_lir_kit);
+    World::removeObject(param_1,STR_lir_kit);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_lir_kit_dummy,STR_lir);
+    World::placeObjectInRoom(param_1,STR_lir_kit_dummy,STR_lir);
     local_10 = &stack0xffffffb8;
-    FUN_00438c80(param_1,STR_kit_lir);
+    World::removeObject(param_1,STR_kit_lir);
     local_10 = &stack0xffffffb0;
-    FUN_0043ab40(param_1,STR_kit_lir_dummy,STR_kit);
+    World::placeObjectInRoom(param_1,STR_kit_lir_dummy,STR_kit);
     local_10 = &stack0xffffffb8;
     local_14 = &stack0xffffffb4;
     local_18 = &stack0xffffffb0;
@@ -380,13 +380,13 @@ uint __thiscall Level_Tutorial3_HAL::run(void *this,int *param_1)
     }
     uVar6 = 0xc;
   }
-  uVar3 = FUN_0045a380(this,uVar6);
+  uVar3 = TutorialState::advanceSavingPrevious(this,uVar6);
 switchD_00459552_caseD_3:
   return uVar3 & 0xffffff00;
 }
 
-// ===== 0x459a90  FUN_00459a90  (124 байт)
-uint __thiscall FUN_00459a90(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
+// ===== 0x459a90  Level_Tutorial3_Neighbor::acceptAlarmTrigger  (124 байт)  [medium: Level_Tutorial3.cpp:388. AL = 0 только для STR_alarm при 0x459160(this) != 0 по младшему байту; иначе AL = 1; класс по окружению]
+uint __thiscall Level_Tutorial3_Neighbor::acceptAlarmTrigger(void *this,undefined4 param_1,undefined4 param_2,undefined4 *param_3)
 
 {
   bool bVar1;
@@ -396,7 +396,7 @@ uint __thiscall FUN_00459a90(void *this,undefined4 param_1,undefined4 param_2,un
   bVar1 = wstring_equals(param_3,STR_alarm);
   uVar2 = CONCAT31(extraout_var,bVar1);
   if (bVar1) {
-    uVar2 = FUN_00459160((int)this);
+    uVar2 = AlarmState::isActiveTutorial3((int)this);
     if ((char)uVar2 != '\0') {
       return uVar2 & 0xffffff00;
     }
@@ -438,10 +438,10 @@ uint __thiscall Level_Tutorial3_Neighbor::run(void *this,int *param_1,void *para
     *(undefined4 *)((int)param_2 + 0x38) = 2;
     local_14 = &stack0xffffffc4;
     local_4._0_1_ = 2;
-    piVar2 = FUN_004764b0((int *)&piStack_20);
+    piVar2 = makeWalkToRoomJob((int *)&piStack_20);
     local_14 = &stack0xffffffc4;
     local_4._0_1_ = 4;
-    FUN_00444d30(param_2,(int *)*piVar2,param_1,cVar6);
+    Actor::queueJob(param_2,(int *)*piVar2,param_1,cVar6);
     if (piStack_20 != (int *)0x0) {
       (**(code **)(*piStack_20 + 4))();
     }
@@ -500,7 +500,7 @@ uint __thiscall Level_Tutorial3_Neighbor::run(void *this,int *param_1,void *para
   default:
     goto switchD_00459b46_default;
   }
-  uVar1 = FUN_004706a0(this,iVar5,uVar7);
+  uVar1 = ScriptState::setStateAndResume(this,iVar5,uVar7);
 switchD_00459b46_default:
   return uVar1 & 0xffffff00;
 }
@@ -574,36 +574,36 @@ void __thiscall onBehavior_459eb0(void *this,int param_1,void *param_2,undefined
   uStack_3 = 0;
   bVar1 = wstring_equals(param_3,STR_alarm);
   if (bVar1) {
-    iVar2 = FUN_00459160((int)this);
+    iVar2 = AlarmState::isActiveTutorial3((int)this);
     if ((char)iVar2 == '\0') {
-      FUN_004706a0(this_00,2,2);
+      ScriptState::setStateAndResume(this_00,2,2);
     }
   }
   else {
     local_14 = (int *)&stack0xffffffc8;
     bVar1 = wstring_equals(param_3,STR_start);
     if (bVar1) {
-      FUN_004706a0(this,7,*(undefined4 *)((int)this + 0xc));
+      ScriptState::setStateAndResume(this,7,*(undefined4 *)((int)this + 0xc));
     }
     else {
       local_14 = (int *)&stack0xffffffc8;
       bVar1 = wstring_equals(param_3,STR_marbles);
       if (bVar1) {
-        piVar5 = FUN_00476770((int *)&local_18);
-        FUN_0045f670(&local_1c,piVar5);
+        piVar5 = makeSequenceJob((int *)&local_18);
+        RefSlot::assignRetaining(&local_1c,piVar5);
         if (local_18 != (int *)0x0) {
           (**(code **)(*local_18 + 4))();
         }
-        piVar3 = FUN_0047c6c0((int *)&local_18,FUN_0047b350);
+        piVar3 = makeFunctionCallbackJob((int *)&local_18,FUN_0047b350);
         piVar5 = local_1c;
         local_14 = (int *)&stack0xffffffcc;
-        FUN_004766e0(local_1c,(int *)*piVar3);
+        SequenceJob::append(local_1c,(int *)*piVar3);
         if (local_18 != (int *)0x0) {
           (**(code **)(*local_18 + 4))();
         }
         piVar3 = FUN_00413f70((int *)&local_14,L"tut_laugh");
         piVar3 = FUN_00459db0(&local_18,piVar3);
-        FUN_0045f670(&local_20,piVar3);
+        RefSlot::assignRetaining(&local_20,piVar3);
         if (local_18 != (int *)0x0) {
           (**(code **)(*local_18 + 4))();
         }
@@ -612,40 +612,40 @@ void __thiscall onBehavior_459eb0(void *this,int param_1,void *param_2,undefined
           (**(code **)(*local_14 + 4))();
         }
         local_14 = (int *)&stack0xffffffcc;
-        piVar3 = FUN_0047c640((int *)&local_14);
+        piVar3 = makeCallbackJob((int *)&local_14);
         local_18 = (int *)&stack0xffffffcc;
-        FUN_004766e0(piVar5,(int *)*piVar3);
+        SequenceJob::append(piVar5,(int *)*piVar3);
         if (local_14 != (int *)0x0) {
           (**(code **)(*local_14 + 4))();
         }
         local_14 = (int *)&stack0xffffffcc;
-        iVar2 = FUN_0047c7f0(param_2);
+        iVar2 = getActorMotionClass(param_2);
         local_14 = (int *)&stack0xffffffc4;
         if (iVar2 == 1) {
           local_18 = (int *)&stack0xffffffc0;
           uStack_48 = 0x45a0d9;
           local_14 = (int *)&stack0xffffffc4;
-          puVar4 = FUN_00477f60(&local_14,STR_neighbor,STR_slip1);
+          puVar4 = makeUseJob(&local_14,STR_neighbor,STR_slip1);
         }
         else {
           local_18 = (int *)&stack0xffffffc0;
           uStack_48 = 0x45a101;
-          puVar4 = FUN_00477f60(&local_14,STR_neighbor,STR_slip3);
+          puVar4 = makeUseJob(&local_14,STR_neighbor,STR_slip3);
         }
         local_18 = (int *)&stack0xffffffcc;
-        FUN_004766e0(piVar5,(int *)*puVar4);
+        SequenceJob::append(piVar5,(int *)*puVar4);
         if (local_14 != (int *)0x0) {
           (**(code **)(*local_14 + 4))();
         }
         piVar3 = FUN_00459e40(&local_14,(int *)&DAT_4e2a0c);
-        FUN_0045f670(&local_20,piVar3);
+        RefSlot::assignRetaining(&local_20,piVar3);
         if (local_14 != (int *)0x0) {
           (**(code **)(*local_14 + 4))();
         }
         local_14 = (int *)&stack0xffffffcc;
-        piVar3 = FUN_0047c640((int *)&local_14);
+        piVar3 = makeCallbackJob((int *)&local_14);
         local_18 = (int *)&stack0xffffffcc;
-        FUN_004766e0(piVar5,(int *)*piVar3);
+        SequenceJob::append(piVar5,(int *)*piVar3);
         if (local_14 != (int *)0x0) {
           (**(code **)(*local_14 + 4))();
         }
@@ -653,9 +653,9 @@ void __thiscall onBehavior_459eb0(void *this,int param_1,void *param_2,undefined
         local_18 = (int *)&stack0xffffffc8;
         puStack_10 = (undefined1 *)&uStack_48;
         uStack_48 = STR_marbles;
-        piVar3 = FUN_0047c3b0((int *)&local_14);
+        piVar3 = makeTrickReactionJobWithSequence((int *)&local_14);
         puStack_10 = &stack0xffffffc4;
-        FUN_00444d30(param_2,(int *)*piVar3,param_1,cVar6);
+        Actor::queueJob(param_2,(int *)*piVar3,param_1,cVar6);
         if (local_14 != (int *)0x0) {
           (**(code **)(*local_14 + 4))();
         }
@@ -683,7 +683,7 @@ undefined4 * __cdecl create_Level_Tutorial3_HAL(undefined4 *param_1)
     piVar1 = (int *)0x0;
   }
   else {
-    FUN_00459180(piVar1);
+    Level_Tutorial3_HAL::initFields(piVar1);
     *piVar1 = (int)&PTR_FUN_004e2a40;
     piVar1[7] = 0;
   }
@@ -711,7 +711,7 @@ undefined4 * __cdecl create_Level_Tutorial3_Neighbor(undefined4 *param_1)
     piVar1 = (int *)0x0;
   }
   else {
-    FUN_004591a0(piVar1);
+    Level_Tutorial3_Neighbor::initFields(piVar1);
     *piVar1 = (int)&PTR_FUN_004e2a58;
     piVar1[6] = 0;
   }

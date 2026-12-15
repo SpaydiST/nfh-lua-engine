@@ -60,8 +60,8 @@ undefined4 * __thiscall FUN_004010f0(void *this,byte param_1)
   return this;
 }
 
-// ===== 0x401110  FUN_00401110  (26 байт)
-void FUN_00401110(void)
+// ===== 0x401110  App::retainOptions  (26 байт)  [high: src/app/App_menu_userdata.cpp:63 — Возвращает поле +0x2c со счётчиком ссылок; 0x402890 меняет через него coloredcursors (+0x2d) из 0x40a920]
+void App::retainOptions(void)
 
 {
   undefined4 *puVar1;
@@ -92,8 +92,8 @@ void FUN_00401130(void)
   return;
 }
 
-// ===== 0x401150  FUN_00401150  (26 байт)
-void FUN_00401150(void)
+// ===== 0x401150  App::retainUserData  (26 байт)  [high: src/app/App_menu_userdata.cpp:95 — Поле +0x30 заполняется из 0x40c920 в 0x40eb00; 0x401f70 передаёт объекту userdata.ngh]
+void App::retainUserData(void)
 
 {
   undefined4 *puVar1;
@@ -147,7 +147,7 @@ void FUN_00401170(int *param_1,undefined4 *param_2)
   if (local_24 != (int *)0x0) {
     (**(code **)(*local_24 + 4))();
   }
-  piVar1 = (int *)FUN_0040f180();
+  piVar1 = (int *)App::retainSfxEngine();
   local_8 = CONCAT31(local_8._1_3_,9);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
@@ -199,7 +199,7 @@ void FUN_00401170(int *param_1,undefined4 *param_2)
   local_20 = (int *)0x0;
   local_8 = CONCAT31(local_8._1_3_,0x10);
   (**(code **)(*local_1c + 0x14))();
-  FUN_00401335();
+  Menu::loadMainMenuStringsPart();
   return;
 }
 
@@ -211,8 +211,8 @@ undefined * Catch_0040131d(void)
   return &DAT_401330;
 }
 
-// ===== 0x401335  FUN_00401335  (130 байт)
-void FUN_00401335(void)
+// ===== 0x401335  Menu::loadMainMenuStringsPart  (130 байт)  [high: src/app/App_menu_userdata.cpp:214 — Продолжение 0x401170: mainmenu\strings.xml через слот +0x14; использует EBP родителя]
+void Menu::loadMainMenuStringsPart(void)
 
 {
   int iVar1;
@@ -292,9 +292,9 @@ void FUN_004013cf(void)
   
   *(undefined4 *)(unaff_EBP + -4) = 0xf;
   uStack_8 = 0x4013df;
-  FUN_00412e40((undefined4 *)(unaff_EBP + -0x30));
+  Window::copyVersionWords((undefined4 *)(unaff_EBP + -0x30));
   uStack_8 = *(undefined4 *)(unaff_EBP + -0x30);
-  puVar3 = (undefined4 *)FUN_00401150();
+  puVar3 = (undefined4 *)App::retainUserData();
   uStack_14 = *(undefined4 *)(unaff_EBP + 0x10);
   *(undefined4 **)(unaff_EBP + -0x28) = &local_c;
   local_10 = *(undefined4 *)(unaff_EBP + 0x14);
@@ -468,7 +468,7 @@ void FUN_00401780(undefined4 param_1)
   undefined4 uVar2;
   
   iVar1 = **(int **)(in_EAX + 0x18);
-  uVar2 = FUN_00412e20();
+  uVar2 = Window::getHandle();
   (**(code **)(iVar1 + 0x38))(param_1,uVar2);
   return;
 }
@@ -481,7 +481,7 @@ void FUN_004017a0(int param_1)
   
   (**(code **)(**(int **)(in_EAX + 0x18) + 0x3c))();
   if (param_1 == 0) {
-    FUN_004017e0();
+    Menu::requestQuitIfAttached();
   }
   else {
     if (param_1 == 1) {
@@ -489,21 +489,21 @@ void FUN_004017a0(int param_1)
       return;
     }
     if (param_1 == 2) {
-      FUN_00401990();
+      Menu::dispatchExitLevel();
       return;
     }
   }
   return;
 }
 
-// ===== 0x4017e0  FUN_004017e0  (13 байт)
-void FUN_004017e0(void)
+// ===== 0x4017e0  Menu::requestQuitIfAttached  (13 байт)  [high: src/app/App_menu_userdata.cpp:499 — Проверка +4 и вызов 0x40ff80; вызывается из 0x401e50 и подтверждения 0x401f70]
+void Menu::requestQuitIfAttached(void)
 
 {
   int in_EAX;
   
   if (*(int *)(in_EAX + 4) != 0) {
-    FUN_0040ff80();
+    App::requestQuit();
     return;
   }
   return;
@@ -548,7 +548,7 @@ void FUN_00401840(int param_1,undefined1 param_2)
   if (piVar1 != (int *)0x0) {
     (**(code **)(*piVar1 + 4))();
   }
-  FUN_00401110();
+  App::retainOptions();
   *(undefined1 *)(piVar1 + 1) = param_2;
   piVar1[9] = piVar1[10];
   *(undefined1 *)((int)piVar1 + 0x1d) = *(undefined1 *)((int)piVar1 + 0x2d);
@@ -606,8 +606,8 @@ void FUN_00401980(void)
   return;
 }
 
-// ===== 0x401990  FUN_00401990  (8 байт)
-void FUN_00401990(void)
+// ===== 0x401990  Menu::dispatchExitLevel  (8 байт)  [medium: src/app/App_menu_userdata.cpp:609 — Делегирует через +0x18 слот +0x24; используется в ветке mm_exitlevel 0x402100 и в 0x401f70]
+void Menu::dispatchExitLevel(void)
 
 {
   int in_EAX;
@@ -641,7 +641,7 @@ void FUN_004019c0(int param_1,undefined4 *param_2)
   piStack_8 = (int *)&LAB_00495580;
   uStack_3 = 0;
   FUN_004010d0();
-  puVar1 = (undefined4 *)FUN_00401150();
+  puVar1 = (undefined4 *)App::retainUserData();
   _local_4 = CONCAT31(uStack_3,5);
   (**(code **)(*(int *)*puVar1 + 0x28))();
   if (param_2 != (undefined4 *)0x0) {
@@ -703,8 +703,8 @@ void FUN_00401ac0(void)
   return;
 }
 
-// ===== 0x401b00  FUN_00401b00  (216 байт)
-int * __cdecl FUN_00401b00(int *param_1,undefined4 param_2,int *param_3,undefined4 *param_4)
+// ===== 0x401b00  Menu::createForMode  (216 байт)  [medium: src/app/App_menu_userdata.cpp:706 — Из 0x40f490 и 0x40f600; обёртка над 0x401ca0 с проверками режима 2 и 4]
+int * __cdecl Menu::createForMode(int *param_1,undefined4 param_2,int *param_3,undefined4 *param_4)
 
 {
   int *piVar1;
@@ -723,7 +723,7 @@ int * __cdecl FUN_00401b00(int *param_1,undefined4 param_2,int *param_3,undefine
     (**(code **)(*local_18 + 4))();
   }
   if (piVar1 == (int *)0x2) {
-    FUN_00401990();
+    Menu::dispatchExitLevel();
   }
   else if (piVar1 == (int *)0x4) {
     FUN_004019c0((int)piVar2,param_4);
@@ -871,10 +871,10 @@ undefined4 * FUN_00401de0(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x401e50  FUN_00401e50  (277 байт)
+// ===== 0x401e50  Menu::onQuitRequest  (277 байт)  [high: src/app/App_menu_userdata.cpp:874 — Флаг запроса +4 выбирает 0x4017e0 либо диалог STR_reallyquit через +0x58]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00401e50(int param_1)
+undefined4 Menu::onQuitRequest(int param_1)
 
 {
   int **ppiVar1;
@@ -890,7 +890,7 @@ undefined4 FUN_00401e50(int param_1)
   
   if (*(char *)(param_1 + 4) == '\0') {
     ppiStack_30 = (int **)0x401f4f;
-    uVar3 = FUN_004017e0();
+    uVar3 = Menu::requestQuitIfAttached();
   }
   else {
     ppiStack_30 = (int **)0x401e8e;
@@ -929,8 +929,8 @@ undefined4 FUN_00401e50(int param_1)
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x401f70  FUN_00401f70  (364 байт)
-undefined4 FUN_00401f70(int param_1)
+// ===== 0x401f70  Menu::onConfirmationResult  (364 байт)  [high: src/app/App_menu_userdata.cpp:932 — Разбирает поля +4 и +8; при ответе 2 направляет ID 2 к 0x4017e0 и ID 8 к userdata.ngh с флагом 1]
+undefined4 Menu::onConfirmationResult(int param_1)
 
 {
   int iVar1;
@@ -944,7 +944,7 @@ undefined4 FUN_00401f70(int param_1)
   switch(iVar1) {
   case 0:
     if (*(int *)(param_1 + 8) == 2) {
-      uVar3 = FUN_004017e0();
+      uVar3 = Menu::requestQuitIfAttached();
       return CONCAT31((int3)((uint)uVar3 >> 8),1);
     }
     break;
@@ -954,7 +954,7 @@ undefined4 FUN_00401f70(int param_1)
     break;
   case 3:
     if (*(int *)(param_1 + 8) == 2) {
-      uVar3 = FUN_00401990();
+      uVar3 = Menu::dispatchExitLevel();
       return CONCAT31((int3)((uint)uVar3 >> 8),1);
     }
     break;
@@ -973,7 +973,7 @@ undefined4 FUN_00401f70(int param_1)
     if (*(int *)(param_1 + 8) == 2) {
       FUN_004010d0();
       local_4._0_1_ = 2;
-      puVar2 = (undefined4 *)FUN_00401150();
+      puVar2 = (undefined4 *)App::retainUserData();
       local_4._0_1_ = 3;
       iVar1 = (**(code **)(*(int *)*puVar2 + 0x30))("userdata.ngh",1);
       local_4._0_1_ = 2;
@@ -998,10 +998,10 @@ switchD_00401fa4_default:
   return CONCAT31((int3)((uint)iVar1 >> 8),1);
 }
 
-// ===== 0x402100  FUN_00402100  (277 байт)
+// ===== 0x402100  Menu::onExitLevelRequest  (277 байт)  [high: src/app/App_menu_userdata.cpp:1001 — Выбирает 0x401990 либо диалог STR_mm_exitlevel через +0x58 по флагу +4]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402100(int param_1)
+undefined4 Menu::onExitLevelRequest(int param_1)
 
 {
   int **ppiVar1;
@@ -1017,7 +1017,7 @@ undefined4 FUN_00402100(int param_1)
   
   if (*(char *)(param_1 + 4) == '\0') {
     ppiStack_30 = (int **)0x4021ff;
-    uVar3 = FUN_00401990();
+    uVar3 = Menu::dispatchExitLevel();
   }
   else {
     ppiStack_30 = (int **)0x40213e;
@@ -1056,11 +1056,11 @@ undefined4 FUN_00402100(int param_1)
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x402220  FUN_00402220  (255 байт)
+// ===== 0x402220  Menu::promptExitLevel  (255 байт)  [high: src/app/App_menu_userdata.cpp:1059 — Диалог +0x58 с STR_mm_exitlevel без прямой ветки 0x402100]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x004022ef */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402220(void)
+undefined4 Menu::promptExitLevel(void)
 
 {
   undefined4 *puVar1;
@@ -1118,11 +1118,11 @@ undefined4 __fastcall FUN_00402320(int *param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402380  FUN_00402380  (255 байт)
+// ===== 0x402380  Menu::promptRestartLevel  (255 байт)  [high: src/app/App_menu_userdata.cpp:1121 — Извлекает STR_mm_restartlevel через STR_string и вызывает слот диалога +0x58]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x0040244f */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402380(void)
+undefined4 Menu::promptRestartLevel(void)
 
 {
   undefined4 *puVar1;
@@ -1166,8 +1166,8 @@ undefined4 FUN_00402380(void)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x402590  FUN_00402590  (217 байт)
-undefined4 FUN_00402590(int param_1)
+// ===== 0x402590  Menu::applyOptions  (217 байт)  [high: src/app/App_menu_userdata.cpp:1169 — Перенос полей UI в структуру 0x401110; +8/+0xc/+0x19/+0x2d совпадают с атрибутами 0x40a920]
+undefined4 Menu::applyOptions(int param_1)
 
 {
   undefined4 uVar1;
@@ -1176,7 +1176,7 @@ undefined4 FUN_00402590(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  FUN_00401110();
+  App::retainOptions();
   local_4._0_1_ = 3;
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1199,8 +1199,8 @@ undefined4 FUN_00402590(int param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402670  FUN_00402670  (281 байт)
-undefined4 FUN_00402670(int param_1)
+// ===== 0x402670  Menu::previewAudioOptions  (281 байт)  [medium: src/app/App_menu_userdata.cpp:1202 — Вызывает 0x40f030 и 0x40f070; флаг +7 обнуляет музыку и +8 разрешает воспроизведение]
+undefined4 Menu::previewAudioOptions(int param_1)
 
 {
   undefined4 uVar1;
@@ -1215,7 +1215,7 @@ undefined4 FUN_00402670(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  FUN_0040f030();
+  App::applyMasterVolume();
   local_4._0_1_ = 0;
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1228,7 +1228,7 @@ undefined4 FUN_00402670(int param_1)
   }
   FUN_004010d0();
   local_4._0_1_ = 2;
-  uVar1 = FUN_0040f070(bVar4);
+  uVar1 = App::applyMusicVolume(bVar4);
   local_4._0_1_ = 0;
   if (local_14 != (int *)0x0) {
     uVar1 = (**(code **)(*local_14 + 4))();
@@ -1237,7 +1237,7 @@ undefined4 FUN_00402670(int param_1)
   if (*(char *)(param_1 + 8) != '\0') {
     FUN_004010d0();
     local_4._0_1_ = 3;
-    puVar2 = (undefined4 *)FUN_0040f180();
+    puVar2 = (undefined4 *)App::retainSfxEngine();
     local_4._0_1_ = 4;
     (**(code **)(*(int *)*puVar2 + 0x2c))(*(undefined4 *)(param_1 + 0xc),0x3f800000,0x3f000000);
     local_4._0_1_ = 3;
@@ -1268,7 +1268,7 @@ undefined4 FUN_00402790(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  iVar1 = FUN_0040f180();
+  iVar1 = App::retainSfxEngine();
   local_4._0_1_ = 3;
   if (local_1c != (int *)0x0) {
     iVar1 = (**(code **)(*local_1c + 4))();
@@ -1303,10 +1303,10 @@ LAB_00402863:
   return CONCAT31((int3)((uint)iVar1 >> 8),1);
 }
 
-// ===== 0x402890  FUN_00402890  (195 байт)
+// ===== 0x402890  Menu::applyColoredCursors  (195 байт)  [high: src/app/App_menu_userdata.cpp:1306 — Обновляет GameOptions +0x2d; вызовы 0x405cc0 и 0x404da0 перед выбором arrow]
 /* WARNING: Removing unreachable block (ram,0x0040293b) */
 
-undefined4 __thiscall FUN_00402890(void *this,int param_1)
+undefined4 __thiscall Menu::applyColoredCursors(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1316,7 +1316,7 @@ undefined4 __thiscall FUN_00402890(void *this,int param_1)
   int *local_10;
   
   FUN_004010d0();
-  piVar1 = (int *)FUN_00401110();
+  piVar1 = (int *)App::retainOptions();
   *(undefined1 *)(*piVar1 + 0x2d) = *(undefined1 *)(param_1 + 4);
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1324,15 +1324,15 @@ undefined4 __thiscall FUN_00402890(void *this,int param_1)
   if (local_10 != (int *)0x0) {
     (**(code **)(*local_10 + 4))();
   }
-  FUN_00405cc0(*(int *)((int)this + 4));
-  FUN_00404da0(*(int **)((int)this + 4));
+  Input::unloadCursorSet(*(int *)((int)this + 4));
+  Input::loadCursorSet(*(int **)((int)this + 4));
   puVar2 = (undefined4 *)FUN_00401dc0();
   uVar3 = (**(code **)(*(int *)*puVar2 + 0x1c))(L"arrow");
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x402960  FUN_00402960  (132 байт)
-undefined4 FUN_00402960(int param_1)
+// ===== 0x402960  Menu::applyAutoscroll  (132 байт)  [high: src/app/App_menu_userdata.cpp:1334 — Копирует байт +4 в GameOptions +4 через 0x401110; 0x40a920 сохраняет его как autoscroll]
+undefined4 Menu::applyAutoscroll(int param_1)
 
 {
   int *piVar1;
@@ -1341,7 +1341,7 @@ undefined4 FUN_00402960(int param_1)
   int *local_10;
   
   FUN_004010d0();
-  piVar1 = (int *)FUN_00401110();
+  piVar1 = (int *)App::retainOptions();
   iVar2 = *piVar1;
   *(undefined1 *)(iVar2 + 4) = *(undefined1 *)(param_1 + 4);
   if (in_stack_ffffffec != (int *)0x0) {
@@ -1353,26 +1353,26 @@ undefined4 FUN_00402960(int param_1)
   return CONCAT31((int3)((uint)iVar2 >> 8),1);
 }
 
-// ===== 0x4029f0  FUN_004029f0  (93 байт)
-undefined4 __fastcall FUN_004029f0(int *param_1)
+// ===== 0x4029f0  Menu::onSaveOptions  (93 байт)  [high: src/app/App_menu_userdata.cpp:1356 — Цепочка 0x40f0a0 → 0x40a920 завершает запись gameoptions.xml]
+undefined4 __fastcall Menu::onSaveOptions(int *param_1)
 
 {
   undefined4 uVar1;
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  uVar1 = FUN_0040f0a0();
+  uVar1 = App::saveOptions();
   if (param_1 != (int *)0x0) {
     uVar1 = (**(code **)(*param_1 + 4))();
   }
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402a50  FUN_00402a50  (255 байт)
+// ===== 0x402a50  Menu::promptResetUserData  (255 байт)  [high: src/app/App_menu_userdata.cpp:1371 — Извлекает STR_mm_resetuserdata и вызывает слот диалога +0x58; запись не выполняет]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x00402b1f */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402a50(void)
+undefined4 Menu::promptResetUserData(void)
 
 {
   undefined4 *puVar1;
@@ -1427,8 +1427,8 @@ undefined4 __thiscall FUN_00402bd0(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402cc0  FUN_00402cc0  (99 байт)
-void FUN_00402cc0(int param_1)
+// ===== 0x402cc0  FrameTimer::initialize  (99 байт)  [high: src/app/App_menu_userdata.cpp:1430 — Вызывается с 60 из 0x40eb00; QueryPerformanceFrequency с запасным 1000 и окно 0.5 с; начало из 0x402da0]
+void FrameTimer::initialize(int param_1)
 
 {
   undefined4 *in_EAX;
@@ -1451,13 +1451,13 @@ void FUN_00402cc0(int param_1)
     in_EAX[0xd] = 0;
   }
   in_EAX[0xb] = 0;
-  fVar2 = FUN_00402da0();
+  fVar2 = FrameTimer::elapsedSeconds();
   in_EAX[0xb] = (float)fVar2;
   return;
 }
 
-// ===== 0x402d30  FUN_00402d30  (101 байт)
-void __fastcall FUN_00402d30(int param_1)
+// ===== 0x402d30  FrameTimer::sampleFps  (101 байт)  [high: src/app/App_menu_userdata.cpp:1459 — 0x410070 вызывает для +0x50; счётчик +0x40 делится на интервал 0x402da0 при превышении порога +0x3c]
+void __fastcall FrameTimer::sampleFps(int param_1)
 
 {
   float fVar1;
@@ -1467,7 +1467,7 @@ void __fastcall FUN_00402d30(int param_1)
   
   if (in_EAX != 0) {
     *(int *)(param_1 + 0x40) = *(int *)(param_1 + 0x40) + 1;
-    fVar3 = FUN_00402da0();
+    fVar3 = FrameTimer::elapsedSeconds();
     fVar1 = (float)fVar3 - *(float *)(param_1 + 0x38);
     if (*(float *)(param_1 + 0x3c) < fVar1) {
       fVar2 = (float)*(int *)(param_1 + 0x40);
@@ -1483,8 +1483,8 @@ void __fastcall FUN_00402d30(int param_1)
   return;
 }
 
-// ===== 0x402da0  FUN_00402da0  (82 байт)
-float10 FUN_00402da0(void)
+// ===== 0x402da0  FrameTimer::elapsedSeconds  (82 байт)  [high: src/app/App_menu_userdata.cpp:1486 — QueryPerformanceCounter или timeGetTime делится на частоту +0x30; вычитается начало +0x2c]
+float10 FrameTimer::elapsedSeconds(void)
 
 {
   BOOL BVar1;
@@ -1956,8 +1956,8 @@ undefined4 Catch_004033bb(void)
   return 0x403388;
 }
 
-// ===== 0x4033d0  FUN_004033d0  (332 байт)
-void FUN_004033d0(int param_1,char *param_2,char *param_3)
+// ===== 0x4033d0  UserPaths::initDocumentsDirectory  (332 байт)  [high: src/app/App_menu_userdata.cpp:1959 — 0x403dd0 → SHGetFolderPathA(0x8005) и два CreateDirectoryA для подпапок; буфер +0x214]
+void UserPaths::initDocumentsDirectory(int param_1,char *param_2,char *param_3)
 
 {
   char *pcVar1;
@@ -2678,7 +2678,7 @@ undefined4 * __cdecl FUN_00403dd0(undefined4 *param_1,char *param_2,char *param_
   if (piVar2 != (int *)0x0) {
     (**(code **)(*piVar2 + 4))();
   }
-  FUN_004033d0((int)piVar2,param_3,param_4);
+  UserPaths::initDocumentsDirectory((int)piVar2,param_3,param_4);
   *param_1 = piVar2;
   if (piVar2 != (int *)0x0) {
     (**(code **)*piVar2)();

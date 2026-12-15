@@ -441,8 +441,8 @@ undefined4 * __thiscall FUN_0043e9e0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x43ea50  FUN_0043ea50  (233 байт)
-undefined4 __thiscall FUN_0043ea50(void *this,int param_1)
+// ===== 0x43ea50  LevelScript::onAddObject  (233 байт)  [high: Level_core_neighbor_ai.cpp:444. L444: Имя из +4 и координаты из +8 идут в 0x448bf0 и 0x444670; видимость +0x14 соответствует 0x43c780]
+undefined4 __thiscall LevelScript::onAddObject(void *this,int param_1)
 
 {
   int *piVar1;
@@ -459,7 +459,7 @@ undefined4 __thiscall FUN_0043ea50(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  FUN_00448bf0((void *)*piVar1,&local_18,puVar3);
+  Level::findGLObject((void *)*piVar1,&local_18,puVar3);
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
   }
@@ -468,7 +468,7 @@ undefined4 __thiscall FUN_0043ea50(void *this,int param_1)
     local_10 = &stack0xffffffdc;
     FUN_004356e0(*(undefined4 **)(param_1 + 4));
   }
-  FUN_00444670(local_18,(undefined4 *)(param_1 + 8));
+  GLObject::setPosition(local_18,(undefined4 *)(param_1 + 8));
   local_10 = &stack0xffffffd4;
   uVar2 = LevelFactory::createLevel(*(void **)((int)this + 0x14),*(undefined4 **)(param_1 + 4),
                        *(undefined4 *)((int)this + 4),(undefined4 *)(uint)*(byte *)(param_1 + 0x14),
@@ -479,8 +479,8 @@ undefined4 __thiscall FUN_0043ea50(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x43ebf0  FUN_0043ebf0  (167 байт)
-undefined4 __thiscall FUN_0043ebf0(void *this,int param_1)
+// ===== 0x43ebf0  LevelScript::onSetPos  (167 байт)  [high: Level_core_neighbor_ai.cpp:482. L482: 0x448bf0 по имени +4 и 0x444670 с парой +8; схема 0x43cab0]
+undefined4 __thiscall LevelScript::onSetPos(void *this,int param_1)
 
 {
   int *piVar1;
@@ -495,13 +495,13 @@ undefined4 __thiscall FUN_0043ebf0(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_18);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_14,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_14,puVar2);
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
   }
   local_18 = (int *)0x0;
   if (local_14 != (int *)0x0) {
-    puVar2 = (undefined4 *)FUN_00444670(local_14,(undefined4 *)(param_1 + 8));
+    puVar2 = (undefined4 *)GLObject::setPosition(local_14,(undefined4 *)(param_1 + 8));
   }
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
@@ -509,8 +509,8 @@ undefined4 __thiscall FUN_0043ebf0(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43eca0  FUN_0043eca0  (205 байт)
-undefined4 __thiscall FUN_0043eca0(void *this,int param_1)
+// ===== 0x43eca0  LevelScript::onAddNeighbor  (205 байт)  [high: Level_core_neighbor_ai.cpp:512. L512: 0x448d70 берёт текущую комнату; 0x44bf30 добавляет соседа комнаты с двумя дверьми и стоимостью по схеме 0x43cb70]
+undefined4 __thiscall LevelScript::onAddNeighbor(void *this,int param_1)
 
 {
   int *piVar1;
@@ -525,14 +525,14 @@ undefined4 __thiscall FUN_0043eca0(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  piVar1 = FUN_00448d70((void *)*piVar1,(int *)&local_18,puVar2);
+  piVar1 = Level::findRoom((void *)*piVar1,(int *)&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     piVar1 = (int *)(**(code **)(*local_14 + 4))();
   }
   local_14 = (int *)0x0;
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffd8;
-    piVar1 = (int *)FUN_0044bf30(local_18,*(undefined4 **)(param_1 + 4),
+    piVar1 = (int *)Room::addNeighborLink(local_18,*(undefined4 **)(param_1 + 4),
                                  *(undefined4 **)(param_1 + 8),*(undefined4 **)(param_1 + 0xc),
                                  *(int *)(param_1 + 0x10));
   }
@@ -542,8 +542,8 @@ undefined4 __thiscall FUN_0043eca0(void *this,int param_1)
   return CONCAT31((int3)((uint)piVar1 >> 8),1);
 }
 
-// ===== 0x43ed70  FUN_0043ed70  (181 байт)
-undefined4 __thiscall FUN_0043ed70(void *this,int param_1)
+// ===== 0x43ed70  LevelScript::onAddHotSpot  (181 байт)  [high: Level_core_neighbor_ai.cpp:545. L545: Ключ +0x0c и смещение +4 переданы в 0x4475b0; схема 0x43cc90]
+undefined4 __thiscall LevelScript::onAddHotSpot(void *this,int param_1)
 
 {
   int *piVar1;
@@ -558,7 +558,7 @@ undefined4 __thiscall FUN_0043ed70(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
@@ -566,7 +566,7 @@ undefined4 __thiscall FUN_0043ed70(void *this,int param_1)
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffe0;
     puVar2 = (undefined4 *)
-             FUN_004475b0(local_18,*(undefined4 **)(param_1 + 0xc),(undefined4 *)(param_1 + 4));
+             GLObject::setHotspotOffset(local_18,*(undefined4 **)(param_1 + 0xc),(undefined4 *)(param_1 + 4));
   }
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
@@ -574,8 +574,8 @@ undefined4 __thiscall FUN_0043ed70(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43ee80  FUN_0043ee80  (189 байт)
-undefined4 __thiscall FUN_0043ee80(void *this,int param_1)
+// ===== 0x43ee80  LevelScript::onSetSpeed  (189 байт)  [high: Level_core_neighbor_ai.cpp:577. L577: Имя анимации и три значения переданы в 0x447520; схема 0x43cdc0]
+undefined4 __thiscall LevelScript::onSetSpeed(void *this,int param_1)
 
 {
   int *piVar1;
@@ -590,7 +590,7 @@ undefined4 __thiscall FUN_0043ee80(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
@@ -598,7 +598,7 @@ undefined4 __thiscall FUN_0043ee80(void *this,int param_1)
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffd8;
     puVar2 = (undefined4 *)
-             FUN_00447520(local_18,*(undefined4 **)(param_1 + 4),*(int **)(param_1 + 8),
+             Actor::setAnimationSpeed(local_18,*(undefined4 **)(param_1 + 4),*(int **)(param_1 + 8),
                           *(undefined4 *)(param_1 + 0xc),*(undefined4 *)(param_1 + 0x10));
   }
   if (local_18 != (int *)0x0) {
@@ -607,8 +607,8 @@ undefined4 __thiscall FUN_0043ee80(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43ef40  FUN_0043ef40  (212 байт)
-void __fastcall FUN_0043ef40(int *param_1)
+// ===== 0x43ef40  ActionRecord::releaseFields  (212 байт)  [high: Level_core_neighbor_ai.cpp:610. L610: Обнуляет восемь ссылок от +0x1c до +0; освобождает временную запись действия в 0x446de0]
+void __fastcall ActionRecord::releaseFields(int *param_1)
 
 {
   
@@ -652,8 +652,8 @@ void __fastcall FUN_0043ef40(int *param_1)
   return;
 }
 
-// ===== 0x43f0c0  FUN_0043f0c0  (197 байт)
-undefined4 __thiscall FUN_0043f0c0(void *this,int param_1)
+// ===== 0x43f0c0  LevelScript::onAddContent  (197 байт)  [high: Level_core_neighbor_ai.cpp:655. L655: 0x437ac0 меняет количество из +8 по имени из +4; схема 0x43d110]
+undefined4 __thiscall LevelScript::onAddContent(void *this,int param_1)
 
 {
   int *piVar1;
@@ -668,7 +668,7 @@ undefined4 __thiscall FUN_0043f0c0(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
@@ -676,7 +676,7 @@ undefined4 __thiscall FUN_0043f0c0(void *this,int param_1)
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffd8;
     puVar2 = (undefined4 *)
-             FUN_00437ac0(*(void **)((int)this + 0x14),local_18,*(undefined4 **)(param_1 + 4),
+             World::applyInventoryDelta(*(void **)((int)this + 0x14),local_18,*(undefined4 **)(param_1 + 4),
                           *(int *)(param_1 + 8));
   }
   if (local_18 != (int *)0x0) {
@@ -685,8 +685,8 @@ undefined4 __thiscall FUN_0043f0c0(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43f190  FUN_0043f190  (301 байт)
-undefined4 __thiscall FUN_0043f190(void *this,int param_1)
+// ===== 0x43f190  LevelScript::onSetFlag  (301 байт)  [high: Level_core_neighbor_ai.cpp:688. L688: Поиск объекта из +8 либо +0x0c; маска и байт из события в 0x43c280; схема 0x43d1d0]
+undefined4 __thiscall LevelScript::onSetFlag(void *this,int param_1)
 
 {
   int *piVar1;
@@ -709,7 +709,7 @@ undefined4 __thiscall FUN_0043f190(void *this,int param_1)
     local_4._0_1_ = 6;
     piVar2 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
     local_4._0_1_ = 8;
-    piVar2 = FUN_00448b30((void *)*piVar2,(int *)&local_1c,puVar3);
+    piVar2 = Level::findObject((void *)*piVar2,(int *)&local_1c,puVar3);
     local_4._0_1_ = 9;
     piVar1 = piVar2;
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
@@ -721,7 +721,7 @@ undefined4 __thiscall FUN_0043f190(void *this,int param_1)
     local_4._0_1_ = 2;
     piVar2 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
     local_4._0_1_ = 4;
-    piVar2 = FUN_00448b30((void *)*piVar2,(int *)&local_1c,puVar3);
+    piVar2 = Level::findObject((void *)*piVar2,(int *)&local_1c,puVar3);
     local_4._0_1_ = 5;
     piVar1 = piVar2;
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
@@ -747,8 +747,8 @@ LAB_0043f299:
   return CONCAT31((int3)((uint)piVar1 >> 8),1);
 }
 
-// ===== 0x43f310  FUN_0043f310  (189 байт)
-undefined4 __thiscall FUN_0043f310(void *this,int param_1)
+// ===== 0x43f310  LevelScript::onAddInvObjImg  (189 байт)  [high: Level_core_neighbor_ai.cpp:750. L750: 0x448e30 находит предмет; имя и gfx в 0x44c1e0; схема 0x43d3a0]
+undefined4 __thiscall LevelScript::onAddInvObjImg(void *this,int param_1)
 
 {
   int *piVar1;
@@ -763,7 +763,7 @@ undefined4 __thiscall FUN_0043f310(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448e30((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findInventoryObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
@@ -771,7 +771,7 @@ undefined4 __thiscall FUN_0043f310(void *this,int param_1)
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffe0;
     puVar2 = (undefined4 *)
-             FUN_0044c1e0(local_18,*(undefined4 **)(param_1 + 4),*(undefined4 **)(param_1 + 8));
+             InventoryObject::setImage(local_18,*(undefined4 **)(param_1 + 4),*(undefined4 **)(param_1 + 8));
   }
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
@@ -779,8 +779,8 @@ undefined4 __thiscall FUN_0043f310(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43f3d0  FUN_0043f3d0  (281 байт)
-undefined4 __thiscall FUN_0043f3d0(void *this,int param_1)
+// ===== 0x43f3d0  LevelScript::onAddIngredient  (281 байт)  [high: Level_core_neighbor_ai.cpp:782. L782: 0x448950 получает комбинацию; имя и remove в 0x44a590; схема 0x43d5e0]
+undefined4 __thiscall LevelScript::onAddIngredient(void *this,int param_1)
 
 {
   int *piVar1;
@@ -793,7 +793,7 @@ undefined4 __thiscall FUN_0043f3d0(void *this,int param_1)
   
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_1c);
   local_4._0_1_ = 1;
-  piVar1 = FUN_00448950((void *)*piVar1,(int *)&local_20);
+  piVar1 = Level::findCombination((void *)*piVar1,(int *)&local_20);
   local_4._0_1_ = 3;
   if (local_1c != (int *)0x0) {
     piVar1 = (int *)(**(code **)(*local_1c + 4))();
@@ -801,13 +801,13 @@ undefined4 __thiscall FUN_0043f3d0(void *this,int param_1)
   local_1c = (int *)0x0;
   if (local_20 != (int *)0x0) {
     local_14 = (int *)&stack0xffffffcc;
-    FUN_0044a590(local_20,*(int **)(param_1 + 4),*(undefined1 *)(param_1 + 8));
+    Combination::addIngredient(local_20,*(int **)(param_1 + 4),*(undefined1 *)(param_1 + 8));
     puStack_10 = &stack0xffffffd0;
     puVar2 = *(undefined4 **)(param_1 + 4);
     local_4._0_1_ = 4;
     piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&piStack_18);
     local_4._0_1_ = 6;
-    piVar1 = FUN_00448b30((void *)*piVar1,(int *)&local_14,puVar2);
+    piVar1 = Level::findObject((void *)*piVar1,(int *)&local_14,puVar2);
     if (piStack_18 != (int *)0x0) {
       piVar1 = (int *)(**(code **)(*piStack_18 + 4))();
     }
@@ -826,8 +826,8 @@ undefined4 __thiscall FUN_0043f3d0(void *this,int param_1)
   return CONCAT31((int3)((uint)piVar1 >> 8),1);
 }
 
-// ===== 0x43f500  FUN_0043f500  (162 байт)
-undefined4 __thiscall FUN_0043f500(void *this,int param_1)
+// ===== 0x43f500  LevelScript::onChangeMoveType  (162 байт)  [high: Level_core_neighbor_ai.cpp:829. L829: Имя управляемого актёра из DAT_5195e0; sneaking записывается как 0 или 1 в +0x38; схема 0x43d710]
+undefined4 __thiscall LevelScript::onChangeMoveType(void *this,int param_1)
 
 {
   int *piVar1;
@@ -842,7 +842,7 @@ undefined4 __thiscall FUN_0043f500(void *this,int param_1)
   puVar2 = DAT_5195e0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   local_4._0_1_ = 5;
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
@@ -891,14 +891,14 @@ undefined4 __thiscall FUN_0043f5b0(void *this,undefined4 *param_1)
   FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_30);
   piStack_18 = (int *)&stack0xffffffac;
   local_4._0_1_ = 1;
-  FUN_00448bf0(local_30,&piStack_3c,DAT_5195e0);
+  Level::findGLObject(local_30,&piStack_3c,DAT_5195e0);
   piStack_18 = (int *)&stack0xffffffac;
   local_4._0_1_ = 2;
-  puVar3 = FUN_00448bf0(local_30,&piStack_40,(undefined4 *)param_1[1]);
+  puVar3 = Level::findGLObject(local_30,&piStack_40,(undefined4 *)param_1[1]);
   local_4._0_1_ = 3;
   if (piStack_40 == (int *)0x0) goto LAB_0043fa02;
   piStack_18 = (int *)&stack0xffffffa8;
-  uVar4 = FUN_004454a0(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
+  uVar4 = Actor::canInterruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
   if ((char)uVar4 == '\0') {
 LAB_0043fa47:
     iVar1 = *(int *)((int)this + 0x14);
@@ -910,10 +910,10 @@ LAB_0043fa47:
     *(undefined4 **)(iVar1 + 0x50) = param_1;
   }
   else {
-    piVar5 = FUN_00444b00(piStack_40,(int *)&piStack_20);
+    piVar5 = GLObject::getRoom(piStack_40,(int *)&piStack_20);
     piStack_18 = (int *)&stack0xffffffa8;
     local_4._0_1_ = 4;
-    bVar2 = FUN_004484d0(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)*piVar5);
+    bVar2 = Actor::compareTransitionRoutes(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)*piVar5);
     local_4._0_1_ = 3;
     if (piStack_20 != (int *)0x0) {
       (**(code **)(*piStack_20 + 4))();
@@ -929,7 +929,7 @@ LAB_0043fa47:
       (**(code **)*piVar5)();
     }
     local_4._0_1_ = 7;
-    FUN_00445500(piStack_40,(int *)&piStack_20);
+    GLObject::firstNonzeroContentName(piStack_40,(int *)&piStack_20);
     local_4._0_1_ = 8;
     uVar4 = FUN_0043c2b0(piStack_40,0x10);
     if (uVar4 == 0) {
@@ -940,7 +940,7 @@ LAB_0043fa47:
         if (uVar4 == 0) {
           piVar6 = FUN_00473690((int *)&piStack_18);
           local_4._0_1_ = 0x14;
-          FUN_0045f670(&piStack_38,piVar6);
+          RefSlot::assignRetaining(&piStack_38,piVar6);
           local_4._0_1_ = 8;
           FUN_0044bb80((int *)&piStack_18);
         }
@@ -948,7 +948,7 @@ LAB_0043fa47:
           local_4._0_1_ = 0x10;
           piVar6 = piVar5;
           puStack_10 = &stack0xffffffac;
-          piVar7 = FUN_00444ad0(piStack_3c,(int *)&piStack_18);
+          piVar7 = Actor::getUsedObjectName(piStack_3c,(int *)&piStack_18);
           puStack_10 = &stack0xffffffa8;
           local_4._0_1_ = 0x12;
           bVar2 = wstring_equals((undefined4 *)*piVar7,piVar6);
@@ -956,9 +956,9 @@ LAB_0043fa47:
           FUN_0044bb80((int *)&piStack_18);
           if (!bVar2) {
             puStack_10 = &stack0xffffffa8;
-            piVar6 = FUN_00473e20((int *)&piStack_18);
+            piVar6 = makeEnterJob((int *)&piStack_18);
             local_4._0_1_ = 0x13;
-            FUN_0045f670(&piStack_38,piVar6);
+            RefSlot::assignRetaining(&piStack_38,piVar6);
             local_4._0_1_ = 8;
             FUN_0044bb80((int *)&piStack_18);
             uStack_2c = CONCAT31(uStack_2c._1_3_,1);
@@ -969,7 +969,7 @@ LAB_0043fa47:
         piStack_18 = (int *)&stack0xffffffac;
         local_4._0_1_ = 10;
         piVar6 = piVar5;
-        piVar7 = FUN_00444b00(piStack_40,&iStack_1c);
+        piVar7 = GLObject::getRoom(piStack_40,&iStack_1c);
         local_4._0_1_ = 0xc;
         FUN_0044bce0((void *)*piVar7,(int *)&piStack_34,piVar6);
         local_4._0_1_ = 0xe;
@@ -982,9 +982,9 @@ LAB_0043fa47:
         else {
           piStack_18 = (int *)&stack0xffffffac;
           puStack_10 = &stack0xffffffa4;
-          piVar6 = FUN_00474a20((int *)&piStack_18);
+          piVar6 = makeRoomTransitionJob((int *)&piStack_18);
           local_4._0_1_ = 0xf;
-          FUN_0045f670(&piStack_38,piVar6);
+          RefSlot::assignRetaining(&piStack_38,piVar6);
           local_4._0_1_ = 0xe;
           FUN_0044bb80((int *)&piStack_18);
           local_4._0_1_ = 8;
@@ -996,7 +996,7 @@ LAB_0043fa47:
       piStack_18 = (int *)&stack0xffffffac;
       piVar6 = FUN_004753e0((int *)&piStack_34);
       local_4._0_1_ = 9;
-      FUN_0045f670(&piStack_38,piVar6);
+      RefSlot::assignRetaining(&piStack_38,piVar6);
       local_4._0_1_ = 8;
       if (piStack_34 != (int *)0x0) {
         (**(code **)(*piStack_34 + 4))();
@@ -1005,9 +1005,9 @@ LAB_0043fa47:
     }
     piVar6 = piStack_38;
     puStack_10 = &stack0xffffffa4;
-    piVar7 = FUN_0044ad10((int *)&piStack_18);
+    piVar7 = create_ApproachJobWithContinuation((int *)&piStack_18);
     local_4._0_1_ = 0x15;
-    FUN_0045f670(&piStack_24,piVar7);
+    RefSlot::assignRetaining(&piStack_24,piVar7);
     local_4._0_1_ = 8;
     if (piStack_18 != (int *)0x0) {
       (**(code **)(*piStack_18 + 4))();
@@ -1018,7 +1018,7 @@ LAB_0043fa47:
     puStack_10 = &stack0xffffffa4;
     local_4._0_1_ = 0x16;
     puVar3 = (undefined4 *)
-             FUN_00447730(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_28,(int *)0x1);
+             Actor::interruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_28,(int *)0x1);
     local_4._0_1_ = 8;
     if (piStack_28 != (int *)0x0) {
       puVar3 = (undefined4 *)(**(code **)(*piStack_28 + 4))();
@@ -1059,8 +1059,8 @@ LAB_0043fa02:
   return CONCAT31((int3)((uint)puVar3 >> 8),1);
 }
 
-// ===== 0x43fa70  FUN_0043fa70  (641 байт)
-undefined4 __thiscall FUN_0043fa70(void *this,undefined4 *param_1)
+// ===== 0x43fa70  LevelScript::onGoToPos  (641 байт)  [high: Level_core_neighbor_ai.cpp:1062. L1062: Находит комнату по +4 и проверяет door в +0x15 перед 0x4757a0; схема 0x43e250]
+undefined4 __thiscall LevelScript::onGoToPos(void *this,undefined4 *param_1)
 
 {
   int iVar1;
@@ -1087,16 +1087,16 @@ undefined4 __thiscall FUN_0043fa70(void *this,undefined4 *param_1)
   FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_2c);
   piStack_28 = (int *)&stack0xffffffb0;
   local_4._0_1_ = 1;
-  FUN_00448bf0(local_2c,&piStack_38,DAT_5195e0);
+  Level::findGLObject(local_2c,&piStack_38,DAT_5195e0);
   piStack_28 = (int *)&stack0xffffffb0;
   local_4._0_1_ = 2;
-  FUN_00448d70(local_2c,(int *)&piStack_3c,(undefined4 *)param_1[1]);
+  Level::findRoom(local_2c,(int *)&piStack_3c,(undefined4 *)param_1[1]);
   piStack_28 = (int *)&stack0xffffffac;
   local_4._0_1_ = 3;
-  uVar4 = FUN_004454a0(piStack_38,*(undefined4 *)((int)this + 0x14),1);
+  uVar4 = Actor::canInterruptJobs(piStack_38,*(undefined4 *)((int)this + 0x14),1);
   if ((char)uVar4 != '\0') {
     piStack_28 = (int *)&stack0xffffffac;
-    bVar3 = FUN_004484d0(piStack_38,*(void **)((int)this + 0x14),piStack_3c);
+    bVar3 = Actor::compareTransitionRoutes(piStack_38,*(void **)((int)this + 0x14),piStack_3c);
     if (bVar3) {
       piStack_34 = (int *)0x0;
       local_4._0_1_ = 4;
@@ -1118,15 +1118,15 @@ undefined4 __thiscall FUN_0043fa70(void *this,undefined4 *param_1)
         aiStack_24[0] = *piVar5;
         piStack_28 = (int *)&stack0xffffffac;
         piStack_5c = (int *)0x43fbe4;
-        piVar5 = FUN_004757a0((int *)&piStack_28,param_1[1],aiStack_24);
+        piVar5 = makeMoveToPointJob((int *)&piStack_28,param_1[1],aiStack_24);
         local_4._0_1_ = 6;
       }
       else {
         piStack_28 = (int *)&stack0xffffffb0;
-        piVar5 = FUN_004764b0((int *)&piStack_28);
+        piVar5 = makeWalkToRoomJob((int *)&piStack_28);
         local_4._0_1_ = 5;
       }
-      FUN_0045f670(&piStack_34,piVar5);
+      RefSlot::assignRetaining(&piStack_34,piVar5);
       local_4._0_1_ = 4;
       if (piStack_28 != (int *)0x0) {
         (**(code **)(*piStack_28 + 4))();
@@ -1138,7 +1138,7 @@ undefined4 __thiscall FUN_0043fa70(void *this,undefined4 *param_1)
       piStack_28 = (int *)&stack0xffffffa8;
       local_4._0_1_ = 7;
       piStack_5c = (int *)0x43fc5d;
-      uVar6 = FUN_00447730(piStack_38,*(undefined4 *)((int)this + 0x14),piStack_30,(int *)0x1);
+      uVar6 = Actor::interruptJobs(piStack_38,*(undefined4 *)((int)this + 0x14),piStack_30,(int *)0x1);
       local_4._0_1_ = 4;
       if (piStack_30 != (int *)0x0) {
         uVar6 = (**(code **)(*piStack_30 + 4))();
@@ -1175,8 +1175,8 @@ LAB_0043fc9c:
   return CONCAT31((int3)((uint)uVar6 >> 8),1);
 }
 
-// ===== 0x43fd00  FUN_0043fd00  (2787 байт)
-undefined4 __thiscall FUN_0043fd00(void *this,undefined4 *param_1)
+// ===== 0x43fd00  LevelScript::onCombine  (2787 байт)  [high: Level_core_neighbor_ai.cpp:1178. L1178: Разрешает оба имени через 0x448b30 и обрабатывает decline и wrong; схема 0x43df20]
+undefined4 __thiscall LevelScript::onCombine(void *this,undefined4 *param_1)
 
 {
   void *this_00;
@@ -1225,20 +1225,20 @@ undefined4 __thiscall FUN_0043fd00(void *this,undefined4 *param_1)
   FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_38);
   piStack_1c = (int *)&stack0xffffff94;
   local_4._0_1_ = 1;
-  FUN_00448d70(local_38,(int *)&piStack_3c,(undefined4 *)param_1[2]);
+  Level::findRoom(local_38,(int *)&piStack_3c,(undefined4 *)param_1[2]);
   piStack_1c = (int *)&stack0xffffff94;
   iVar8 = 2;
   local_4._0_1_ = 2;
-  FUN_00448b30(local_38,(int *)&piStack_4c,(undefined4 *)param_1[1]);
+  Level::findObject(local_38,(int *)&piStack_4c,(undefined4 *)param_1[1]);
   piStack_1c = (int *)&stack0xffffff94;
   local_4._0_1_ = 3;
-  FUN_00448b30(local_38,(int *)&piStack_44,(undefined4 *)param_1[2]);
+  Level::findObject(local_38,(int *)&piStack_44,(undefined4 *)param_1[2]);
   piStack_1c = (int *)&stack0xffffff94;
   local_4._0_1_ = 5;
   puVar10 = DAT_5195e0;
   piVar2 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&piStack_24);
   local_4._0_1_ = 7;
-  FUN_00448bf0((void *)*piVar2,&piStack_50,puVar10);
+  Level::findGLObject((void *)*piVar2,&piStack_50,puVar10);
   local_4._0_1_ = 9;
   if (piStack_24 != (int *)0x0) {
     (**(code **)(*piStack_24 + 4))();
@@ -1318,7 +1318,7 @@ LAB_00440290:
       if (iVar8 == 0) {
         piVar2 = FUN_00418130(piStack_3c,(int *)&piStack_20);
         local_4._0_1_ = 0xe;
-        FUN_0045f670(&piStack_28,piVar2);
+        RefSlot::assignRetaining(&piStack_28,piVar2);
         local_4._0_1_ = 0xd;
         if (piStack_20 != (int *)0x0) {
           (**(code **)(*piStack_20 + 4))();
@@ -1341,7 +1341,7 @@ LAB_00440290:
         FUN_0043e7e0(&stack0xffffff88,(int *)&piStack_48);
         piVar2 = FUN_004366e0(pvVar15,&piStack_2c,piVar5,piVar11,piVar12,piVar2);
         local_4._0_1_ = 0x12;
-        FUN_0045f670(&piStack_54,piVar2);
+        RefSlot::assignRetaining(&piStack_54,piVar2);
         local_4._0_1_ = 0x11;
         if (piStack_2c != (int *)0x0) {
           (**(code **)(*piStack_2c + 4))();
@@ -1356,7 +1356,7 @@ LAB_004400b3:
         if ((iVar8 != 1) || (piStack_2c != (int *)0x0)) goto LAB_00440299;
         piVar2 = FUN_00418130(piStack_4c,(int *)&piStack_20);
         local_4._0_1_ = 0x1d;
-        FUN_0045f670(&piStack_40,piVar2);
+        RefSlot::assignRetaining(&piStack_40,piVar2);
         local_4._0_1_ = 0xd;
         FUN_0044bb80((int *)&piStack_20);
         piVar2 = param_1 + 4;
@@ -1373,7 +1373,7 @@ LAB_004400b3:
         FUN_0043e7e0(&stack0xffffff88,(int *)&piStack_48);
         piVar2 = FUN_004364f0(this_00,&piStack_20,piVar5,pvVar13,pvVar15,piVar2);
         local_4._0_1_ = 0x22;
-        FUN_0045f670(&piStack_54,piVar2);
+        RefSlot::assignRetaining(&piStack_54,piVar2);
         local_4._0_1_ = 0x21;
         FUN_0044bb80((int *)&piStack_20);
         local_4._0_1_ = 0x1e;
@@ -1414,7 +1414,7 @@ LAB_00440175:
         (**(code **)(*piStack_20 + 4))();
       }
       if ((char)uVar4 == '\0') {
-        piVar2 = FUN_00444ad0(piStack_50,(int *)&piStack_20);
+        piVar2 = Actor::getUsedObjectName(piStack_50,(int *)&piStack_20);
         iVar8 = *piVar2;
         FUN_0044bb80((int *)&piStack_20);
         if (iVar8 == 0) {
@@ -1427,7 +1427,7 @@ LAB_00440175:
     else if (piStack_2c == (int *)0x1) {
       piVar2 = FUN_00418130(piStack_44,(int *)&piStack_20);
       local_4._0_1_ = 0x17;
-      FUN_0045f670(&piStack_40,piVar2);
+      RefSlot::assignRetaining(&piStack_40,piVar2);
       FUN_0044bb80((int *)&piStack_20);
       piVar5 = piStack_44;
       piVar2 = param_1 + 4;
@@ -1450,7 +1450,7 @@ LAB_00440175:
       FUN_0043e7e0(&stack0xffffff88,(int *)&piStack_48);
       piVar2 = FUN_004364f0(pvVar15,&piStack_20,piVar6,piVar12,piVar5,piVar2);
       local_4._0_1_ = 0x1c;
-      FUN_0045f670(&piStack_54,piVar2);
+      RefSlot::assignRetaining(&piStack_54,piVar2);
       local_4._0_1_ = 0x1b;
       FUN_0044bb80((int *)&piStack_20);
       local_4._0_1_ = 0x18;
@@ -1474,7 +1474,7 @@ LAB_00440299:
   }
   else {
     piStack_1c = (int *)&stack0xffffff94;
-    piVar2 = FUN_00448bf0(local_38,&piStack_30,piStack_40);
+    piVar2 = Level::findGLObject(local_38,&piStack_30,piStack_40);
     local_4._0_1_ = 0x2a;
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar2)();
@@ -1485,7 +1485,7 @@ LAB_00440299:
     if (piStack_30 != (int *)0x0) {
       (**(code **)(*piStack_30 + 4))();
     }
-    piVar2 = FUN_00444b00(piVar2,(int *)&piStack_30);
+    piVar2 = GLObject::getRoom(piVar2,(int *)&piStack_30);
     local_4._0_1_ = 0x2b;
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar2)();
@@ -1499,16 +1499,16 @@ LAB_00440299:
   }
   if (piStack_54 != (int *)0x0) {
     piStack_1c = (int *)&stack0xffffff90;
-    uVar3 = FUN_004454a0(piStack_50,*(undefined4 *)((int)this + 0x14),1);
+    uVar3 = Actor::canInterruptJobs(piStack_50,*(undefined4 *)((int)this + 0x14),1);
     if ((char)uVar3 != '\0') {
       piStack_1c = (int *)&stack0xffffff90;
-      bVar9 = FUN_004484d0(piStack_50,*(void **)((int)this + 0x14),piVar2);
+      bVar9 = Actor::compareTransitionRoutes(piStack_50,*(void **)((int)this + 0x14),piVar2);
       if (bVar9) {
         piStack_1c = (int *)&stack0xffffff88;
         FUN_00472dc0((int *)&piStack_30);
         piStack_1c = (int *)&stack0xffffff8c;
         local_4._0_1_ = 0x2c;
-        uVar4 = FUN_00447730(piStack_50,*(undefined4 *)((int)this + 0x14),piStack_30,(int *)0x1);
+        uVar4 = Actor::interruptJobs(piStack_50,*(undefined4 *)((int)this + 0x14),piStack_30,(int *)0x1);
         local_4._0_1_ = 0x29;
         if (piStack_30 != (int *)0x0) {
           uVar4 = (**(code **)(*piStack_30 + 4))();
@@ -1521,10 +1521,10 @@ LAB_00440299:
   uVar4 = 0;
   if (!bVar9) goto LAB_004406f0;
   piStack_1c = (int *)&stack0xffffff90;
-  uVar3 = FUN_004454a0(piStack_50,*(undefined4 *)((int)this + 0x14),1);
+  uVar3 = Actor::canInterruptJobs(piStack_50,*(undefined4 *)((int)this + 0x14),1);
   if ((char)uVar3 != '\0') {
     piStack_1c = (int *)&stack0xffffff90;
-    bVar9 = FUN_004484d0(piStack_50,*(void **)((int)this + 0x14),piStack_2c);
+    bVar9 = Actor::compareTransitionRoutes(piStack_50,*(void **)((int)this + 0x14),piStack_2c);
     if (bVar9) {
       piStack_30 = (int *)0x0;
       puStack_10 = &stack0xffffff8c;
@@ -1534,9 +1534,9 @@ LAB_00440299:
         piVar2 = FUN_00418130(piStack_50,(int *)&piStack_34);
         puStack_10 = &stack0xffffff88;
         local_4._0_1_ = 0x36;
-        piVar2 = FUN_00477f60(&piStack_1c,(int *)*piVar2,puVar10);
+        piVar2 = makeUseJob(&piStack_1c,(int *)*piVar2,puVar10);
         local_4._0_1_ = 0x37;
-        FUN_0045f670(&piStack_30,piVar2);
+        RefSlot::assignRetaining(&piStack_30,piVar2);
         FUN_0044bb80((int *)&piStack_1c);
         ppiVar7 = &piStack_34;
       }
@@ -1551,9 +1551,9 @@ LAB_00440299:
         piVar5 = FUN_00418130(piStack_50,(int *)&piStack_1c);
         puStack_10 = &stack0xffffff80;
         local_4._0_1_ = 0x32;
-        piVar2 = FUN_00478120(&piStack_34,(int *)*piVar5,puVar10,piVar2,puVar14);
+        piVar2 = makeUseJobWithAuxRefs(&piStack_34,(int *)*piVar5,puVar10,piVar2,puVar14);
         local_4._0_1_ = 0x33;
-        FUN_0045f670(&piStack_30,piVar2);
+        RefSlot::assignRetaining(&piStack_30,piVar2);
         FUN_0044bb80((int *)&piStack_34);
         ppiVar7 = &piStack_1c;
       }
@@ -1562,36 +1562,36 @@ LAB_00440299:
       piVar2 = piStack_30;
       if (piStack_40 == (int *)0x0) {
         if (piStack_28 != (int *)0x0) {
-          FUN_00476770((int *)&piStack_34);
+          makeSequenceJob((int *)&piStack_34);
           puStack_10 = &stack0xffffff94;
           local_4._0_1_ = 0x39;
-          piVar5 = FUN_004764b0((int *)&piStack_1c);
+          piVar5 = makeWalkToRoomJob((int *)&piStack_1c);
           puStack_10 = &stack0xffffff94;
           local_4._0_1_ = 0x3a;
-          FUN_004766e0(piStack_34,(int *)*piVar5);
+          SequenceJob::append(piStack_34,(int *)*piVar5);
           local_4._0_1_ = 0x39;
           FUN_0044bb80((int *)&piStack_1c);
           puStack_10 = &stack0xffffff94;
-          FUN_004766e0(piStack_34,piVar2);
-          FUN_0045f670(&piStack_54,(int *)&piStack_34);
+          SequenceJob::append(piStack_34,piVar2);
+          RefSlot::assignRetaining(&piStack_54,(int *)&piStack_34);
           local_4._0_1_ = 0x2d;
           uVar4 = FUN_0044bb80((int *)&piStack_34);
           goto LAB_0044065d;
         }
-        piVar5 = FUN_00444ad0(piStack_50,(int *)&piStack_1c);
+        piVar5 = Actor::getUsedObjectName(piStack_50,(int *)&piStack_1c);
         iVar8 = *piVar5;
         uVar4 = FUN_0044bb80((int *)&piStack_1c);
         uVar4 = CONCAT31((int3)((uint)uVar4 >> 8),iVar8 == 0);
         if (iVar8 == 0) {
-          uVar4 = FUN_0045f670(&piStack_54,(int *)&piStack_30);
+          uVar4 = RefSlot::assignRetaining(&piStack_54,(int *)&piStack_30);
           goto LAB_0044065d;
         }
       }
       else {
         puStack_10 = &stack0xffffff8c;
-        piVar5 = FUN_0044ad10((int *)&piStack_1c);
+        piVar5 = create_ApproachJobWithContinuation((int *)&piStack_1c);
         local_4._0_1_ = 0x38;
-        FUN_0045f670(&piStack_54,piVar5);
+        RefSlot::assignRetaining(&piStack_54,piVar5);
         local_4._0_1_ = 0x2d;
         uVar4 = FUN_0044bb80((int *)&piStack_1c);
 LAB_0044065d:
@@ -1600,7 +1600,7 @@ LAB_0044065d:
           FUN_00472dc0((int *)&piStack_34);
           puStack_10 = &stack0xffffff8c;
           local_4._0_1_ = 0x3b;
-          FUN_00447730(piStack_50,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
+          Actor::interruptJobs(piStack_50,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
           local_4._0_1_ = 0x2d;
           uVar4 = FUN_0044bb80((int *)&piStack_34);
         }
@@ -1672,8 +1672,8 @@ LAB_004406f0:
   return CONCAT31((int3)((uint)uVar4 >> 8),1);
 }
 
-// ===== 0x4407f0  FUN_004407f0  (157 байт)
-undefined4 __thiscall FUN_004407f0(void *this,int param_1)
+// ===== 0x4407f0  LevelScript::onAddObjectTrigger  (157 байт)  [high: Level_core_neighbor_ai.cpp:1675. L1675: Передаёт behavior actor actionactor object flag в 0x4726c0; схема 0x43d7a0]
+undefined4 __thiscall LevelScript::onAddObjectTrigger(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1708,8 +1708,8 @@ undefined4 __thiscall FUN_004407f0(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x440890  FUN_00440890  (149 байт)
-undefined4 __thiscall FUN_00440890(void *this,int param_1)
+// ===== 0x440890  LevelScript::onAddNoiseTrigger  (149 байт)  [high: Level_core_neighbor_ai.cpp:1711. L1711: Передаёт число noise из +0x14 вместо ссылки на объект в 0x4727d0; схема 0x43d8f0]
+undefined4 __thiscall LevelScript::onAddNoiseTrigger(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1742,8 +1742,8 @@ undefined4 __thiscall FUN_00440890(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x440930  FUN_00440930  (177 байт)
-undefined4 __thiscall FUN_00440930(void *this,int param_1)
+// ===== 0x440930  LevelScript::onSetStdAction  (177 байт)  [medium: Level_core_neighbor_ai.cpp:1745. L1745: Берёт текущий объект и передаёт единственное поле имени в 0x444ca0; схема 0x43da10]
+undefined4 __thiscall LevelScript::onSetStdAction(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1758,14 +1758,14 @@ undefined4 __thiscall FUN_00440930(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
   local_14 = (int *)0x0;
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffe4;
-    puVar2 = (undefined4 *)FUN_00444ca0(local_18,*(undefined4 **)(param_1 + 4));
+    puVar2 = (undefined4 *)GLObject::setStandardAction(local_18,*(undefined4 **)(param_1 + 4));
   }
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
@@ -1773,8 +1773,8 @@ undefined4 __thiscall FUN_00440930(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x440a40  FUN_00440a40  (197 байт)
-undefined4 __thiscall FUN_00440a40(void *this,int param_1)
+// ===== 0x440a40  LevelScript::onSetAnim  (197 байт)  [high: Level_core_neighbor_ai.cpp:1776. L1776: Для объекта из +4 воспроизводит анимацию +8 с кадра 0 через 0x4377f0; схема 0x43db70]
+undefined4 __thiscall LevelScript::onSetAnim(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1789,14 +1789,14 @@ undefined4 __thiscall FUN_00440a40(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
   local_14 = (int *)0x0;
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffd4;
-    puVar2 = (undefined4 *)FUN_004377f0(local_18,*(undefined4 **)(param_1 + 8),0);
+    puVar2 = (undefined4 *)World::playAnimationIfChanged(local_18,*(undefined4 **)(param_1 + 8),0);
   }
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
@@ -1804,8 +1804,8 @@ undefined4 __thiscall FUN_00440a40(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x440b10  FUN_00440b10  (243 байт)
-undefined4 __fastcall FUN_00440b10(int param_1)
+// ===== 0x440b10  LevelScript::onStopJob  (243 байт)  [high: Level_core_neighbor_ai.cpp:1807. L1807: Для управляемого актёра проверяет 0x4454a0 и прерывает с приоритетом 1 без замены через 0x447730]
+undefined4 __fastcall LevelScript::onStopJob(int param_1)
 
 {
   int *piVar1;
@@ -1822,17 +1822,17 @@ undefined4 __fastcall FUN_00440b10(int param_1)
   puVar4 = DAT_5195e0;
   piVar1 = FUN_00418130(*(void **)(param_1 + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  FUN_00448bf0((void *)*piVar1,&local_18,puVar4);
+  Level::findGLObject((void *)*piVar1,&local_18,puVar4);
   local_4._0_1_ = 5;
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
   }
   local_10 = &stack0xffffffd8;
   local_14 = (int *)0x0;
-  uVar2 = FUN_004454a0(local_18,*(undefined4 *)(param_1 + 0x14),1);
+  uVar2 = Actor::canInterruptJobs(local_18,*(undefined4 *)(param_1 + 0x14),1);
   if ((char)uVar2 != '\0') {
     local_10 = &stack0xffffffd4;
-    uVar3 = FUN_00447730(local_18,*(undefined4 *)(param_1 + 0x14),(int *)0x0,(int *)0x1);
+    uVar3 = Actor::interruptJobs(local_18,*(undefined4 *)(param_1 + 0x14),(int *)0x0,(int *)0x1);
     if (local_18 != (int *)0x0) {
       uVar3 = (**(code **)(*local_18 + 4))();
     }
@@ -1844,8 +1844,8 @@ undefined4 __fastcall FUN_00440b10(int param_1)
   return uVar2 & 0xffffff00;
 }
 
-// ===== 0x440c10  FUN_00440c10  (159 байт)
-undefined4 __thiscall FUN_00440c10(void *this,int param_1)
+// ===== 0x440c10  LevelScript::onPauseActor  (159 байт)  [high: Level_core_neighbor_ai.cpp:1847. L1847: Инвертирует байт +0x78 найденного актёра; проверяют 0x444db0 и 0x448180; схема 0x43dcb0]
+undefined4 __thiscall LevelScript::onPauseActor(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1861,7 +1861,7 @@ undefined4 __thiscall FUN_00440c10(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   local_4._0_1_ = 5;
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
@@ -1877,8 +1877,8 @@ undefined4 __thiscall FUN_00440c10(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x440cb0  FUN_00440cb0  (129 байт)
-undefined4 __thiscall FUN_00440cb0(void *this,int param_1)
+// ===== 0x440cb0  LevelScript::onAddIcon  (129 байт)  [medium: Level_core_neighbor_ai.cpp:1880. L1880: Две строки из +4 и +8 переданы 0x449be0 в карту уровня; схема 0x43dd50]
+undefined4 __thiscall LevelScript::onAddIcon(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1897,15 +1897,15 @@ undefined4 __thiscall FUN_00440cb0(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_18);
   local_4._0_1_ = 4;
-  uVar2 = FUN_00449be0((void *)*piVar1,puVar3,puVar4);
+  uVar2 = Level::setIcon((void *)*piVar1,puVar3,puVar4);
   if (local_18 != (int *)0x0) {
     uVar2 = (**(code **)(*local_18 + 4))();
   }
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x440d40  FUN_00440d40  (635 байт)
-undefined4 __fastcall FUN_00440d40(int param_1)
+// ===== 0x440d40  LevelScript::onGameOverAnim  (635 байт)  [high: Level_core_neighbor_ai.cpp:1907. L1907: По mode +0x80 выбирает failed/caught/success и ставит задания 0x4787d0; слот 43 в capture-re.md]
+undefined4 __fastcall LevelScript::onGameOverAnim(int param_1)
 
 {
   int *piVar1;
@@ -1926,7 +1926,7 @@ undefined4 __fastcall FUN_00440d40(int param_1)
   puVar3 = STR_woody;
   piVar1 = FUN_00418130(*(void **)(param_1 + 0x14),(int *)&local_20);
   local_4._0_1_ = 3;
-  FUN_00448bf0((void *)*piVar1,&local_24,puVar3);
+  Level::findGLObject((void *)*piVar1,&local_24,puVar3);
   local_4._0_1_ = 5;
   if (local_20 != (int *)0x0) {
     (**(code **)(*local_20 + 4))();
@@ -1937,7 +1937,7 @@ undefined4 __fastcall FUN_00440d40(int param_1)
   puVar3 = STR_neighbor;
   piVar1 = FUN_00418130(*(void **)(param_1 + 0x14),(int *)&local_1c);
   local_4._0_1_ = 8;
-  FUN_00448bf0((void *)*piVar1,&piStack_2c,puVar3);
+  Level::findGLObject((void *)*piVar1,&piStack_2c,puVar3);
   if (local_1c != (int *)0x0) {
     (**(code **)(*local_1c + 4))();
   }
@@ -1953,7 +1953,7 @@ undefined4 __fastcall FUN_00440d40(int param_1)
   puVar3 = STR_HAL;
   piVar1 = FUN_00418130(*(void **)(param_1 + 0x14),(int *)&piStack_18);
   local_4._0_1_ = 0xd;
-  puVar3 = FUN_00448bf0((void *)*piVar1,&piStack_28,puVar3);
+  puVar3 = Level::findGLObject((void *)*piVar1,&piStack_28,puVar3);
   local_4._0_1_ = 0xf;
   if (piStack_18 != (int *)0x0) {
     puVar3 = (undefined4 *)(**(code **)(*piStack_18 + 4))();
@@ -1962,13 +1962,13 @@ undefined4 __fastcall FUN_00440d40(int param_1)
   if (local_24 != (int *)0x0) {
     if (piStack_28 != (int *)0x0) {
       local_14 = (int *)&stack0xffffffc0;
-      FUN_00447730(piStack_28,*(undefined4 *)(param_1 + 0x14),(int *)0x0,(int *)0x0);
+      Actor::interruptJobs(piStack_28,*(undefined4 *)(param_1 + 0x14),(int *)0x0,(int *)0x0);
     }
     piVar1 = (int *)0x0;
     puVar3 = FUN_004787d0(&local_14);
     puStack_10 = &stack0xffffffc0;
     local_4._0_1_ = 0x10;
-    FUN_00447730(local_24,*(undefined4 *)(param_1 + 0x14),(int *)*puVar3,piVar1);
+    Actor::interruptJobs(local_24,*(undefined4 *)(param_1 + 0x14),(int *)*puVar3,piVar1);
     local_4._0_1_ = 0xf;
     if (local_14 != (int *)0x0) {
       (**(code **)(*local_14 + 4))();
@@ -1978,7 +1978,7 @@ undefined4 __fastcall FUN_00440d40(int param_1)
       puVar3 = FUN_004787d0(&local_14);
       puStack_10 = &stack0xffffffc0;
       local_4._0_1_ = 0x11;
-      FUN_00447730(piStack_2c,*(undefined4 *)(param_1 + 0x14),(int *)*puVar3,piVar1);
+      Actor::interruptJobs(piStack_2c,*(undefined4 *)(param_1 + 0x14),(int *)*puVar3,piVar1);
       local_4._0_1_ = 0xf;
       if (local_14 != (int *)0x0) {
         (**(code **)(*local_14 + 4))();
@@ -2001,7 +2001,7 @@ undefined4 __fastcall FUN_00440d40(int param_1)
       goto switchD_00440f34_default;
     }
     puStack_10 = &stack0xffffffc8;
-    puVar3 = (undefined4 *)FUN_00438690(*(void **)(param_1 + 0x14),puVar3);
+    puVar3 = (undefined4 *)World::postMusicCue(*(void **)(param_1 + 0x14),puVar3);
   }
 switchD_00440f34_default:
   local_4._0_1_ = 10;
@@ -2020,8 +2020,8 @@ switchD_00440f34_default:
   return CONCAT31((int3)((uint)puVar3 >> 8),1);
 }
 
-// ===== 0x440fd0  FUN_00440fd0  (179 байт)
-undefined4 __thiscall FUN_00440fd0(void *this,int param_1)
+// ===== 0x440fd0  LevelScript::rememberActivatedAnimation  (179 байт)  [medium: Level_core_neighbor_ai.cpp:2023. L2023: В отличие от 0x440a40 лишь сохраняет имя +8 через 0x4450a0; схема 0x43e390]
+undefined4 __thiscall LevelScript::rememberActivatedAnimation(void *this,int param_1)
 
 {
   int *piVar1;
@@ -2036,14 +2036,14 @@ undefined4 __thiscall FUN_00440fd0(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_14);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_18,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_18,puVar2);
   if (local_14 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_14 + 4))();
   }
   local_14 = (int *)0x0;
   if (local_18 != (int *)0x0) {
     local_10 = &stack0xffffffe0;
-    puVar2 = (undefined4 *)FUN_004450a0(local_18,*(undefined4 **)(param_1 + 8));
+    puVar2 = (undefined4 *)GLObject::setAnimationName(local_18,*(undefined4 **)(param_1 + 8));
   }
   if (local_18 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_18 + 4))();
@@ -2072,7 +2072,7 @@ void __fastcall FUN_004410b0(int *param_1)
 
 {
   
-  FUN_0043ef40(param_1 + 1);
+  ActionRecord::releaseFields(param_1 + 1);
   if ((int *)*param_1 != (int *)0x0) {
     (**(code **)(*(int *)*param_1 + 4))();
   }
@@ -2107,7 +2107,7 @@ undefined4 __thiscall FUN_00441110(void *this,int param_1)
   local_4._1_3_ = 0;
   piVar1 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_40);
   local_4._0_1_ = 3;
-  puVar2 = FUN_00448bf0((void *)*piVar1,&local_44,puVar2);
+  puVar2 = Level::findGLObject((void *)*piVar1,&local_44,puVar2);
   local_4._0_1_ = 5;
   if (local_40 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_40 + 4))();
@@ -2181,9 +2181,9 @@ undefined4 __thiscall FUN_00441110(void *this,int param_1)
     }
     local_1c = *(int **)(param_1 + 0x20);
     uStack_18 = *(undefined1 *)(param_1 + 0x24);
-    FUN_00447630(local_44,(int *)&local_38);
+    GLObject::setAction(local_44,(int *)&local_38);
     local_4._0_1_ = 5;
-    puVar2 = (undefined4 *)FUN_0043ef40((int *)&local_38);
+    puVar2 = (undefined4 *)ActionRecord::releaseFields((int *)&local_38);
   }
   if (local_44 != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_44 + 4))();
@@ -2223,10 +2223,10 @@ undefined4 __thiscall FUN_00441300(void *this,undefined4 *param_1)
   FUN_00418130(*(void **)((int)this + 0x14),(int *)&local_2c);
   piStack_1c = (int *)&stack0xffffffac;
   local_4._0_1_ = 1;
-  FUN_00448bf0(local_2c,&piStack_3c,DAT_5195e0);
+  Level::findGLObject(local_2c,&piStack_3c,DAT_5195e0);
   piStack_1c = (int *)&stack0xffffffac;
   local_4._0_1_ = 2;
-  FUN_00448b30(local_2c,(int *)&piStack_38,(undefined4 *)param_1[1]);
+  Level::findObject(local_2c,(int *)&piStack_38,(undefined4 *)param_1[1]);
   iVar2 = (**(code **)(*piStack_38 + 8))();
   piVar6 = piStack_38;
   if (iVar2 != 0) {
@@ -2244,7 +2244,7 @@ undefined4 __thiscall FUN_00441300(void *this,undefined4 *param_1)
       (**(code **)(*piVar6 + 4))();
     }
     piStack_1c = (int *)&stack0xffffffa8;
-    uVar3 = FUN_004454a0(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
+    uVar3 = Actor::canInterruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
     if ((char)uVar3 == '\0') {
 LAB_00441767:
       iVar2 = *(int *)((int)this + 0x14);
@@ -2256,10 +2256,10 @@ LAB_00441767:
       *(undefined4 **)(iVar2 + 0x50) = param_1;
     }
     else {
-      piVar5 = FUN_00444b00(piVar6,(int *)&piStack_24);
+      piVar5 = GLObject::getRoom(piVar6,(int *)&piStack_24);
       piStack_1c = (int *)&stack0xffffffa8;
       local_4._0_1_ = 0xc;
-      bVar1 = FUN_004484d0(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)*piVar5);
+      bVar1 = Actor::compareTransitionRoutes(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)*piVar5);
       local_4._0_1_ = 0xb;
       if (piStack_24 != (int *)0x0) {
         (**(code **)(*piStack_24 + 4))();
@@ -2274,21 +2274,21 @@ LAB_00441767:
         (**(code **)*piVar5)();
       }
       local_4._0_1_ = 0xf;
-      FUN_00445500(piVar6,(int *)&piStack_24);
+      GLObject::firstNonzeroContentName(piVar6,(int *)&piStack_24);
       piStack_1c = (int *)&stack0xffffffac;
       local_4._0_1_ = 0x10;
       piVar6 = FUN_00473690((int *)&piStack_1c);
       local_4._0_1_ = 0x11;
-      FUN_0045f670(&piStack_30,piVar6);
+      RefSlot::assignRetaining(&piStack_30,piVar6);
       local_4._0_1_ = 0x10;
       if (piStack_1c != (int *)0x0) {
         (**(code **)(*piStack_1c + 4))();
       }
       piStack_1c = (int *)&stack0xffffffa8;
       puStack_10 = &stack0xffffffa4;
-      piVar6 = FUN_0044ad10((int *)&piStack_1c);
+      piVar6 = create_ApproachJobWithContinuation((int *)&piStack_1c);
       local_4._0_1_ = 0x12;
-      FUN_0045f670(&piStack_28,piVar6);
+      RefSlot::assignRetaining(&piStack_28,piVar6);
       local_4._0_1_ = 0x10;
       if (piStack_1c != (int *)0x0) {
         (**(code **)(*piStack_1c + 4))();
@@ -2298,7 +2298,7 @@ LAB_00441767:
       FUN_00472dc0((int *)&piStack_34);
       puStack_10 = &stack0xffffffa4;
       local_4._0_1_ = 0x13;
-      uVar4 = FUN_00447730(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
+      uVar4 = Actor::interruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
       local_4._0_1_ = 0x10;
       if (piStack_34 != (int *)0x0) {
         uVar4 = (**(code **)(*piStack_34 + 4))();
@@ -2344,7 +2344,7 @@ LAB_00441767:
     (**(code **)(*piVar6 + 4))();
   }
   piStack_1c = (int *)&stack0xffffffa8;
-  uVar3 = FUN_004454a0(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
+  uVar3 = Actor::canInterruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),1);
   if ((char)uVar3 == '\0') {
 LAB_004414bd:
     iVar2 = *(int *)((int)this + 0x14);
@@ -2357,7 +2357,7 @@ LAB_004414bd:
   }
   else {
     piStack_1c = (int *)&stack0xffffffa8;
-    bVar1 = FUN_004484d0(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)0x0);
+    bVar1 = Actor::compareTransitionRoutes(piStack_3c,*(void **)((int)this + 0x14),(undefined4 *)0x0);
     if (!bVar1) goto LAB_004414bd;
     piStack_1c = (int *)&stack0xffffffac;
     FUN_00473690((int *)&piStack_30);
@@ -2366,7 +2366,7 @@ LAB_004414bd:
     FUN_00472dc0((int *)&piStack_34);
     piStack_1c = (int *)&stack0xffffffa4;
     local_4._0_1_ = 8;
-    uVar4 = FUN_00447730(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
+    uVar4 = Actor::interruptJobs(piStack_3c,*(undefined4 *)((int)this + 0x14),piStack_34,(int *)0x1);
     local_4._0_1_ = 7;
     if (piStack_34 != (int *)0x0) {
       uVar4 = (**(code **)(*piStack_34 + 4))();
@@ -2885,7 +2885,7 @@ LAB_00441f04:
     }
     *(undefined1 *)(piVar7 + 0xf) = 1;
   }
-  FUN_0043ef40(_Memory + 4);
+  ActionRecord::releaseFields(_Memory + 4);
   piVar6 = (int *)_Memory[3];
   if (piVar6 != (int *)0x0) {
     (**(code **)(*piVar6 + 4))();
@@ -3597,8 +3597,8 @@ void __thiscall FUN_004429a0(void *this,undefined4 *param_1,int *param_2,int *pa
   return;
 }
 
-// ===== 0x442a60  FUN_00442a60  (617 байт)
-undefined4 __fastcall FUN_00442a60(int param_1)
+// ===== 0x442a60  LevelScript::collectMissingContents  (617 байт)  [high: Level_core_neighbor_ai.cpp:3600. L3600: 0x449c70 перечисляет объекты; 0x447b10 даёт ключи; если у получателя нет предмета то 0x437ac0 меняет количества на +1 и −1]
+undefined4 __fastcall LevelScript::collectMissingContents(int param_1)
 
 {
   int *piVar1;
@@ -3626,7 +3626,7 @@ undefined4 __fastcall FUN_00442a60(int param_1)
   puVar2 = (undefined4 *)(**(code **)(**(int **)(param_1 + 0x14) + 0x10))();
   local_38 = (int *)&stack0xffffffa4;
   puStack_8._0_1_ = 2;
-  puVar2 = FUN_00448bf0(piStack_40,(undefined4 *)&stack0xffffffb8,(undefined4 *)*puVar2);
+  puVar2 = Level::findGLObject(piStack_40,(undefined4 *)&stack0xffffffb8,(undefined4 *)*puVar2);
   puStack_8._0_1_ = 4;
   if (local_3c != (int *)0x0) {
     puVar2 = (undefined4 *)(**(code **)(*local_3c + 4))();
@@ -3636,7 +3636,7 @@ undefined4 __fastcall FUN_00442a60(int param_1)
     piStack_1c = (int *)0x0;
     piStack_18 = (int *)0x0;
     uStack_14 = 0;
-    FUN_00449c70(piStack_40,auStack_20);
+    Level::appendObjects(piStack_40,auStack_20);
     local_38 = piStack_18;
     piVar4 = piStack_1c;
     if (piStack_1c != piStack_18) {
@@ -3659,7 +3659,7 @@ undefined4 __fastcall FUN_00442a60(int param_1)
           }
           piStack_28 = (int *)FUN_00441090();
           uStack_24 = 0;
-          FUN_00447b10(piVar1,auStack_2c);
+          GLObject::appendPositiveContentNames(piVar1,auStack_2c);
           if (piStack_28 == (int *)0x0) {
             piVar5 = (int *)0x0;
           }
@@ -3669,12 +3669,12 @@ undefined4 __fastcall FUN_00442a60(int param_1)
           if (piVar5 != piStack_28) {
             do {
               piStack_34 = (int *)&stack0xffffffa4;
-              iVar3 = FUN_00446020(unaff_EBX,(undefined4 *)piVar5[2]);
+              iVar3 = GLObject::getContentCount(unaff_EBX,(undefined4 *)piVar5[2]);
               if (iVar3 == 0) {
                 piStack_34 = (int *)&stack0xffffff9c;
-                FUN_00437ac0(*(void **)(param_1 + 0x14),unaff_EBX,(undefined4 *)piVar5[2],1);
+                World::applyInventoryDelta(*(void **)(param_1 + 0x14),unaff_EBX,(undefined4 *)piVar5[2],1);
                 piStack_34 = (int *)&stack0xffffff9c;
-                FUN_00437ac0(*(void **)(param_1 + 0x14),piVar1,(undefined4 *)piVar5[2],-1);
+                World::applyInventoryDelta(*(void **)(param_1 + 0x14),piVar1,(undefined4 *)piVar5[2],-1);
               }
               piVar5 = (int *)*piVar5;
             } while (piVar5 != piStack_28);
@@ -3719,9 +3719,9 @@ undefined4 __fastcall FUN_00442a60(int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x442cd0  FUN_00442cd0  (144 байт)
+// ===== 0x442cd0  create_Room  (144 байт)  [high: Level_core_neighbor_ai.cpp:3722. L3722: Объект 0x28 байт с vtable 0x4e17d8; 0x44be80 получает имя и две пары координат из 0x442e60]
 undefined4 * __thiscall
-FUN_00442cd0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+create_Room(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   undefined4 *this_00;
@@ -3731,7 +3731,7 @@ FUN_00442cd0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
     this_00 = (undefined4 *)0x0;
   }
   else {
-    FUN_0044be80(this_00,(undefined4 *)*param_1,param_2,param_3);
+    Room::init(this_00,(undefined4 *)*param_1,param_2,param_3);
     *this_00 = &PTR_FUN_004e17d8;
     this_00[9] = 0;
   }
@@ -3772,21 +3772,21 @@ void __fastcall FUN_00442d60(int param_1)
   return;
 }
 
-// ===== 0x442e00  FUN_00442e00  (91 байт)
+// ===== 0x442e00  Combination::initFromRefs  (91 байт)  [high: Level_core_neighbor_ai.cpp:3775. L3775: Разыменовывает шесть полей 0x442fe0; вызывает 0x44a4d0 и устанавливает vtable 0x4e17e0]
 undefined4 * __thiscall
-FUN_00442e00(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
+Combination::initFromRefs(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
             undefined4 *param_4,undefined1 *param_5,undefined1 *param_6)
 
 {
-  FUN_0044a4d0(this,*param_1,(undefined4 *)*param_2,(undefined4 *)*param_3,*param_4,*param_5,
+  Combination::init(this,*param_1,(undefined4 *)*param_2,(undefined4 *)*param_3,*param_4,*param_5,
                *param_6);
   *(undefined ***)this = &PTR_FUN_004e17e0;
   *(undefined4 *)((int)this + 0x24) = 0;
   return this;
 }
 
-// ===== 0x442e60  FUN_00442e60  (226 байт)
-undefined4 __thiscall FUN_00442e60(void *this,int param_1)
+// ===== 0x442e60  LevelScript::onCreateRoom  (226 байт)  [high: Level_core_neighbor_ai.cpp:3788. L3788: Сохраняет имя в +4; path1 и path2 в 0x442cd0; 0x449ac0 регистрирует комнату; схема 0x43c890]
+undefined4 __thiscall LevelScript::onCreateRoom(void *this,int param_1)
 
 {
   undefined4 *puVar1;
@@ -3806,7 +3806,7 @@ undefined4 __thiscall FUN_00442e60(void *this,int param_1)
     (**(code **)(*(int *)*piVar3 + 4))();
   }
   *piVar3 = *(int *)(param_1 + 4);
-  puVar1 = FUN_00442cd0(&piStack_1c,piVar3,(undefined4 *)(param_1 + 0x10),
+  puVar1 = create_Room(&piStack_1c,piVar3,(undefined4 *)(param_1 + 0x10),
                         (undefined4 *)(param_1 + 0x18));
   piVar3 = (int *)*puVar1;
   local_4._0_1_ = 2;
@@ -3820,7 +3820,7 @@ undefined4 __thiscall FUN_00442e60(void *this,int param_1)
   }
   puStack_10 = &stack0xffffffd8;
   piStack_1c = (int *)0x0;
-  uVar2 = FUN_00449ac0(local_18,piVar3);
+  uVar2 = Level::registerRoom(local_18,piVar3);
   local_4._0_1_ = 1;
   if (piVar3 != (int *)0x0) {
     uVar2 = (**(code **)(*piVar3 + 4))();
@@ -3831,9 +3831,9 @@ undefined4 __thiscall FUN_00442e60(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x442f50  FUN_00442f50  (132 байт)
+// ===== 0x442f50  create_Combination  (132 байт)  [high: Level_core_neighbor_ai.cpp:3834. L3834: Создаёт объект 0x28 байт через 0x442e00 и возвращает ссылку вызывающему 0x442fe0]
 undefined4 * __thiscall
-FUN_00442f50(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
+create_Combination(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
             undefined4 *param_4,undefined1 *param_5,undefined1 *param_6)
 
 {
@@ -3845,7 +3845,7 @@ FUN_00442f50(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    puVar1 = FUN_00442e00(this_00,param_1,param_2,param_3,param_4,param_5,param_6);
+    puVar1 = Combination::initFromRefs(this_00,param_1,param_2,param_3,param_4,param_5,param_6);
   }
   *(undefined4 **)this = puVar1;
   if (puVar1 != (undefined4 *)0x0) {
@@ -3854,8 +3854,8 @@ FUN_00442f50(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
   return this;
 }
 
-// ===== 0x442fe0  FUN_00442fe0  (220 байт)
-undefined4 __thiscall FUN_00442fe0(void *this,int param_1)
+// ===== 0x442fe0  LevelScript::onCreateCombination  (220 байт)  [high: Level_core_neighbor_ai.cpp:3857. L3857: Запоминает ID в +0x10 и передаёт поля сообщения из 0x43d470 в 0x442f50 и 0x449b80]
+undefined4 __thiscall LevelScript::onCreateCombination(void *this,int param_1)
 
 {
   int *piVar1;
@@ -3868,7 +3868,7 @@ undefined4 __thiscall FUN_00442fe0(void *this,int param_1)
   undefined1 *puStack_10;
   
   *(undefined4 *)((int)this + 0x10) = *(undefined4 *)(param_1 + 4);
-  piVar1 = FUN_00442f50(&local_1c,(undefined4 *)(param_1 + 4),(undefined4 *)(param_1 + 8),
+  piVar1 = create_Combination(&local_1c,(undefined4 *)(param_1 + 4),(undefined4 *)(param_1 + 8),
                         (undefined4 *)(param_1 + 0xc),(undefined4 *)(param_1 + 0x10),
                         (undefined1 *)(param_1 + 0x14),(undefined1 *)(param_1 + 0x15));
   piVar1 = (int *)*piVar1;
@@ -3887,7 +3887,7 @@ undefined4 __thiscall FUN_00442fe0(void *this,int param_1)
   piVar4 = piVar1;
   piVar2 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&piStack_18);
   local_4._0_1_ = 6;
-  uVar3 = FUN_00449b80((void *)*piVar2,piVar4);
+  uVar3 = Level::registerCombination((void *)*piVar2,piVar4);
   local_4._0_1_ = 3;
   if (piStack_18 != (int *)0x0) {
     uVar3 = (**(code **)(*piStack_18 + 4))();
@@ -4041,8 +4041,8 @@ void __fastcall thunk_FUN_00442d60(int param_1)
   return;
 }
 
-// ===== 0x443200  FUN_00443200  (446 байт)
-void __fastcall FUN_00443200(int param_1)
+// ===== 0x443200  GLObject::releaseMembers  (446 байт)  [high: Level_core_neighbor_ai.cpp:4044. L4044: Чистит карты +0x64/+0x58/+0x4c/+0x40 и базовые ссылки в порядке обратном 0x448320]
+void __fastcall GLObject::releaseMembers(int param_1)
 
 {
   int *piVar1;
@@ -4124,8 +4124,8 @@ void __fastcall FUN_00443200(int param_1)
   return;
 }
 
-// ===== 0x4433c0  FUN_004433c0  (168 байт)
-void __fastcall FUN_004433c0(int param_1)
+// ===== 0x4433c0  InventoryObject::releaseMembers  (168 байт)  [high: Level_core_neighbor_ai.cpp:4127. L4127: Чистит карту изображений +0x18 и базовые ссылки; парная инициализация 0x44c270]
+void __fastcall InventoryObject::releaseMembers(int param_1)
 
 {
   int *piVar1;
@@ -4163,8 +4163,8 @@ void __fastcall FUN_00443480(int param_1)
   return;
 }
 
-// ===== 0x4434a0  FUN_004434a0  (144 байт)
-undefined4 * __thiscall FUN_004434a0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x4434a0  create_GLObject  (144 байт)  [high: Level_core_neighbor_ai.cpp:4166. L4166: Выделяет 0x80 байт и вызывает 0x448320; vtable 0x4e17e8; вызов из 0x4435c0]
+undefined4 * __thiscall create_GLObject(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   undefined4 *this_00;
@@ -4174,7 +4174,7 @@ undefined4 * __thiscall FUN_004434a0(void *this,undefined4 *param_1,undefined4 *
     this_00 = (undefined4 *)0x0;
   }
   else {
-    FUN_00448320(this_00,(undefined4 *)*param_1,*param_2);
+    GLObject::init(this_00,(undefined4 *)*param_1,*param_2);
     *this_00 = &PTR_FUN_004e17e8;
     this_00[0x1f] = 0;
   }
@@ -4185,8 +4185,8 @@ undefined4 * __thiscall FUN_004434a0(void *this,undefined4 *param_1,undefined4 *
   return this;
 }
 
-// ===== 0x443530  FUN_00443530  (136 байт)
-undefined4 * __thiscall FUN_00443530(void *this,undefined4 *param_1)
+// ===== 0x443530  create_InventoryObject  (136 байт)  [high: Level_core_neighbor_ai.cpp:4188. L4188: Выделяет 0x28 байт и вызывает 0x44c270; vtable 0x4e17f4; вызов из 0x4436e0]
+undefined4 * __thiscall create_InventoryObject(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -4196,7 +4196,7 @@ undefined4 * __thiscall FUN_00443530(void *this,undefined4 *param_1)
     this_00 = (undefined4 *)0x0;
   }
   else {
-    FUN_0044c270(this_00,(undefined4 *)*param_1);
+    InventoryObject::init(this_00,(undefined4 *)*param_1);
     *this_00 = &PTR_FUN_004e17f4;
     this_00[9] = 0;
   }
@@ -4207,8 +4207,8 @@ undefined4 * __thiscall FUN_00443530(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4435c0  FUN_004435c0  (284 байт)
-undefined4 __thiscall FUN_004435c0(void *this,int param_1)
+// ===== 0x4435c0  LevelScript::onCreateGLObj  (284 байт)  [high: Level_core_neighbor_ai.cpp:4210. L4210: Проверяет 0x448bf0; создаёт недостающий объект из name/flag и регистрирует 0x449a00; схема 0x43c6c0]
+undefined4 __thiscall LevelScript::onCreateGLObj(void *this,int param_1)
 
 {
   int *piVar1;
@@ -4222,13 +4222,13 @@ undefined4 __thiscall FUN_004435c0(void *this,int param_1)
   local_10 = (int *)&stack0xffffffd8;
   piVar1 = (int *)(param_1 + 4);
   local_4._0_1_ = 1;
-  FUN_00448bf0(local_14,&local_18,*(undefined4 **)(param_1 + 4));
+  Level::findGLObject(local_14,&local_18,*(undefined4 **)(param_1 + 4));
   local_4._0_1_ = 2;
   uVar2 = (undefined1)local_4;
   local_4._0_1_ = 2;
   piVar3 = local_18;
   if (local_18 == (int *)0x0) {
-    piVar3 = FUN_004434a0(&local_10,piVar1,(undefined4 *)(param_1 + 8));
+    piVar3 = create_GLObject(&local_10,piVar1,(undefined4 *)(param_1 + 8));
     if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar3)();
     }
@@ -4241,7 +4241,7 @@ undefined4 __thiscall FUN_004435c0(void *this,int param_1)
       (**(code **)(*local_10 + 4))();
     }
     local_10 = (int *)&stack0xffffffd8;
-    piVar3 = (int *)FUN_00449a00(local_14,local_18);
+    piVar3 = (int *)Level::registerObject(local_14,local_18);
     uVar2 = (undefined1)local_4;
   }
   local_4._0_1_ = uVar2;
@@ -4263,8 +4263,8 @@ undefined4 __thiscall FUN_004435c0(void *this,int param_1)
   return CONCAT31((int3)((uint)piVar3 >> 8),1);
 }
 
-// ===== 0x4436e0  FUN_004436e0  (225 байт)
-undefined4 __thiscall FUN_004436e0(void *this,int param_1)
+// ===== 0x4436e0  LevelScript::onCreateInvObj  (225 байт)  [high: Level_core_neighbor_ai.cpp:4266. L4266: Регистрирует новый предмет 0x443530 через 0x449a00 и запоминает имя в +0x0c; схема 0x43d290]
+undefined4 __thiscall LevelScript::onCreateInvObj(void *this,int param_1)
 
 {
   int *piVar1;
@@ -4278,7 +4278,7 @@ undefined4 __thiscall FUN_004436e0(void *this,int param_1)
   undefined1 *puStack_10;
   
   piVar4 = (int *)(param_1 + 4);
-  piVar1 = FUN_00443530(&local_1c,piVar4);
+  piVar1 = create_InventoryObject(&local_1c,piVar4);
   piVar1 = (int *)*piVar1;
   local_4._0_1_ = 1;
   local_14 = piVar1;
@@ -4295,7 +4295,7 @@ undefined4 __thiscall FUN_004436e0(void *this,int param_1)
   piVar5 = piVar1;
   piVar2 = FUN_00418130(*(void **)((int)this + 0x14),(int *)&piStack_18);
   local_4._0_1_ = 6;
-  FUN_00449a00((void *)*piVar2,piVar5);
+  Level::registerObject((void *)*piVar2,piVar5);
   if (piStack_18 != (int *)0x0) {
     (**(code **)(*piStack_18 + 4))();
   }
@@ -4491,8 +4491,8 @@ undefined4 * __thiscall FUN_00443890(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x443920  FUN_00443920  (168 байт)
-int * __thiscall FUN_00443920(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x443920  TrickTable::findByName  (168 байт)  [high: Level_core_neighbor_ai.cpp:4494. L4494: Сравнивает имя entry+4 в векторе; 0x47ad20 проверяет Trick not found; 0x47bd00 читает награду]
+int * __thiscall TrickTable::findByName(void *this,int *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -4518,8 +4518,8 @@ int * __thiscall FUN_00443920(void *this,int *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x4439d0  FUN_004439d0  (62 байт)
-void __thiscall FUN_004439d0(void *this,int param_1)
+// ===== 0x4439d0  TrickTable::recordExecution  (62 байт)  [high: Level_core_neighbor_ai.cpp:4521. L4521: Первое выполнение повышает счётчик +4; индекс entry+0x18 растёт до 3 после выбора награды в 0x47bd00]
+void __thiscall TrickTable::recordExecution(void *this,int param_1)
 
 {
   int iVar1;
@@ -4972,8 +4972,8 @@ void __fastcall FUN_00444120(undefined4 *param_1)
   return;
 }
 
-// ===== 0x444140  FUN_00444140  (102 байт)
-void __thiscall FUN_00444140(void *this,int *param_1)
+// ===== 0x444140  TrickEntries::pushBack  (102 байт)  [high: Level_core_neighbor_ai.cpp:4975. L4975: 0x444220 добавляет ссылку в конец вектора по +8 с расширением через 0x443e10]
+void __thiscall TrickEntries::pushBack(void *this,int *param_1)
 
 {
   int iVar1;
@@ -5018,9 +5018,9 @@ void __fastcall FUN_004441e0(int param_1)
   return;
 }
 
-// ===== 0x444220  FUN_00444220  (235 байт)
+// ===== 0x444220  TrickTable::addEntry  (235 байт)  [high: Level_core_neighbor_ai.cpp:5021. L5021: Создаёт запись 0x24 байта с именем и четырьмя наградами +8..+0x14; обнуляет +0x18; вызов из 0x444390]
 void __thiscall
-FUN_00444220(void *this,undefined4 *param_1,int param_2,int param_3,int param_4,int param_5,
+TrickTable::addEntry(void *this,undefined4 *param_1,int param_2,int param_3,int param_4,int param_5,
             int param_6)
 
 {
@@ -5062,7 +5062,7 @@ FUN_00444220(void *this,undefined4 *param_1,int param_2,int param_3,int param_4,
   piVar1[4] = param_5;
   piVar1[5] = param_6;
   piVar1[6] = 0;
-  FUN_00444140((void *)((int)this + 8),(int *)&local_14);
+  TrickEntries::pushBack((void *)((int)this + 8),(int *)&local_14);
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
   }
@@ -5093,11 +5093,11 @@ undefined4 * __fastcall FUN_00444310(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x444390  FUN_00444390  (615 байт)
+// ===== 0x444390  TrickXml::readTrick  (615 байт)  [high: Level_core_neighbor_ai.cpp:5096. L5096: Сравнивает имя с STR_trick; читает quota3 и другие значения для 0x444220]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffb0 : 0x004445b1 */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void __thiscall FUN_00444390(void *this,undefined4 *param_1,int *param_2)
+void __thiscall TrickXml::readTrick(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -5159,7 +5159,7 @@ void __thiscall FUN_00444390(void *this,undefined4 *param_1,int *param_2)
       iVar6 = FUN_004139f0(piStack_2c);
     }
     iStack_58 = 0x444560;
-    FUN_00444220(*(void **)(local_14 + 4),(undefined4 *)&stack0xffffffb8,iVar6,iVar2,iVar3,iVar4,
+    TrickTable::addEntry(*(void **)(local_14 + 4),(undefined4 *)&stack0xffffffb8,iVar6,iVar2,iVar3,iVar4,
                  iVar5);
     local_4._0_1_ = 6;
     if (piStack_2c != (int *)0x0) {
@@ -5208,8 +5208,8 @@ int * __cdecl FUN_00444600(int *param_1)
   return param_1;
 }
 
-// ===== 0x444670  FUN_00444670  (18 байт)
-void __thiscall FUN_00444670(void *this,undefined4 *param_1)
+// ===== 0x444670  GLObject::setPosition  (18 байт)  [high: Level_core_neighbor_ai.cpp:5211. L5211: Копирует x и y в +0x28 и +0x2c; 0x43ebf0 и 0x437550]
+void __thiscall GLObject::setPosition(void *this,undefined4 *param_1)
 
 {
   *(undefined4 *)((int)this + 0x28) = *param_1;
@@ -5217,8 +5217,8 @@ void __thiscall FUN_00444670(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x444690  FUN_00444690  (18 байт)
-void __thiscall FUN_00444690(void *this,undefined4 *param_1)
+// ===== 0x444690  GLObject::getPosition  (18 байт)  [high: Level_core_neighbor_ai.cpp:5220. L5220: Копирует пару +0x28 и +0x2c в выходной буфер; 0x44a7b0 сверяет с точкой подхода]
+void __thiscall GLObject::getPosition(void *this,undefined4 *param_1)
 
 {
   *param_1 = *(undefined4 *)((int)this + 0x28);
@@ -5234,8 +5234,8 @@ void __fastcall FUN_004446b0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x4446c0  FUN_004446c0  (221 байт)
-int * __thiscall FUN_004446c0(void *this,int *param_1)
+// ===== 0x4446c0  ActionRecord::copyConstruct  (221 байт)  [high: Level_core_neighbor_ai.cpp:5237. L5237: 0x446de0 копирует в новую запись восемь ссылок и always/time/noise без освобождения старых значений]
+int * __thiscall ActionRecord::copyConstruct(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -5473,8 +5473,8 @@ bool __cdecl FUN_00444920(undefined4 *param_1)
   return true;
 }
 
-// ===== 0x4449d0  FUN_004449d0  (157 байт)
-undefined4 * __cdecl FUN_004449d0(undefined4 *param_1,int *param_2,int *param_3)
+// ===== 0x4449d0  ActionRecord::makeActorKey  (157 байт)  [high: Level_core_neighbor_ai.cpp:5476. L5476: Соединяет два ключа с разделителем DAT_4e1878; общий путь для 0x445ba0 0x445d30 0x447630]
+undefined4 * __cdecl ActionRecord::makeActorKey(undefined4 *param_1,int *param_2,int *param_3)
 
 {
   undefined4 *puVar1;
@@ -5492,8 +5492,8 @@ undefined4 * __cdecl FUN_004449d0(undefined4 *param_1,int *param_2,int *param_3)
   return param_1;
 }
 
-// ===== 0x444a70  FUN_00444a70  (81 байт)
-void __thiscall FUN_00444a70(void *this,undefined4 *param_1)
+// ===== 0x444a70  Actor::setUsedObjectName  (81 байт)  [high: Level_core_neighbor_ai.cpp:5495. L5495: Обновляет ссылку +0x30; 0x473830 устанавливает при enter и 0x473ae0 очищает при leave]
+void __thiscall Actor::setUsedObjectName(void *this,undefined4 *param_1)
 
 {
   
@@ -5507,8 +5507,8 @@ void __thiscall FUN_00444a70(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x444ad0  FUN_00444ad0  (34 байт)
-int * __thiscall FUN_00444ad0(void *this,int *param_1)
+// ===== 0x444ad0  Actor::getUsedObjectName  (34 байт)  [high: Level_core_neighbor_ai.cpp:5510. L5510: Удерживает ссылку +0x30; 0x44a7b0 использует её для выхода из текущего объекта; ScriptActors.h:801]
+int * __thiscall Actor::getUsedObjectName(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -5521,8 +5521,8 @@ int * __thiscall FUN_00444ad0(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x444b00  FUN_00444b00  (34 байт)
-int * __thiscall FUN_00444b00(void *this,int *param_1)
+// ===== 0x444b00  GLObject::getRoom  (34 байт)  [high: Level_core_neighbor_ai.cpp:5524. L5524: Возвращает с удержанием ссылку +0x1c; сравнение комнат в 0x436bb0 и 0x44b750]
+int * __thiscall GLObject::getRoom(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -5535,8 +5535,8 @@ int * __thiscall FUN_00444b00(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x444b30  FUN_00444b30  (81 байт)
-void __thiscall FUN_00444b30(void *this,undefined4 *param_1)
+// ===== 0x444b30  GLObject::setRoom  (81 байт)  [high: Level_core_neighbor_ai.cpp:5538. L5538: Заменяет ссылку +0x1c с удержанием и освобождением; парная 0x444b00; вызов 0x437970]
+void __thiscall GLObject::setRoom(void *this,undefined4 *param_1)
 
 {
   
@@ -5550,8 +5550,8 @@ void __thiscall FUN_00444b30(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x444b90  FUN_00444b90  (261 байт)
-int * __thiscall FUN_00444b90(void *this,int *param_1)
+// ===== 0x444b90  ActionRecord::assign  (261 байт)  [high: Level_core_neighbor_ai.cpp:5553. L5553: Замена восьми ссылок и полей +0x20/+0x24/+0x28; используется при чтении 0x445ba0 и записи 0x447630]
+int * __thiscall ActionRecord::assign(void *this,int *param_1)
 
 {
   if ((undefined4 *)*param_1 != (undefined4 *)0x0) {
@@ -5616,8 +5616,8 @@ int * __thiscall FUN_00444b90(void *this,int *param_1)
   return this;
 }
 
-// ===== 0x444ca0  FUN_00444ca0  (81 байт)
-void __thiscall FUN_00444ca0(void *this,undefined4 *param_1)
+// ===== 0x444ca0  GLObject::setStandardAction  (81 байт)  [medium: Level_core_neighbor_ai.cpp:5619. L5619: 0x440930 передаёт имя в ссылку +0x34; парная 0x444d00]
+void __thiscall GLObject::setStandardAction(void *this,undefined4 *param_1)
 
 {
   
@@ -5631,8 +5631,8 @@ void __thiscall FUN_00444ca0(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x444d00  FUN_00444d00  (34 байт)
-int * __thiscall FUN_00444d00(void *this,int *param_1)
+// ===== 0x444d00  GLObject::getStandardAction  (34 байт)  [medium: Level_core_neighbor_ai.cpp:5634. L5634: Возвращает ссылку +0x34 с удержанием; вызов 0x436300 и парная 0x444ca0]
+int * __thiscall GLObject::getStandardAction(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -5645,8 +5645,8 @@ int * __thiscall FUN_00444d00(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x444d30  FUN_00444d30  (123 байт)
-void __thiscall FUN_00444d30(void *this,int *param_1,undefined4 param_2,char param_3)
+// ===== 0x444d30  Actor::queueJob  (123 байт)  [high: Level_core_neighbor_ai.cpp:5648. L5648: 0x478f90 ставит задание; при immediate вызывает слот +8 и снимает завершённое через 0x478f50; SecondNeighbor.cpp:91]
+void __thiscall Actor::queueJob(void *this,int *param_1,undefined4 param_2,char param_3)
 
 {
   char cVar1;
@@ -5661,8 +5661,8 @@ void __thiscall FUN_00444d30(void *this,int *param_1,undefined4 param_2,char par
   return;
 }
 
-// ===== 0x444db0  FUN_00444db0  (462 байт)
-void __thiscall FUN_00444db0(void *this,int *param_1)
+// ===== 0x444db0  Actor::updateJobs  (462 байт)  [high: Level_core_neighbor_ai.cpp:5664. L5664: Пропускает паузу +0x78; выполняет задания до первого незаконченного; для Woody возможен резервный 0x479170]
+void __thiscall Actor::updateJobs(void *this,int *param_1)
 
 {
   char cVar1;
@@ -5720,7 +5720,7 @@ void __thiscall FUN_00444db0(void *this,int *param_1)
           puVar4 = FUN_00479170(&piStack_14);
           local_4._0_1_ = 6;
           local_10 = &stack0xffffffcc;
-          FUN_00444d30(this,(int *)*puVar4,param_1,cVar1);
+          Actor::queueJob(this,(int *)*puVar4,param_1,cVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80((int *)&piStack_14);
         }
@@ -5733,8 +5733,8 @@ void __thiscall FUN_00444db0(void *this,int *param_1)
   return;
 }
 
-// ===== 0x444f80  FUN_00444f80  (81 байт)
-void __thiscall FUN_00444f80(void *this,undefined4 *param_1)
+// ===== 0x444f80  Actor::setTransitionRoom20  (81 байт)  [high: Level_core_neighbor_ai.cpp:5736. L5736: Заменяет ссылку +0x20; 0x4741e0 устанавливает найденную комнату и 0x474590 очищает после перехода]
+void __thiscall Actor::setTransitionRoom20(void *this,undefined4 *param_1)
 
 {
   
@@ -5748,8 +5748,8 @@ void __thiscall FUN_00444f80(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x444fe0  FUN_00444fe0  (81 байт)
-void __thiscall FUN_00444fe0(void *this,undefined4 *param_1)
+// ===== 0x444fe0  Actor::setTransitionRoom24  (81 байт)  [high: Level_core_neighbor_ai.cpp:5751. L5751: Заменяет ссылку +0x24; 0x4741e0 передаёт текущую комнату и 0x474590 очищает после перехода]
+void __thiscall Actor::setTransitionRoom24(void *this,undefined4 *param_1)
 
 {
   
@@ -5763,8 +5763,8 @@ void __thiscall FUN_00444fe0(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x445040  FUN_00445040  (39 байт)
-bool __fastcall FUN_00445040(int *param_1)
+// ===== 0x445040  Actor::hasCurrentJob  (39 байт)  [high: Level_core_neighbor_ai.cpp:5766. L5766: Берёт голову очереди +0x18 через 0x478eb0 и проверяет на null с освобождением ссылки; вызов 0x478870]
+bool __fastcall Actor::hasCurrentJob(int *param_1)
 
 {
   int iVar1;
@@ -5780,8 +5780,8 @@ bool __fastcall FUN_00445040(int *param_1)
   return iVar1 != 0;
 }
 
-// ===== 0x445070  FUN_00445070  (34 байт)
-int * __thiscall FUN_00445070(void *this,int *param_1)
+// ===== 0x445070  GLObject::getAnimationName  (34 байт)  [high: Level_core_neighbor_ai.cpp:5783. L5783: Возвращает удерживаемую строку +0x3c; 0x4377f0 проверяет её перед проигрыванием; ScriptActors.h:803]
+int * __thiscall GLObject::getAnimationName(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -5794,8 +5794,8 @@ int * __thiscall FUN_00445070(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x4450a0  FUN_004450a0  (81 байт)
-void __thiscall FUN_004450a0(void *this,undefined4 *param_1)
+// ===== 0x4450a0  GLObject::setAnimationName  (81 байт)  [high: Level_core_neighbor_ai.cpp:5797. L5797: Заменяет ссылку +0x3c с поддержкой null; вызывают 0x4377f0 и 0x440fd0; ScriptActors.h:158]
+void __thiscall GLObject::setAnimationName(void *this,undefined4 *param_1)
 
 {
   
@@ -5847,8 +5847,8 @@ void Catch_00445172(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x445190  FUN_00445190  (59 байт)
-undefined4 * __thiscall FUN_00445190(void *this,undefined4 *param_1)
+// ===== 0x445190  HotspotMap::lowerBound  (59 байт)  [high: Level_core_neighbor_ai.cpp:5850. L5850: Спуск по ключу узла +0x0c до sentinel +0x19; 0x445aa0 отдельно проверяет обратное сравнение]
+undefined4 * __thiscall HotspotMap::lowerBound(void *this,undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -5875,8 +5875,8 @@ undefined4 * __thiscall FUN_00445190(void *this,undefined4 *param_1)
   return puVar1;
 }
 
-// ===== 0x4451d0  FUN_004451d0  (59 байт)
-undefined4 * __thiscall FUN_004451d0(void *this,undefined4 *param_1)
+// ===== 0x4451d0  ActionMap::lowerBound  (59 байт)  [high: Level_core_neighbor_ai.cpp:5878. L5878: Спуск по ключу узла +0x0c до sentinel +0x3d; 0x445ba0 и 0x445d30 проверяют обратное сравнение]
+undefined4 * __thiscall ActionMap::lowerBound(void *this,undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -5903,8 +5903,8 @@ undefined4 * __thiscall FUN_004451d0(void *this,undefined4 *param_1)
   return puVar1;
 }
 
-// ===== 0x445210  FUN_00445210  (59 байт)
-undefined4 * __thiscall FUN_00445210(void *this,undefined4 *param_1)
+// ===== 0x445210  SpeedMap::lowerBound  (59 байт)  [high: Level_core_neighbor_ai.cpp:5906. L5906: Спуск по ключу узла +0x0c до sentinel +0x1d; 0x4459c0 отдельно проверяет обратное сравнение]
+undefined4 * __thiscall SpeedMap::lowerBound(void *this,undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -5965,8 +5965,8 @@ void FUN_004452a0(undefined4 param_1,undefined4 param_2,undefined4 *param_3)
   return;
 }
 
-// ===== 0x4452d0  FUN_004452d0  (55 байт)
-void FUN_004452d0(void)
+// ===== 0x4452d0  HotspotMap::allocateNode  (55 байт)  [high: Level_core_neighbor_ai.cpp:5968. L5968: Выделяет узел 0x1c с флагом +0x19; 0x448320 использует для заголовка +0x44]
+void HotspotMap::allocateNode(void)
 
 {
   undefined4 *puVar1;
@@ -5986,8 +5986,8 @@ void FUN_004452d0(void)
   return;
 }
 
-// ===== 0x445310  FUN_00445310  (55 байт)
-void FUN_00445310(void)
+// ===== 0x445310  ActionMap::allocateNode  (55 байт)  [high: Level_core_neighbor_ai.cpp:5989. L5989: Выделяет узел 0x40 с флагом +0x3d; 0x448320 использует для заголовка +0x50]
+void ActionMap::allocateNode(void)
 
 {
   undefined4 *puVar1;
@@ -6007,8 +6007,8 @@ void FUN_00445310(void)
   return;
 }
 
-// ===== 0x445350  FUN_00445350  (55 байт)
-void FUN_00445350(void)
+// ===== 0x445350  SpeedMap::allocateNode  (55 байт)  [high: Level_core_neighbor_ai.cpp:6010. L6010: Выделяет узел 0x20 с флагом +0x1d; 0x448320 использует для заголовка +0x68]
+void SpeedMap::allocateNode(void)
 
 {
   undefined4 *puVar1;
@@ -6034,12 +6034,12 @@ void * __thiscall FUN_00445390(void *this,int *param_1)
 {
   
   FUN_00410c60(this,param_1);
-  FUN_004446c0((void *)((int)this + 4),param_1 + 1);
+  ActionRecord::copyConstruct((void *)((int)this + 4),param_1 + 1);
   return this;
 }
 
-// ===== 0x4453f0  FUN_004453f0  (166 байт)
-int * __thiscall FUN_004453f0(void *this,int param_1,int *param_2,undefined4 *param_3,int param_4)
+// ===== 0x4453f0  RoomPath::makeNode  (166 байт)  [high: Level_core_neighbor_ai.cpp:6041. L6041: Создаёт 0x18 байт: предок и его стоимость с добавкой; координаты и ссылка комнаты; вызовы из 0x448060 и 0x4471a0]
+int * __thiscall RoomPath::makeNode(void *this,int param_1,int *param_2,undefined4 *param_3,int param_4)
 
 {
   int *piVar1;
@@ -6070,8 +6070,8 @@ int * __thiscall FUN_004453f0(void *this,int param_1,int *param_2,undefined4 *pa
   return piVar1;
 }
 
-// ===== 0x4454a0  FUN_004454a0  (82 байт)
-uint __thiscall FUN_004454a0(void *this,undefined4 param_1,int param_2)
+// ===== 0x4454a0  Actor::canInterruptJobs  (82 байт)  [high: Level_core_neighbor_ai.cpp:6073. L6073: Та же проверка приоритета и байта прерывания что в 0x447730; без изменения очереди; ScriptActors.h:335]
+uint __thiscall Actor::canInterruptJobs(void *this,undefined4 param_1,int param_2)
 
 {
   undefined4 *puVar1;
@@ -6097,8 +6097,8 @@ uint __thiscall FUN_004454a0(void *this,undefined4 param_1,int param_2)
   return CONCAT31((int3)((uint)piVar3 >> 8),1);
 }
 
-// ===== 0x445500  FUN_00445500  (88 байт)
-int * __thiscall FUN_00445500(void *this,int *param_1)
+// ===== 0x445500  GLObject::firstNonzeroContentName  (88 байт)  [high: Level_core_neighbor_ai.cpp:6100. L6100: Обходит дерево с заголовком +0x5c до ненулевого количества в node+0x10 и возвращает ключ; вызов 0x43f5b0]
+int * __thiscall GLObject::firstNonzeroContentName(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
@@ -6140,8 +6140,8 @@ FUN_00445560(void *this,undefined4 param_1,undefined4 param_2,undefined4 param_3
   return this;
 }
 
-// ===== 0x4455c0  FUN_004455c0  (170 байт)
-void __fastcall FUN_004455c0(int param_1)
+// ===== 0x4455c0  RoomPath::clearSearch  (170 байт)  [high: Level_core_neighbor_ai.cpp:6143. L6143: По завершении 0x448060 очищает открытый список и хранилище узлов с освобождением ссылок на комнаты]
+void __fastcall RoomPath::clearSearch(int param_1)
 
 {
   int *piVar1;
@@ -6367,8 +6367,8 @@ void Catch_00445912(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x445930  FUN_00445930  (134 байт)
-int __thiscall FUN_00445930(void *this,undefined4 *param_1)
+// ===== 0x445930  RoomPath::init  (134 байт)  [high: Level_core_neighbor_ai.cpp:6370. L6370: Инициализирует два списка поиска и ссылку на уровень +0x18; в 0x4484d0 используется для двух маршрутов]
+int __thiscall RoomPath::init(void *this,undefined4 *param_1)
 
 {
   undefined4 uVar1;
@@ -6393,8 +6393,8 @@ int __thiscall FUN_00445930(void *this,undefined4 *param_1)
   return (int)this;
 }
 
-// ===== 0x4459c0  FUN_004459c0  (214 байт)
-void __thiscall FUN_004459c0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x4459c0  Actor::readAnimationSpeed  (214 байт)  [high: Level_core_neighbor_ai.cpp:6396. L6396: Ищет в +0x64 и пишет speed/start/noise только при совпадении; ScriptActors.h:874 и 0x47cb50]
+void __thiscall Actor::readAnimationSpeed(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -6407,7 +6407,7 @@ void __thiscall FUN_004459c0(void *this,undefined4 *param_1,undefined4 *param_2)
   
   local_10 = (undefined4 *)&stack0xffffffd8;
   piVar3 = FUN_00410b70(&local_18,param_2);
-  local_14 = FUN_00445210((void *)((int)this + 100),piVar3);
+  local_14 = SpeedMap::lowerBound((void *)((int)this + 100),piVar3);
   if (local_14 != *(undefined4 **)((int)this + 0x68)) {
     local_10 = (undefined4 *)&stack0xffffffd4;
     bVar2 = FUN_004137e0((undefined4 *)*piVar3,(undefined4 *)local_14[3]);
@@ -6431,8 +6431,8 @@ LAB_00445a4a:
   return;
 }
 
-// ===== 0x445aa0  FUN_00445aa0  (251 байт)
-void __thiscall FUN_00445aa0(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x445aa0  GLObject::getHotspotPosition  (251 байт)  [high: Level_core_neighbor_ai.cpp:6434. L6434: К позиции +0x28/+0x2c добавляет смещение из +0x40; при отсутствии ключа возвращает базовую позицию; NeighborPath.h:336]
+void __thiscall GLObject::getHotspotPosition(void *this,int *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -6447,7 +6447,7 @@ void __thiscall FUN_00445aa0(void *this,int *param_1,undefined4 *param_2)
   
   local_10 = (undefined4 *)&stack0xffffffd8;
   piVar5 = FUN_00410b70(&local_18,param_2);
-  local_14 = FUN_00445190((void *)((int)this + 0x40),piVar5);
+  local_14 = HotspotMap::lowerBound((void *)((int)this + 0x40),piVar5);
   if (local_14 != *(undefined4 **)((int)this + 0x44)) {
     local_10 = (undefined4 *)&stack0xffffffd4;
     bVar4 = FUN_004137e0((undefined4 *)*piVar5,(undefined4 *)local_14[3]);
@@ -6475,8 +6475,8 @@ LAB_00445b2a:
   return;
 }
 
-// ===== 0x445ba0  FUN_00445ba0  (400 байт)
-uint __thiscall FUN_00445ba0(void *this,void *param_1,int *param_2,int *param_3)
+// ===== 0x445ba0  GLObject::tryGetAction  (400 байт)  [high: Level_core_neighbor_ai.cpp:6478. L6478: Ищет по имени и необязательному актёру в +0x4c и копирует через 0x444b90; при промахе 0x4354b0]
+uint __thiscall GLObject::tryGetAction(void *this,void *param_1,int *param_2,int *param_3)
 
 {
   undefined4 *puVar1;
@@ -6503,7 +6503,7 @@ uint __thiscall FUN_00445ba0(void *this,void *param_1,int *param_2,int *param_3)
   }
   else {
     local_10 = (undefined4 *)&stack0xffffffcc;
-    piVar4 = FUN_004449d0(&local_18,param_2,param_3);
+    piVar4 = ActionRecord::makeActorKey(&local_18,param_2,param_3);
     if ((undefined4 *)*piVar4 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar4)();
     }
@@ -6515,7 +6515,7 @@ uint __thiscall FUN_00445ba0(void *this,void *param_1,int *param_2,int *param_3)
   local_10 = (undefined4 *)&stack0xffffffd0;
   piVar5 = FUN_00410b70(&local_18,piVar4);
   _local_4 = CONCAT31(uStack_3,4);
-  puStack_14 = FUN_004451d0((void *)((int)this + 0x4c),piVar5);
+  puStack_14 = ActionMap::lowerBound((void *)((int)this + 0x4c),piVar5);
   if (puStack_14 != *(undefined4 **)((int)this + 0x50)) {
     local_10 = (undefined4 *)&stack0xffffffcc;
     bVar3 = FUN_004137e0((undefined4 *)*piVar5,(undefined4 *)puStack_14[3]);
@@ -6540,7 +6540,7 @@ LAB_00445c97:
     uVar7 = uVar7 & 0xffffff00;
   }
   else {
-    piVar5 = FUN_00444b90(param_1,puVar1 + 4);
+    piVar5 = ActionRecord::assign(param_1,puVar1 + 4);
     _local_4 = CONCAT31(uStack_3,1);
     if (piVar4 != (int *)0x0) {
       piVar5 = (int *)(**(code **)(*piVar4 + 4))();
@@ -6550,8 +6550,8 @@ LAB_00445c97:
   return uVar7;
 }
 
-// ===== 0x445d30  FUN_00445d30  (313 байт)
-bool __thiscall FUN_00445d30(void *this,int *param_1,int *param_2)
+// ===== 0x445d30  GLObject::hasAction  (313 байт)  [high: Level_core_neighbor_ai.cpp:6553. L6553: Как 0x445ba0 проверяет запись +0x4c но без копирования; NeighborPath.h:340]
+bool __thiscall GLObject::hasAction(void *this,int *param_1,int *param_2)
 
 {
   int *piVar1;
@@ -6574,7 +6574,7 @@ bool __thiscall FUN_00445d30(void *this,int *param_1,int *param_2)
   }
   else {
     local_10 = (int *)&stack0xffffffcc;
-    piVar4 = FUN_004449d0(&local_18,param_2,param_1);
+    piVar4 = ActionRecord::makeActorKey(&local_18,param_2,param_1);
     if ((undefined4 *)*piVar4 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar4)();
     }
@@ -6586,7 +6586,7 @@ bool __thiscall FUN_00445d30(void *this,int *param_1,int *param_2)
   local_10 = (int *)&stack0xffffffd0;
   piVar4 = FUN_00410b70(&local_10,param_2);
   _local_4 = CONCAT31(uStack_3,4);
-  local_18 = FUN_004451d0((void *)((int)this + 0x4c),piVar4);
+  local_18 = ActionMap::lowerBound((void *)((int)this + 0x4c),piVar4);
   if (local_18 != *(int **)((int)this + 0x50)) {
     piStack_14 = (int *)&stack0xffffffcc;
     bVar3 = FUN_004137e0((undefined4 *)*piVar4,(undefined4 *)local_18[3]);
@@ -6610,8 +6610,8 @@ LAB_00445e27:
   return piVar4 != piVar1;
 }
 
-// ===== 0x445e70  FUN_00445e70  (207 байт)
-void __fastcall FUN_00445e70(void *param_1)
+// ===== 0x445e70  RoomPath::releaseMembers  (207 байт)  [high: Level_core_neighbor_ai.cpp:6613. L6613: Освобождает ссылки +0x2c/+0x28/+0x18 и оба списка после сравнений маршрутов в 0x4484d0]
+void __fastcall RoomPath::releaseMembers(void *param_1)
 
 {
   int *piVar1;
@@ -6657,8 +6657,8 @@ void __fastcall FUN_00445e70(void *param_1)
   return;
 }
 
-// ===== 0x445f40  FUN_00445f40  (218 байт)
-void __thiscall FUN_00445f40(void *this,undefined4 *param_1,int param_2)
+// ===== 0x445f40  GLObject::removeContent  (218 байт)  [high: Level_core_neighbor_ai.cpp:6660. L6660: При отрицательной дельте в 0x437ac0 вычитает из найденного количества в +0x58 до минимума 0]
+void __thiscall GLObject::removeContent(void *this,undefined4 *param_1,int param_2)
 
 {
   undefined4 *puVar1;
@@ -6671,7 +6671,7 @@ void __thiscall FUN_00445f40(void *this,undefined4 *param_1,int param_2)
   
   local_10 = (undefined4 *)&stack0xffffffd4;
   piVar3 = FUN_00410b70(&local_18,param_1);
-  local_14 = FUN_004486c0((void *)((int)this + 0x58),piVar3);
+  local_14 = StringWordMap::lowerBound((void *)((int)this + 0x58),piVar3);
   if (local_14 != *(undefined4 **)((int)this + 0x5c)) {
     local_10 = (undefined4 *)&stack0xffffffd0;
     bVar2 = FUN_004137e0((undefined4 *)*piVar3,(undefined4 *)local_14[3]);
@@ -6699,8 +6699,8 @@ LAB_00445fc9:
   return;
 }
 
-// ===== 0x446020  FUN_00446020  (216 байт)
-undefined4 __thiscall FUN_00446020(void *this,undefined4 *param_1)
+// ===== 0x446020  GLObject::getContentCount  (216 байт)  [high: Level_core_neighbor_ai.cpp:6702. L6702: Берёт количество из узла карты +0x58 либо 0; ScriptActors.h:786 и 0x47e720]
+undefined4 __thiscall GLObject::getContentCount(void *this,undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -6713,7 +6713,7 @@ undefined4 __thiscall FUN_00446020(void *this,undefined4 *param_1)
   
   local_10 = (undefined4 *)&stack0xffffffd8;
   piVar3 = FUN_00410b70(&local_18,param_1);
-  local_14 = FUN_004486c0((void *)((int)this + 0x58),piVar3);
+  local_14 = StringWordMap::lowerBound((void *)((int)this + 0x58),piVar3);
   if (local_14 != *(undefined4 **)((int)this + 0x5c)) {
     local_10 = (undefined4 *)&stack0xffffffd4;
     bVar2 = FUN_004137e0((undefined4 *)*piVar3,(undefined4 *)local_14[3]);
@@ -6735,8 +6735,8 @@ LAB_004460aa:
   return 0;
 }
 
-// ===== 0x446100  FUN_00446100  (230 байт)
-bool __thiscall FUN_00446100(void *this,undefined4 *param_1)
+// ===== 0x446100  GLObject::acceptsContentKey  (230 байт)  [high: Level_core_neighbor_ai.cpp:6738. L6738: Для Woody и соседа всегда true; для других проверяет наличие ключа без проверки количества; 0x47eb20]
+bool __thiscall GLObject::acceptsContentKey(void *this,undefined4 *param_1)
 
 {
   int iVar1;
@@ -6756,7 +6756,7 @@ bool __thiscall FUN_00446100(void *this,undefined4 *param_1)
       local_14 = (int *)&stack0xffffffdc;
       piVar4 = FUN_00410b70(&local_14,param_1);
       local_4._0_1_ = 1;
-      piVar4 = (int *)FUN_004489a0((void *)((int)this + 0x58),&local_10,piVar4);
+      piVar4 = (int *)StringWordMap::find((void *)((int)this + 0x58),&local_10,piVar4);
       iVar2 = *piVar4;
       if (local_14 != (int *)0x0) {
         (**(code **)(*local_14 + 4))();
@@ -7429,8 +7429,8 @@ LAB_00446cfd:
   return;
 }
 
-// ===== 0x446d60  FUN_00446d60  (126 байт)
-int __thiscall FUN_00446d60(void *this,int *param_1)
+// ===== 0x446d60  HotspotMap::getOrInsert  (126 байт)  [high: Level_core_neighbor_ai.cpp:7432. L7432: Вставка через 0x446a60 и адрес смещения node+0x10 для 0x4475b0]
+int __thiscall HotspotMap::getOrInsert(void *this,int *param_1)
 
 {
   int iVar1;
@@ -7452,8 +7452,8 @@ int __thiscall FUN_00446d60(void *this,int *param_1)
   return iVar1 + 0x10;
 }
 
-// ===== 0x446de0  FUN_00446de0  (175 байт)
-int __thiscall FUN_00446de0(void *this,int *param_1)
+// ===== 0x446de0  ActionMap::getOrInsert  (175 байт)  [high: Level_core_neighbor_ai.cpp:7455. L7455: Создаёт временную запись через 0x4446c0; 0x446b20 возвращает узел; 0x447630 пишет по node+0x10]
+int __thiscall ActionMap::getOrInsert(void *this,int *param_1)
 
 {
   int iVar1;
@@ -7473,17 +7473,17 @@ int __thiscall FUN_00446de0(void *this,int *param_1)
   local_68[7] = 0;
   FUN_00410c60(&local_3c,param_1);
   local_4._0_1_ = 1;
-  FUN_004446c0(local_38,local_68);
+  ActionRecord::copyConstruct(local_38,local_68);
   local_4._0_1_ = 2;
   piVar2 = (int *)FUN_00446b20(this,local_70,&local_3c);
   iVar1 = *piVar2;
   FUN_004410b0(&local_3c);
-  FUN_0043ef40(local_68);
+  ActionRecord::releaseFields(local_68);
   return iVar1 + 0x10;
 }
 
-// ===== 0x446e90  FUN_00446e90  (118 байт)
-int __thiscall FUN_00446e90(void *this,int *param_1)
+// ===== 0x446e90  ContentMap::getOrInsert  (118 байт)  [high: Level_core_neighbor_ai.cpp:7485. L7485: Пара ключ и начальное количество 0; 0x446be0 возвращает узел для обновления в 0x447a00]
+int __thiscall ContentMap::getOrInsert(void *this,int *param_1)
 
 {
   int iVar1;
@@ -7502,8 +7502,8 @@ int __thiscall FUN_00446e90(void *this,int *param_1)
   return iVar1 + 0x10;
 }
 
-// ===== 0x446f10  FUN_00446f10  (134 байт)
-int __thiscall FUN_00446f10(void *this,int *param_1)
+// ===== 0x446f10  SpeedMap::getOrInsert  (134 байт)  [high: Level_core_neighbor_ai.cpp:7505. L7505: Вставка через 0x446ca0 и адрес тройки node+0x10 для 0x447520]
+int __thiscall SpeedMap::getOrInsert(void *this,int *param_1)
 
 {
   int iVar1;
@@ -7528,8 +7528,8 @@ int __thiscall FUN_00446f10(void *this,int *param_1)
   return iVar1 + 0x10;
 }
 
-// ===== 0x446fa0  FUN_00446fa0  (138 байт)
-undefined4 * __fastcall FUN_00446fa0(undefined4 *param_1)
+// ===== 0x446fa0  create_JobQueue  (138 байт)  [high: Level_core_neighbor_ai.cpp:7531. L7531: Создаёт объект 0x14 байт с заголовком списка +8 и размером +0x0c для поля +0x18 в 0x448320]
+undefined4 * __fastcall create_JobQueue(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -7589,8 +7589,8 @@ void __fastcall FUN_00447060(int param_1)
   return;
 }
 
-// ===== 0x4470a0  FUN_004470a0  (95 байт)
-void __thiscall FUN_004470a0(void *this,int param_1)
+// ===== 0x4470a0  RoomPath::insertByCost  (95 байт)  [high: Level_core_neighbor_ai.cpp:7592. L7592: Сравнивает стоимость +4 по возрастанию; при равенстве помещает новый узел раньше и запоминает итератор в +0x14]
+void __thiscall RoomPath::insertByCost(void *this,int param_1)
 
 {
   undefined4 *puVar1;
@@ -7620,8 +7620,8 @@ void __thiscall FUN_004470a0(void *this,int param_1)
   return;
 }
 
-// ===== 0x447100  FUN_00447100  (154 байт)
-void FUN_00447100(void *param_1,int *param_2)
+// ===== 0x447100  RoomPath::reconstruct  (154 байт)  [high: Level_core_neighbor_ai.cpp:7623. L7623: По цепочке предков до null добавляет имена комнат в начало пути; ветка успеха 0x448060]
+void RoomPath::reconstruct(void *param_1,int *param_2)
 
 {
   int *piVar1;
@@ -7652,8 +7652,8 @@ void FUN_00447100(void *param_1,int *param_2)
   return;
 }
 
-// ===== 0x4471a0  FUN_004471a0  (876 байт)
-void __thiscall FUN_004471a0(void *this,int param_1)
+// ===== 0x4471a0  RoomPath::expandNeighbors  (876 байт)  [high: Level_core_neighbor_ai.cpp:7655. L7655: Обходит связи 0x44c060; обе двери требуют 0x20; манхэттенское расстояние до двери плюс стоимость перехода]
+void __thiscall RoomPath::expandNeighbors(void *this,int param_1)
 
 {
   int *piVar1;
@@ -7679,7 +7679,7 @@ void __thiscall FUN_004471a0(void *this,int param_1)
   
   local_14 = (int *)FUN_00441090();
   local_10 = 0;
-  FUN_0044c060(*(void **)(param_1 + 0x10),local_18);
+  Room::appendNeighborLinks(*(void **)(param_1 + 0x10),local_18);
   do {
     if (local_10 == 0) {
       if (local_14 == (int *)0x0) {
@@ -7715,19 +7715,19 @@ void __thiscall FUN_004471a0(void *this,int param_1)
       local_10 = local_10 + -1;
     }
     piStack_2c = (int *)&stack0xffffffb0;
-    FUN_00448d70(*(void **)((int)this + 0x18),(int *)&piStack_3c,(undefined4 *)piVar4[1]);
+    Level::findRoom(*(void **)((int)this + 0x18),(int *)&piStack_3c,(undefined4 *)piVar4[1]);
     piStack_2c = (int *)&stack0xffffffb0;
     local_4._0_1_ = 2;
-    FUN_00448bf0(*(void **)((int)this + 0x18),&piStack_34,(undefined4 *)piVar4[2]);
+    Level::findGLObject(*(void **)((int)this + 0x18),&piStack_34,(undefined4 *)piVar4[2]);
     piStack_2c = (int *)&stack0xffffffb0;
     local_4._0_1_ = 3;
-    FUN_00448bf0(*(void **)((int)this + 0x18),&piStack_38,(undefined4 *)piVar4[3]);
+    Level::findGLObject(*(void **)((int)this + 0x18),&piStack_38,(undefined4 *)piVar4[3]);
     uVar2 = FUN_0043c2b0(piStack_34,0x20);
     if ((uVar2 != 0) && (uVar2 = FUN_0043c2b0(piStack_38,0x20), uVar2 != 0)) {
       piStack_2c = (int *)&stack0xffffffb0;
-      FUN_00445aa0(piStack_34,&iStack_20,*(undefined4 **)((int)this + 0x2c));
+      GLObject::getHotspotPosition(piStack_34,&iStack_20,*(undefined4 **)((int)this + 0x2c));
       piStack_2c = (int *)&stack0xffffffb0;
-      FUN_00445aa0(piStack_38,&iStack_28,*(undefined4 **)((int)this + 0x2c));
+      GLObject::getHotspotPosition(piStack_38,&iStack_28,*(undefined4 **)((int)this + 0x2c));
       uVar2 = *(int *)(param_1 + 0xc) - iStack_1c;
       uVar7 = (int)uVar2 >> 0x1f;
       uVar3 = *(int *)(param_1 + 8) - iStack_20;
@@ -7765,7 +7765,7 @@ void __thiscall FUN_004471a0(void *this,int param_1)
                   *(int *)((int)this + 8) = *(int *)((int)this + 8) + -1;
                   piVar1[5] = *(int *)((int)this + 4);
                 }
-                FUN_004470a0(this,(int)piVar1);
+                RoomPath::insertByCost(this,(int)piVar1);
                 piVar4 = local_30;
               }
               goto LAB_004473eb;
@@ -7776,8 +7776,8 @@ void __thiscall FUN_004471a0(void *this,int param_1)
         } while (piVar4 != (int *)*(int *)((int)this + 0x10));
       }
       piStack_2c = (int *)&stack0xffffffac;
-      piStack_2c = FUN_004453f0(this,param_1,&iStack_28,piStack_3c,iVar6);
-      FUN_004470a0(this,(int)piStack_2c);
+      piStack_2c = RoomPath::makeNode(this,param_1,&iStack_28,piStack_3c,iVar6);
+      RoomPath::insertByCost(this,(int)piStack_2c);
       iVar6 = *(int *)((int)this + 0x10);
       iVar5 = FUN_004452a0(iVar6,*(undefined4 *)(iVar6 + 4),&piStack_2c);
       FUN_00446230((void *)((int)this + 0xc),1);
@@ -7805,9 +7805,9 @@ LAB_004473eb:
   } while( true );
 }
 
-// ===== 0x447520  FUN_00447520  (130 байт)
+// ===== 0x447520  Actor::setAnimationSpeed  (130 байт)  [high: Level_core_neighbor_ai.cpp:7808. L7808: Записывает тройку speed/start/noise в +0x64 по анимации; 0x43ee80 и ScriptActors.h:902]
 void __thiscall
-FUN_00447520(void *this,undefined4 *param_1,int *param_2,undefined4 param_3,undefined4 param_4)
+Actor::setAnimationSpeed(void *this,undefined4 *param_1,int *param_2,undefined4 param_3,undefined4 param_4)
 
 {
   int *piVar1;
@@ -7822,7 +7822,7 @@ FUN_00447520(void *this,undefined4 *param_1,int *param_2,undefined4 param_3,unde
   param_2 = (int *)&stack0xffffffe0;
   piVar4 = FUN_00410b70(&param_2,param_1);
   local_4._0_1_ = 1;
-  puVar5 = (undefined4 *)FUN_00446f10((void *)((int)this + 100),piVar4);
+  puVar5 = (undefined4 *)SpeedMap::getOrInsert((void *)((int)this + 100),piVar4);
   *puVar5 = piVar1;
   puVar5[1] = uVar2;
   puVar5[2] = uVar3;
@@ -7832,8 +7832,8 @@ FUN_00447520(void *this,undefined4 *param_1,int *param_2,undefined4 param_3,unde
   return;
 }
 
-// ===== 0x4475b0  FUN_004475b0  (119 байт)
-void __thiscall FUN_004475b0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x4475b0  GLObject::setHotspotOffset  (119 байт)  [high: Level_core_neighbor_ai.cpp:7835. L7835: Пишет относительную пару координат по ключу в +0x40; 0x43ed70 и ScriptActors.h:634]
+void __thiscall GLObject::setHotspotOffset(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   undefined4 uVar1;
@@ -7844,7 +7844,7 @@ void __thiscall FUN_004475b0(void *this,undefined4 *param_1,undefined4 *param_2)
   local_10 = (int *)&stack0xffffffe8;
   piVar2 = FUN_00410b70(&local_10,param_1);
   local_4._0_1_ = 1;
-  puVar3 = (undefined4 *)FUN_00446d60((void *)((int)this + 0x40),piVar2);
+  puVar3 = (undefined4 *)HotspotMap::getOrInsert((void *)((int)this + 0x40),piVar2);
   uVar1 = param_2[1];
   *puVar3 = *param_2;
   puVar3[1] = uVar1;
@@ -7854,8 +7854,8 @@ void __thiscall FUN_004475b0(void *this,undefined4 *param_1,undefined4 *param_2)
   return;
 }
 
-// ===== 0x447630  FUN_00447630  (243 байт)
-void __thiscall FUN_00447630(void *this,int *param_1)
+// ===== 0x447630  GLObject::setAction  (243 байт)  [high: Level_core_neighbor_ai.cpp:7857. L7857: Создаёт ключ имени и актёра при наличии; в +0x4c получает запись 0x446de0 и присваивает её 0x444b90]
+void __thiscall GLObject::setAction(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -7876,7 +7876,7 @@ void __thiscall FUN_00447630(void *this,int *param_1)
   else {
     piVar2 = (int *)*param_1;
     param_1 = (int *)&stack0xffffffd8;
-    piVar1 = FUN_004449d0(&param_1,piVar2,(int *)*piVar1);
+    piVar1 = ActionRecord::makeActorKey(&param_1,piVar2,(int *)*piVar1);
     local_4._0_1_ = 1;
     if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar1)();
@@ -7890,8 +7890,8 @@ void __thiscall FUN_00447630(void *this,int *param_1)
   param_1 = (int *)&stack0xffffffd4;
   piVar2 = FUN_00410b70(&param_1,piVar1);
   local_4._0_1_ = 2;
-  this_00 = (void *)FUN_00446de0((void *)((int)this + 0x4c),piVar2);
-  FUN_00444b90(this_00,piVar3);
+  this_00 = (void *)ActionMap::getOrInsert((void *)((int)this + 0x4c),piVar2);
+  ActionRecord::assign(this_00,piVar3);
   if (param_1 != (int *)0x0) {
     (**(code **)(*param_1 + 4))();
   }
@@ -7902,8 +7902,8 @@ void __thiscall FUN_00447630(void *this,int *param_1)
   return;
 }
 
-// ===== 0x447730  FUN_00447730  (705 байт)
-void __thiscall FUN_00447730(void *this,undefined4 param_1,int *param_2,int *param_3)
+// ===== 0x447730  Actor::interruptJobs  (705 байт)  [high: Level_core_neighbor_ai.cpp:7905. L7905: Проверяет барьер приоритета; собирает результаты слота +0x0c и необязательную замену; возвращает через 0x444d30]
+void __thiscall Actor::interruptJobs(void *this,undefined4 param_1,int *param_2,int *param_3)
 
 {
   undefined4 *puVar1;
@@ -8001,7 +8001,7 @@ void __thiscall FUN_00447730(void *this,undefined4 param_1,int *param_2,int *par
         iVar4 = *piVar2;
       }
       param_3 = (int *)&stack0xffffffbc;
-      FUN_00444d30(this,*(int **)(iVar4 + 8),param_1,'\0');
+      Actor::queueJob(this,*(int **)(iVar4 + 8),param_1,'\0');
       if ((piVar2 != (int *)0x0) && (piVar3 = (int *)*piVar2, piVar3 != piVar2)) {
         *(int *)piVar3[1] = *piVar3;
         *(int *)(*piVar3 + 4) = piVar3[1];
@@ -8029,8 +8029,8 @@ void __thiscall FUN_00447730(void *this,undefined4 param_1,int *param_2,int *par
   return;
 }
 
-// ===== 0x447a00  FUN_00447a00  (258 байт)
-void __thiscall FUN_00447a00(void *this,undefined4 *param_1,int param_2)
+// ===== 0x447a00  GLObject::addContent  (258 байт)  [high: Level_core_neighbor_ai.cpp:8032. L8032: Для неотрицательной дельты 0x437ac0 создаёт ключ в +0x58 или прибавляет к имеющемуся количеству]
+void __thiscall GLObject::addContent(void *this,undefined4 *param_1,int param_2)
 
 {
   bool bVar1;
@@ -8042,7 +8042,7 @@ void __thiscall FUN_00447a00(void *this,undefined4 *param_1,int param_2)
   
   local_10 = (int *)&stack0xffffffd4;
   piVar2 = FUN_00410b70(&local_18,param_1);
-  local_14 = FUN_004486c0((void *)((int)this + 0x58),piVar2);
+  local_14 = StringWordMap::lowerBound((void *)((int)this + 0x58),piVar2);
   if (local_14 != *(int **)((int)this + 0x5c)) {
     local_10 = (int *)&stack0xffffffd0;
     bVar1 = FUN_004137e0((undefined4 *)*piVar2,(undefined4 *)local_14[3]);
@@ -8063,7 +8063,7 @@ LAB_00447a89:
     local_10 = (int *)&stack0xffffffd4;
     piVar2 = FUN_00410b70(&local_10,param_1);
     local_4._0_1_ = 2;
-    piVar2 = (int *)FUN_00446e90((void *)((int)this + 0x58),piVar2);
+    piVar2 = (int *)ContentMap::getOrInsert((void *)((int)this + 0x58),piVar2);
     *piVar2 = param_2;
     if (local_10 != (int *)0x0) {
       (**(code **)(*local_10 + 4))();
@@ -8075,8 +8075,8 @@ LAB_00447a89:
   return;
 }
 
-// ===== 0x447b10  FUN_00447b10  (95 байт)
-void __thiscall FUN_00447b10(void *this,void *param_1)
+// ===== 0x447b10  GLObject::appendPositiveContentNames  (95 байт)  [high: Level_core_neighbor_ai.cpp:8078. L8078: Обходит карту +0x58 и добавляет имена из node+0x0c только если количество положительно; используется 0x442a60]
+void __thiscall GLObject::appendPositiveContentNames(void *this,void *param_1)
 
 {
   int iVar1;
@@ -8128,7 +8128,7 @@ undefined4 __thiscall Actor::onBehavior(void *this,void *param_1,undefined4 *par
       local_4._0_1_ = 3;
       piVar4 = FUN_00418130(param_1,(int *)&local_20);
       local_4._0_1_ = 5;
-      puVar5 = FUN_00448bf0((void *)*piVar4,&local_28,param_3);
+      puVar5 = Level::findGLObject((void *)*piVar4,&local_28,param_3);
       local_4._0_1_ = 7;
       if (local_20 != (int *)0x0) {
         puVar5 = (undefined4 *)(**(code **)(*local_20 + 4))();
@@ -8139,33 +8139,33 @@ undefined4 __thiscall Actor::onBehavior(void *this,void *param_1,undefined4 *par
         bVar3 = wstring_equals(STR_startle_woody,param_2);
         puVar5 = (undefined4 *)CONCAT31(extraout_var_00,bVar3);
         if (bVar3) {
-          piVar4 = FUN_00444b00(local_28,(int *)local_1c);
+          piVar4 = GLObject::getRoom(local_28,(int *)local_1c);
           iVar2 = *piVar4;
           iVar1 = *(int *)((int)this + 0x1c);
           puVar5 = (undefined4 *)FUN_0044bb80((int *)local_1c);
           if (iVar2 == iVar1) {
             local_1c[0] = (int *)&stack0xffffffc0;
-            uVar6 = FUN_004454a0(this,param_1,1);
+            uVar6 = Actor::canInterruptJobs(this,param_1,1);
             if ((char)uVar6 == '\0') {
               uVar6 = FUN_0044bb80((int *)&local_28);
               return uVar6 & 0xffffff00;
             }
             puStack_24 = (undefined4 *)0x0;
             local_4._0_1_ = 8;
-            piVar4 = (int *)FUN_00444690(local_28,apuStack_14);
-            piVar7 = (int *)FUN_00444690(this,local_1c);
+            piVar4 = (int *)GLObject::getPosition(local_28,apuStack_14);
+            piVar7 = (int *)GLObject::getPosition(this,local_1c);
             if (*piVar4 < *piVar7) {
               piVar4 = &STR_fear3;
             }
             else {
               piVar4 = &STR_fear1;
             }
-            FUN_0045f670(&puStack_24,piVar4);
+            RefSlot::assignRetaining(&puStack_24,piVar4);
             apuStack_14[0] = &stack0xffffffb8;
-            FUN_00477f60(local_1c,*(int **)((int)this + 4),puStack_24);
+            makeUseJob(local_1c,*(int **)((int)this + 4),puStack_24);
             apuStack_14[0] = &stack0xffffffbc;
             local_4._0_1_ = 9;
-            FUN_00447730(this,param_1,local_1c[0],(int *)0x1);
+            Actor::interruptJobs(this,param_1,local_1c[0],(int *)0x1);
             local_4._0_1_ = 8;
             FUN_0044bb80((int *)local_1c);
             local_4._0_1_ = 7;
@@ -8181,9 +8181,9 @@ undefined4 __thiscall Actor::onBehavior(void *this,void *param_1,undefined4 *par
   return CONCAT31((int3)((uint)puVar5 >> 8),1);
 }
 
-// ===== 0x447d90  FUN_00447d90  (708 байт)
+// ===== 0x447d90  Actor::dispatchJobTrigger  (708 байт)  [high: Level_core_neighbor_ai.cpp:8184. L8184: Проверяет accepts +0x14 до первого совпадения; при разрешённом прерывании вызывает trigger +0x10; ScriptActors.h:35]
 bool __thiscall
-FUN_00447d90(void *this,int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
+Actor::dispatchJobTrigger(void *this,int param_1,undefined4 param_2,undefined4 param_3,int *param_4)
 
 {
   int iVar1;
@@ -8277,7 +8277,7 @@ FUN_00447d90(void *this,int param_1,undefined4 param_2,undefined4 param_3,int *p
             }
             param_4 = (int *)&stack0xffffffb4;
             local_50 = (void *)0x447fd9;
-            FUN_00444d30(this,*(int **)(iVar9 + 8),param_1,'\0');
+            Actor::queueJob(this,*(int **)(iVar9 + 8),param_1,'\0');
             if ((piVar5 != (int *)0x0) && (piVar8 = (int *)*piVar5, piVar8 != piVar5)) {
               *(int *)piVar8[1] = *piVar8;
               *(int *)(*piVar8 + 4) = piVar8[1];
@@ -8312,8 +8312,8 @@ FUN_00447d90(void *this,int param_1,undefined4 param_2,undefined4 param_3,int *p
   return !bVar2;
 }
 
-// ===== 0x448060  FUN_00448060  (274 байт)
-undefined1 __thiscall FUN_00448060(void *this,void *param_1,int *param_2,undefined4 *param_3)
+// ===== 0x448060  RoomPath::search  (274 байт)  [high: Level_core_neighbor_ai.cpp:8315. L8315: Извлекает первый узел 0x4470a0; совпадение комнаты ведёт в 0x447100; иначе 0x4471a0; в конце 0x4455c0]
+undefined1 __thiscall RoomPath::search(void *this,void *param_1,int *param_2,undefined4 *param_3)
 
 {
   int *piVar1;
@@ -8324,8 +8324,8 @@ undefined1 __thiscall FUN_00448060(void *this,void *param_1,int *param_2,undefin
   undefined1 local_11;
   
   local_11 = 0;
-  param_2 = FUN_004453f0(this,0,param_2,param_3,0);
-  FUN_004470a0(this,(int)param_2);
+  param_2 = RoomPath::makeNode(this,0,param_2,param_3,0);
+  RoomPath::insertByCost(this,(int)param_2);
   iVar4 = *(int *)((int)this + 0x10);
   iVar3 = FUN_004452a0(iVar4,*(undefined4 *)(iVar4 + 4),&param_2);
   FUN_00446230((void *)((int)this + 0xc),1);
@@ -8335,7 +8335,7 @@ undefined1 __thiscall FUN_00448060(void *this,void *param_1,int *param_2,undefin
   do {
     if (iVar4 == 0) {
 LAB_00448152:
-      FUN_004455c0((int)this);
+      RoomPath::clearSearch((int)this);
       return local_11;
     }
     piVar1 = *(int **)((int)this + 4);
@@ -8361,18 +8361,18 @@ LAB_00448152:
       *(int *)((int)this + 8) = *(int *)((int)this + 8) + -1;
     }
     if (piVar2[4] == *(int *)((int)this + 0x28)) {
-      FUN_00447100(param_1,piVar2);
+      RoomPath::reconstruct(param_1,piVar2);
       local_11 = 1;
       goto LAB_00448152;
     }
-    FUN_004471a0(this,(int)piVar2);
+    RoomPath::expandNeighbors(this,(int)piVar2);
     iVar4 = *(int *)((int)this + 8);
   } while( true );
 }
 
-// ===== 0x448180  FUN_00448180  (237 байт)
+// ===== 0x448180  Actor::routeBehavior  (237 байт)  [high: Level_core_neighbor_ai.cpp:8373. L8373: При паузе +0x78 возвращает успех; для Woody 0x447b70 иначе 0x447d90; SecondNeighbor.cpp:93]
 uint __thiscall
-FUN_00448180(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,int *param_4)
+Actor::routeBehavior(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,int *param_4)
 
 {
   bool bVar1;
@@ -8387,13 +8387,13 @@ FUN_00448180(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,in
     uVar2 = Actor::onBehavior(this,param_1,param_2,param_3);
     return uVar2;
   }
-  bVar1 = FUN_00447d90(this,(int)param_1,param_2,param_3,param_4);
+  bVar1 = Actor::dispatchJobTrigger(this,(int)param_1,param_2,param_3,param_4);
   return CONCAT31(extraout_var,bVar1);
 }
 
-// ===== 0x448270  FUN_00448270  (163 байт)
+// ===== 0x448270  RoomPath::searchFromRoom  (163 байт)  [high: Level_core_neighbor_ai.cpp:8394. L8394: Задаёт цель +0x28 и имя актёра +0x2c; устанавливает +0x24 и запускает 0x448060 с нулевой стартовой точкой]
 void __thiscall
-FUN_00448270(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4)
+RoomPath::searchFromRoom(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,undefined4 *param_4)
 
 {
   int aiStack_14 [2];
@@ -8415,12 +8415,12 @@ FUN_00448270(void *this,void *param_1,undefined4 *param_2,undefined4 *param_3,un
   *(undefined4 **)((int)this + 0x2c) = param_2;
   aiStack_14[0] = 0;
   aiStack_14[1] = 0;
-  FUN_00448060(this,param_1,aiStack_14,param_3);
+  RoomPath::search(this,param_1,aiStack_14,param_3);
   return;
 }
 
-// ===== 0x448320  FUN_00448320  (430 байт)
-undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 param_2)
+// ===== 0x448320  GLObject::init  (430 байт)  [high: Level_core_neighbor_ai.cpp:8422. L8422: Конструирует карты горячих точек действий содержимого и скоростей; очередь +0x18; обнуляет паузу +0x78; вызов 0x4434a0]
+undefined4 * __thiscall GLObject::init(void *this,undefined4 *param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -8441,7 +8441,7 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
   *(undefined4 *)((int)this + 0x3c) = 0;
   local_4._0_1_ = 8;
   *(undefined1 *)((int)this + 0x40) = param_1._0_1_;
-  iVar1 = FUN_004452d0();
+  iVar1 = HotspotMap::allocateNode();
   *(int *)((int)this + 0x44) = iVar1;
   *(undefined1 *)(iVar1 + 0x19) = 1;
   *(int *)(*(int *)((int)this + 0x44) + 4) = *(int *)((int)this + 0x44);
@@ -8450,7 +8450,7 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
   *(undefined4 *)((int)this + 0x48) = 0;
   local_4._0_1_ = 9;
   *(undefined1 *)((int)this + 0x4c) = param_1._0_1_;
-  iVar1 = FUN_00445310();
+  iVar1 = ActionMap::allocateNode();
   *(int *)((int)this + 0x50) = iVar1;
   *(undefined1 *)(iVar1 + 0x3d) = 1;
   *(int *)(*(int *)((int)this + 0x50) + 4) = *(int *)((int)this + 0x50);
@@ -8459,7 +8459,7 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
   *(undefined4 *)((int)this + 0x54) = 0;
   *(undefined1 *)((int)this + 0x58) = param_1._0_1_;
   local_4._0_1_ = 10;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   *(int *)((int)this + 0x5c) = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(int *)(*(int *)((int)this + 0x5c) + 4) = *(int *)((int)this + 0x5c);
@@ -8468,7 +8468,7 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
   *(undefined4 *)((int)this + 0x60) = 0;
   local_4._0_1_ = 0xb;
   *(undefined1 *)((int)this + 100) = param_1._0_1_;
-  iVar1 = FUN_00445350();
+  iVar1 = SpeedMap::allocateNode();
   *(int *)((int)this + 0x68) = iVar1;
   *(undefined1 *)(iVar1 + 0x1d) = 1;
   *(int *)(*(int *)((int)this + 0x68) + 4) = *(int *)((int)this + 0x68);
@@ -8480,7 +8480,7 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
     (**(code **)(**(int **)((int)this + 0x3c) + 4))();
   }
   *(undefined4 *)((int)this + 0x3c) = 0;
-  piVar2 = FUN_00446fa0(&local_14);
+  piVar2 = create_JobQueue(&local_14);
   if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar2)();
   }
@@ -8507,8 +8507,8 @@ undefined4 * __thiscall FUN_00448320(void *this,undefined4 *param_1,undefined4 p
   return this;
 }
 
-// ===== 0x4484d0  FUN_004484d0  (394 байт)
-bool __thiscall FUN_004484d0(void *this,void *param_1,undefined4 *param_2)
+// ===== 0x4484d0  Actor::compareTransitionRoutes  (394 байт)  [high: Level_core_neighbor_ai.cpp:8510. L8510: При отсутствии текущей комнаты сравнивает длины двух путей 0x448270 из комнат +0x24 и +0x20]
+bool __thiscall Actor::compareTransitionRoutes(void *this,void *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -8537,21 +8537,21 @@ bool __thiscall FUN_004484d0(void *this,void *param_1,undefined4 *param_2)
     piVar1 = FUN_00418130(param_1,(int *)&local_5c);
     local_58 = &stack0xffffff94;
     local_4._0_1_ = 4;
-    FUN_00445930(local_3c,(undefined4 *)*piVar1);
+    RoomPath::init(local_3c,(undefined4 *)*piVar1);
     local_4._0_1_ = 6;
     if (local_5c != (int *)0x0) {
       (**(code **)(*local_5c + 4))();
     }
     local_58 = &stack0xffffff8c;
     local_5c = (int *)0x0;
-    FUN_00448270(local_3c,local_48,*(undefined4 **)((int)this + 4),
+    RoomPath::searchFromRoom(local_3c,local_48,*(undefined4 **)((int)this + 4),
                  *(undefined4 **)((int)this + 0x24),param_2);
     local_58 = &stack0xffffff8c;
-    FUN_00448270(local_3c,local_54,*(undefined4 **)((int)this + 4),
+    RoomPath::searchFromRoom(local_3c,local_54,*(undefined4 **)((int)this + 4),
                  *(undefined4 **)((int)this + 0x20),param_2);
     bVar2 = local_40 < local_4c;
     local_4._0_1_ = 3;
-    FUN_00445e70(local_3c);
+    RoomPath::releaseMembers(local_3c);
     local_4._0_1_ = 2;
     FUN_004461f0(local_54);
     FUN_004461f0(local_48);
@@ -8575,8 +8575,8 @@ void * __thiscall FUN_00448660(void *this,int *param_1,int *param_2)
   return this;
 }
 
-// ===== 0x4486c0  FUN_004486c0  (59 байт)
-undefined4 * __thiscall FUN_004486c0(void *this,undefined4 *param_1)
+// ===== 0x4486c0  StringWordMap::lowerBound  (59 байт)  [high: Level_core_neighbor_ai.cpp:8578. L8578: Дерево с 4-байтовым значением и sentinel +0x15; используется для содержимого в 0x446020 и изображений в 0x44c0c0]
+undefined4 * __thiscall StringWordMap::lowerBound(void *this,undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -8626,8 +8626,8 @@ undefined4 * __cdecl FUN_00448760(undefined4 *param_1,int *param_2,int *param_3,
   return param_1;
 }
 
-// ===== 0x4487a0  FUN_004487a0  (110 байт)
-void __thiscall FUN_004487a0(void *this,int *param_1,int *param_2)
+// ===== 0x4487a0  CombinationMap::findById  (110 байт)  [high: Level_core_neighbor_ai.cpp:8629. L8629: Целочисленный поиск в дереве +0x1c через 0x448950 с проверкой равенства индекса]
+void __thiscall CombinationMap::findById(void *this,int *param_1,int *param_2)
 
 {
   undefined4 *puVar1;
@@ -8748,15 +8748,15 @@ void Catch_0044890a(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x448950  FUN_00448950  (78 байт)
-int * __thiscall FUN_00448950(void *this,int *param_1)
+// ===== 0x448950  Level::findCombination  (78 байт)  [medium: Level_core_neighbor_ai.cpp:8751. L8751: Ищет ключ в дереве +0x1c; возвращённый объект используется 0x43f3d0 для добавления и 0x44ae60 для применения]
+int * __thiscall Level::findCombination(void *this,int *param_1)
 
 {
   undefined4 *puVar1;
   int local_4;
   
   local_4 = 0;
-  FUN_004487a0((void *)((int)this + 0x1c),&local_4,(int *)&stack0x00000008);
+  CombinationMap::findById((void *)((int)this + 0x1c),&local_4,(int *)&stack0x00000008);
   if (local_4 != *(int *)((int)this + 0x20)) {
     puVar1 = *(undefined4 **)(local_4 + 0x10);
     *param_1 = (int)puVar1;
@@ -8769,14 +8769,14 @@ int * __thiscall FUN_00448950(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x4489a0  FUN_004489a0  (82 байт)
-void __thiscall FUN_004489a0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x4489a0  StringWordMap::find  (82 байт)  [high: Level_core_neighbor_ai.cpp:8772. L8772: 0x4486c0 и обратное сравнение ключа; при отсутствии возвращает заголовок; используется в 0x448b30 и 0x448d70]
+void __thiscall StringWordMap::find(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   char cVar1;
   undefined4 *puVar2;
   
-  puVar2 = FUN_004486c0(this,param_2);
+  puVar2 = StringWordMap::lowerBound(this,param_2);
   if (puVar2 != *(undefined4 **)((int)this + 4)) {
     cVar1 = FUN_00410d00(param_2,puVar2 + 3);
     if (cVar1 == '\0') {
@@ -8872,8 +8872,8 @@ void Catch_00448afa(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x448b30  FUN_00448b30  (180 байт)
-int * __thiscall FUN_00448b30(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x448b30  Level::findObject  (180 байт)  [high: Level_core_neighbor_ai.cpp:8875. L8875: Общая таблица +4; поиск по имени с возвратом удерживаемой ссылки или null; 0x448bf0 и 0x448e30]
+int * __thiscall Level::findObject(void *this,int *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -8885,7 +8885,7 @@ int * __thiscall FUN_00448b30(void *this,int *param_1,undefined4 *param_2)
     local_10 = &stack0xffffffe4;
     piVar2 = FUN_00410b70(&local_14,param_2);
     local_4._0_1_ = 1;
-    FUN_004489a0((void *)((int)this + 4),&local_10,piVar2);
+    StringWordMap::find((void *)((int)this + 4),&local_10,piVar2);
     if (local_14 != (int *)0x0) {
       (**(code **)(*local_14 + 4))();
     }
@@ -8902,8 +8902,8 @@ int * __thiscall FUN_00448b30(void *this,int *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x448bf0  FUN_00448bf0  (369 байт)
-undefined4 * __thiscall FUN_00448bf0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x448bf0  Level::findGLObject  (369 байт)  [high: Level_core_neighbor_ai.cpp:8905. L8905: Фильтр 0x448b30 по виртуальному типу 1; актёры и игровые объекты; NeighborPath.h:316]
+undefined4 * __thiscall Level::findGLObject(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -8919,7 +8919,7 @@ undefined4 * __thiscall FUN_00448bf0(void *this,undefined4 *param_1,undefined4 *
   
   local_18 = 0;
   local_10 = (int *)&stack0xffffffd0;
-  FUN_00448b30(this,(int *)&local_1c,param_2);
+  Level::findObject(this,(int *)&local_1c,param_2);
   if (local_1c != (int *)0x0) {
     iVar2 = (**(code **)(*local_1c + 8))();
     piVar5 = local_1c;
@@ -8974,8 +8974,8 @@ LAB_00448cab:
   return param_1;
 }
 
-// ===== 0x448d70  FUN_00448d70  (180 байт)
-int * __thiscall FUN_00448d70(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x448d70  Level::findRoom  (180 байт)  [high: Level_core_neighbor_ai.cpp:8977. L8977: Ищет имя в отдельной таблице +0x10; вызовы из 0x43eca0 и NeighborPath.h:316]
+int * __thiscall Level::findRoom(void *this,int *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -8987,7 +8987,7 @@ int * __thiscall FUN_00448d70(void *this,int *param_1,undefined4 *param_2)
     local_10 = &stack0xffffffe4;
     piVar2 = FUN_00410b70(&local_14,param_2);
     local_4._0_1_ = 1;
-    FUN_004489a0((void *)((int)this + 0x10),&local_10,piVar2);
+    StringWordMap::find((void *)((int)this + 0x10),&local_10,piVar2);
     if (local_14 != (int *)0x0) {
       (**(code **)(*local_14 + 4))();
     }
@@ -9004,8 +9004,8 @@ int * __thiscall FUN_00448d70(void *this,int *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x448e30  FUN_00448e30  (369 байт)
-undefined4 * __thiscall FUN_00448e30(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x448e30  Level::findInventoryObject  (369 байт)  [high: Level_core_neighbor_ai.cpp:9007. L9007: Фильтр 0x448b30 по типу 0; 0x437ac0 запрашивает у него изображения down и hover]
+undefined4 * __thiscall Level::findInventoryObject(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -9021,7 +9021,7 @@ undefined4 * __thiscall FUN_00448e30(void *this,undefined4 *param_1,undefined4 *
   
   local_18 = 0;
   local_10 = (int *)&stack0xffffffd0;
-  FUN_00448b30(this,(int *)&local_1c,param_2);
+  Level::findObject(this,(int *)&local_1c,param_2);
   if (local_1c != (int *)0x0) {
     iVar2 = (**(code **)(*local_1c + 8))();
     piVar5 = local_1c;
@@ -9076,8 +9076,8 @@ LAB_00448eeb:
   return param_1;
 }
 
-// ===== 0x448fb0  FUN_00448fb0  (180 байт)
-int * __thiscall FUN_00448fb0(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x448fb0  Level::findIcon  (180 байт)  [medium: Level_core_neighbor_ai.cpp:9079. L9079: Ищет по имени в +0x28; парная 0x449be0; вызывается при обновлении интерфейса 0x437f70]
+int * __thiscall Level::findIcon(void *this,int *param_1,undefined4 *param_2)
 
 {
   undefined4 *puVar1;
@@ -9089,7 +9089,7 @@ int * __thiscall FUN_00448fb0(void *this,int *param_1,undefined4 *param_2)
     local_10 = &stack0xffffffe4;
     piVar2 = FUN_00410b70(&local_14,param_2);
     local_4._0_1_ = 1;
-    FUN_004489a0((void *)((int)this + 0x28),&local_10,piVar2);
+    StringWordMap::find((void *)((int)this + 0x28),&local_10,piVar2);
     if (local_14 != (int *)0x0) {
       (**(code **)(*local_14 + 4))();
     }
@@ -9583,8 +9583,8 @@ void Catch_00449856(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x449920  FUN_00449920  (117 байт)
-int __thiscall FUN_00449920(void *this,int *param_1)
+// ===== 0x449920  StringRefMap::getOrInsert  (117 байт)  [high: Level_core_neighbor_ai.cpp:9586. L9586: Вставляет пару ключ и пустая ссылка через 0x449490; возвращает node+0x10 для 0x449a00 и 0x449ac0]
+int __thiscall StringRefMap::getOrInsert(void *this,int *param_1)
 
 {
   int iVar1;
@@ -9615,8 +9615,8 @@ int __thiscall FUN_004499a0(void *this,int *param_1)
   return *piVar1 + 0x10;
 }
 
-// ===== 0x449a00  FUN_00449a00  (179 байт)
-void __thiscall FUN_00449a00(void *this,undefined4 *param_1)
+// ===== 0x449a00  Level::registerObject  (179 байт)  [high: Level_core_neighbor_ai.cpp:9618. L9618: Имя из 0x418130 используется как ключ +4; 0x4435c0 и 0x4436e0 регистрируют игровые объекты и предметы]
+void __thiscall Level::registerObject(void *this,undefined4 *param_1)
 
 {
   int *piVar1;
@@ -9628,7 +9628,7 @@ void __thiscall FUN_00449a00(void *this,undefined4 *param_1)
   local_10 = &stack0xffffffdc;
   local_4._0_1_ = 1;
   piVar1 = FUN_00410b70(&local_18,(undefined4 *)*piVar1);
-  piVar1 = (int *)FUN_00449920((void *)((int)this + 4),piVar1);
+  piVar1 = (int *)StringRefMap::getOrInsert((void *)((int)this + 4),piVar1);
   if (param_1 != (undefined4 *)0x0) {
     (**(code **)*param_1)();
   }
@@ -9647,8 +9647,8 @@ void __thiscall FUN_00449a00(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x449ac0  FUN_00449ac0  (179 байт)
-void __thiscall FUN_00449ac0(void *this,undefined4 *param_1)
+// ===== 0x449ac0  Level::registerRoom  (179 байт)  [high: Level_core_neighbor_ai.cpp:9650. L9650: Удерживает ссылку по имени в +0x10; парная 0x448d70; вызов из 0x442e60]
+void __thiscall Level::registerRoom(void *this,undefined4 *param_1)
 
 {
   int *piVar1;
@@ -9660,7 +9660,7 @@ void __thiscall FUN_00449ac0(void *this,undefined4 *param_1)
   local_10 = &stack0xffffffdc;
   local_4._0_1_ = 1;
   piVar1 = FUN_00410b70(&local_18,(undefined4 *)*piVar1);
-  piVar1 = (int *)FUN_00449920((void *)((int)this + 0x10),piVar1);
+  piVar1 = (int *)StringRefMap::getOrInsert((void *)((int)this + 0x10),piVar1);
   if (param_1 != (undefined4 *)0x0) {
     (**(code **)*param_1)();
   }
@@ -9679,8 +9679,8 @@ void __thiscall FUN_00449ac0(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x449b80  FUN_00449b80  (96 байт)
-void __thiscall FUN_00449b80(void *this,undefined4 *param_1)
+// ===== 0x449b80  Level::registerCombination  (96 байт)  [high: Level_core_neighbor_ai.cpp:9682. L9682: 0x442fe0 передаёт комбинацию; запись по ID из +4 в таблицу +0x1c]
+void __thiscall Level::registerCombination(void *this,undefined4 *param_1)
 
 {
   int *piVar1;
@@ -9696,8 +9696,8 @@ void __thiscall FUN_00449b80(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x449be0  FUN_00449be0  (136 байт)
-void __thiscall FUN_00449be0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x449be0  Level::setIcon  (136 байт)  [medium: Level_core_neighbor_ai.cpp:9699. L9699: Присваивает ссылку по имени в карте +0x28 по двум полям из 0x440cb0; схема 0x43dd50]
+void __thiscall Level::setIcon(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -9705,7 +9705,7 @@ void __thiscall FUN_00449be0(void *this,undefined4 *param_1,undefined4 *param_2)
   
   local_10 = (int *)&stack0xffffffe4;
   piVar1 = FUN_00410b70(&local_10,param_1);
-  piVar1 = (int *)FUN_00449920((void *)((int)this + 0x28),piVar1);
+  piVar1 = (int *)StringRefMap::getOrInsert((void *)((int)this + 0x28),piVar1);
   if (param_2 != (undefined4 *)0x0) {
     (**(code **)*param_2)();
   }
@@ -9719,8 +9719,8 @@ void __thiscall FUN_00449be0(void *this,undefined4 *param_1,undefined4 *param_2)
   return;
 }
 
-// ===== 0x449c70  FUN_00449c70  (144 байт)
-void __thiscall FUN_00449c70(void *this,void *param_1)
+// ===== 0x449c70  Level::appendObjects  (144 байт)  [high: Level_core_neighbor_ai.cpp:9722. L9722: Обходит дерево объектов с заголовком +8 и добавляет ссылки в выходной вектор для 0x442a60]
+void __thiscall Level::appendObjects(void *this,void *param_1)
 
 {
   int iVar1;
@@ -9751,15 +9751,15 @@ void __thiscall FUN_00449c70(void *this,void *param_1)
   return;
 }
 
-// ===== 0x449d00  FUN_00449d00  (4 байт)
-undefined1 __fastcall FUN_00449d00(int param_1)
+// ===== 0x449d00  Combination::isWrong  (4 байт)  [high: Level_core_neighbor_ai.cpp:9754. L9754: Читает байт +0x1c; цепочка 0x442fe0 → 0x442f50 → 0x442e00 → 0x44a4d0 от поля wrong +0x14 из 0x43d470]
+undefined1 __fastcall Combination::isWrong(int param_1)
 
 {
   return *(undefined1 *)(param_1 + 0x1c);
 }
 
-// ===== 0x449d10  FUN_00449d10  (4 байт)
-undefined1 __fastcall FUN_00449d10(int param_1)
+// ===== 0x449d10  Combination::isTrick  (4 байт)  [high: Level_core_neighbor_ai.cpp:9761. L9761: Читает байт +0x1d из trick +0x15 по цепочке 0x442fe0 → 0x44a4d0; используется в 0x449f80]
+undefined1 __fastcall Combination::isTrick(int param_1)
 
 {
   return *(undefined1 *)(param_1 + 0x1d);
@@ -9781,8 +9781,8 @@ void FUN_00449d20(void)
   return;
 }
 
-// ===== 0x449d40  FUN_00449d40  (180 байт)
-int * __thiscall FUN_00449d40(void *this,int *param_1,void *param_2)
+// ===== 0x449d40  Combination::firstRoomName  (180 байт)  [high: Level_core_neighbor_ai.cpp:9784. L9784: Первый ингредиент из списка +0x14 разрешимый через 0x448d70; вызов 0x44ae60]
+int * __thiscall Combination::firstRoomName(void *this,int *param_1,void *param_2)
 
 {
   int iVar1;
@@ -9800,7 +9800,7 @@ int * __thiscall FUN_00449d40(void *this,int *param_1,void *param_2)
     do {
       local_14 = (int *)0x0;
       local_10 = &stack0xffffffd8;
-      piVar3 = FUN_00448d70(param_2,(int *)&local_14,(undefined4 *)piVar4[2]);
+      piVar3 = Level::findRoom(param_2,(int *)&local_14,(undefined4 *)piVar4[2]);
       iVar1 = *piVar3;
       if (local_14 != (int *)0x0) {
         (**(code **)(*local_14 + 4))();
@@ -9822,8 +9822,8 @@ int * __thiscall FUN_00449d40(void *this,int *param_1,void *param_2)
   return param_1;
 }
 
-// ===== 0x449e00  FUN_00449e00  (180 байт)
-int * __thiscall FUN_00449e00(void *this,int *param_1,void *param_2)
+// ===== 0x449e00  Combination::firstGLObjectName  (180 байт)  [high: Level_core_neighbor_ai.cpp:9825. L9825: Первый ингредиент из списка +0x14 разрешимый через 0x448bf0; вызов 0x44ae60]
+int * __thiscall Combination::firstGLObjectName(void *this,int *param_1,void *param_2)
 
 {
   int iVar1;
@@ -9841,7 +9841,7 @@ int * __thiscall FUN_00449e00(void *this,int *param_1,void *param_2)
     do {
       local_14 = (int *)0x0;
       local_10 = &stack0xffffffd8;
-      piVar3 = FUN_00448bf0(param_2,&local_14,(undefined4 *)piVar4[2]);
+      piVar3 = Level::findGLObject(param_2,&local_14,(undefined4 *)piVar4[2]);
       iVar1 = *piVar3;
       if (local_14 != (int *)0x0) {
         (**(code **)(*local_14 + 4))();
@@ -9863,8 +9863,8 @@ int * __thiscall FUN_00449e00(void *this,int *param_1,void *param_2)
   return param_1;
 }
 
-// ===== 0x449ec0  FUN_00449ec0  (180 байт)
-int * __thiscall FUN_00449ec0(void *this,int *param_1,void *param_2)
+// ===== 0x449ec0  Combination::firstInventoryName  (180 байт)  [high: Level_core_neighbor_ai.cpp:9866. L9866: Первый ингредиент из списка +0x14 разрешимый через 0x448e30; вызов 0x44ae60]
+int * __thiscall Combination::firstInventoryName(void *this,int *param_1,void *param_2)
 
 {
   int iVar1;
@@ -9882,7 +9882,7 @@ int * __thiscall FUN_00449ec0(void *this,int *param_1,void *param_2)
     do {
       local_14 = (int *)0x0;
       local_10 = &stack0xffffffd8;
-      piVar3 = FUN_00448e30(param_2,&local_14,(undefined4 *)piVar4[2]);
+      piVar3 = Level::findInventoryObject(param_2,&local_14,(undefined4 *)piVar4[2]);
       iVar1 = *piVar3;
       if (local_14 != (int *)0x0) {
         (**(code **)(*local_14 + 4))();
@@ -9904,8 +9904,8 @@ int * __thiscall FUN_00449ec0(void *this,int *param_1,void *param_2)
   return param_1;
 }
 
-// ===== 0x449f80  FUN_00449f80  (884 байт)
-void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *param_3)
+// ===== 0x449f80  Combination::apply  (884 байт)  [high: Level_core_neighbor_ai.cpp:9907. L9907: Обходит расходуемые ингредиенты и выдаёт предмет через 0x437ac0 либо размещает объект через 0x43ab40]
+void __thiscall Combination::apply(void *this,void *param_1,void *param_2,undefined4 *param_3)
 
 {
   char cVar1;
@@ -9937,14 +9937,14 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
     do {
       if ((char)piVar5[3] != '\0') {
         local_10 = (int *)&stack0xffffffc0;
-        FUN_00448b30(local_1c,(int *)&local_24,(undefined4 *)piVar5[2]);
+        Level::findObject(local_1c,(int *)&local_24,(undefined4 *)piVar5[2]);
         local_4._0_1_ = 4;
         if (local_24 != (int *)0x0) {
           iVar2 = (**(code **)(*local_24 + 8))();
           piVar3 = local_24;
           if (iVar2 == 0) {
             local_10 = (int *)&stack0xffffffb8;
-            FUN_00437ac0(param_1,param_2,(undefined4 *)piVar5[2],-1);
+            World::applyInventoryDelta(param_1,param_2,(undefined4 *)piVar5[2],-1);
           }
           else {
             local_10 = local_24;
@@ -9952,7 +9952,7 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
               (**(code **)*local_24)();
             }
             local_4._0_1_ = 5;
-            FUN_00444b00(piVar3,(int *)&piStack_20);
+            GLObject::getRoom(piVar3,(int *)&piStack_20);
             local_4._0_1_ = 7;
             if (piVar3 != (int *)0x0) {
               (**(code **)(*piVar3 + 4))();
@@ -9973,7 +9973,7 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
               piStack_18 = (int *)0x0;
             }
             local_10 = (int *)&stack0xffffffc0;
-            FUN_00438c80(param_1,(undefined4 *)piVar5[2]);
+            World::removeObject(param_1,(undefined4 *)piVar5[2]);
             local_4._0_1_ = 4;
             if (piStack_20 != (int *)0x0) {
               (**(code **)(*piStack_20 + 4))();
@@ -9992,16 +9992,16 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
     } while (piVar5 != (int *)*(int *)((int)this + 0x14));
   }
   local_10 = (int *)&stack0xffffffc0;
-  FUN_00448b30(local_1c,(int *)&local_2c,*(undefined4 **)((int)this + 8));
+  Level::findObject(local_1c,(int *)&local_2c,*(undefined4 **)((int)this + 8));
   local_4._0_1_ = 9;
   if ((local_2c != (int *)0x0) && (uVar4 = FUN_0043c2b0(local_2c,0x20), uVar4 == 0)) {
     iVar2 = (**(code **)(*local_2c + 8))();
     if (iVar2 == 0) {
-      FUN_00437ac0(param_1,param_2,*(undefined4 **)((int)this + 8),1);
+      World::applyInventoryDelta(param_1,param_2,*(undefined4 **)((int)this + 8),1);
     }
     else {
       if (local_28 == (int *)0x0) {
-        piVar5 = FUN_00444b00(param_2,(int *)&local_14);
+        piVar5 = GLObject::getRoom(param_2,(int *)&local_14);
         local_4._0_1_ = 10;
         piVar5 = FUN_00418130((void *)*piVar5,(int *)&piStack_18);
         local_4._0_1_ = 0xb;
@@ -10025,12 +10025,12 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
         (**(code **)*local_2c)();
       }
       local_4._0_1_ = 0xc;
-      FUN_00444670(piVar5,param_3);
+      GLObject::setPosition(piVar5,param_3);
       local_4._0_1_ = 9;
       if (piVar5 != (int *)0x0) {
         (**(code **)(*piVar5 + 4))();
       }
-      FUN_0043ab40(param_1,*(undefined4 **)((int)this + 8),local_28);
+      World::placeObjectInRoom(param_1,*(undefined4 **)((int)this + 8),local_28);
       piVar5 = local_2c;
       puVar6 = *(undefined4 **)((int)this + 0xc);
       if (puVar6 != (undefined4 *)0x0) {
@@ -10041,16 +10041,16 @@ void __thiscall FUN_00449f80(void *this,void *param_1,void *param_2,undefined4 *
           (**(code **)*local_2c)();
         }
         local_4._0_1_ = 0xf;
-        FUN_004377f0(piVar5,puVar6,iVar2);
+        World::playAnimationIfChanged(piVar5,puVar6,iVar2);
         local_4._0_1_ = 9;
         if (piVar5 != (int *)0x0) {
           (**(code **)(*piVar5 + 4))();
         }
       }
     }
-    cVar1 = FUN_00449d10((int)this);
+    cVar1 = Combination::isTrick((int)this);
     if (cVar1 != '\0') {
-      FUN_00438550(param_1,0);
+      World::playEventSfx(param_1,0);
     }
   }
   local_4._0_1_ = 3;
@@ -10165,9 +10165,9 @@ void __thiscall FUN_0044a420(void *this,uint param_1)
   return;
 }
 
-// ===== 0x44a4d0  FUN_0044a4d0  (183 байт)
+// ===== 0x44a4d0  Combination::init  (183 байт)  [high: Level_core_neighbor_ai.cpp:10168. L10168: ID +4 имя +8 анимация +0x0c список +0x10 wrong/trick +0x1c/+0x1d слой +0x20; схема 0x43d470 и 0x442fe0]
 undefined4 * __thiscall
-FUN_0044a4d0(void *this,undefined4 param_1,undefined4 *param_2,undefined4 *param_3,
+Combination::init(void *this,undefined4 param_1,undefined4 *param_2,undefined4 *param_3,
             undefined4 param_4,undefined1 param_5,undefined1 param_6)
 
 {
@@ -10202,8 +10202,8 @@ FUN_0044a4d0(void *this,undefined4 param_1,undefined4 *param_2,undefined4 *param
   return this;
 }
 
-// ===== 0x44a590  FUN_0044a590  (150 байт)
-void __thiscall FUN_0044a590(void *this,int *param_1,undefined1 param_2)
+// ===== 0x44a590  Combination::addIngredient  (150 байт)  [high: Level_core_neighbor_ai.cpp:10205. L10205: Добавляет имя и байт remove в список +0x10; вызов из 0x43f3d0; потребитель 0x449f80]
+void __thiscall Combination::addIngredient(void *this,int *param_1,undefined1 param_2)
 
 {
   int iVar1;
@@ -10264,9 +10264,9 @@ void FUN_0044a6b0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x44a710  FUN_0044a710  (154 байт)
+// ===== 0x44a710  ApproachJob::init  (154 байт)  [high: Level_core_neighbor_ai.cpp:10267. L10267: Флаг +4 и приоритет 2; цель +0x0c и продолжение +0x10; нули фаз +0x14/+0x15 для 0x44a7b0]
 undefined4 * __thiscall
-FUN_0044a710(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 param_3)
+ApproachJob::init(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 param_3)
 
 {
   
@@ -10294,8 +10294,8 @@ FUN_0044a710(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 param
   return this;
 }
 
-// ===== 0x44a7b0  FUN_0044a7b0  (831 байт)
-uint __thiscall FUN_0044a7b0(void *this,void *param_1,void *param_2)
+// ===== 0x44a7b0  ApproachJob::run  (831 байт)  [high: Level_core_neighbor_ai.cpp:10297. L10297: 0x445aa0 определяет точку; 0x4757a0 даёт задание движения; при совпадении следует выход или продолжение]
+uint __thiscall ApproachJob::run(void *this,void *param_1,void *param_2)
 
 {
   int iVar1;
@@ -10319,7 +10319,7 @@ uint __thiscall FUN_0044a7b0(void *this,void *param_1,void *param_2)
   FUN_00418130(param_1,(int *)&local_2c);
   local_24 = (int *)&stack0xffffffb8;
   local_4._0_1_ = 2;
-  puVar2 = FUN_00448bf0(local_2c,&local_30,*(undefined4 **)((int)this + 0xc));
+  puVar2 = Level::findGLObject(local_2c,&local_30,*(undefined4 **)((int)this + 0xc));
   local_4._0_1_ = 3;
   if ((local_30 == (int *)0x0) ||
      (puVar2 = (undefined4 *)CONCAT31((int3)((uint)puVar2 >> 8),*(char *)((int)this + 0x14)),
@@ -10336,12 +10336,12 @@ LAB_0044aacc:
     uVar5 = CONCAT31((int3)((uint)puVar2 >> 8),1);
   }
   else {
-    FUN_00444b00(local_30,(int *)&local_34);
+    GLObject::getRoom(local_30,(int *)&local_34);
     local_4._0_1_ = 4;
     piVar3 = FUN_00418130(param_2,(int *)&local_28);
     local_24 = (int *)&stack0xffffffb8;
     local_4._0_1_ = 5;
-    uVar4 = FUN_00445aa0(local_30,&local_14,(undefined4 *)*piVar3);
+    uVar4 = GLObject::getHotspotPosition(local_30,&local_14,(undefined4 *)*piVar3);
     local_4._0_1_ = 4;
     if (local_28 != (int *)0x0) {
       uVar4 = (**(code **)(*local_28 + 4))();
@@ -10370,10 +10370,10 @@ LAB_0044a9aa:
       piVar6 = FUN_00418130(local_34,(int *)&local_24);
       puStack_20 = &stack0xffffffac;
       local_4._0_1_ = 7;
-      piVar3 = FUN_004757a0((int *)&local_28,*piVar6,piVar3);
+      piVar3 = makeMoveToPointJob((int *)&local_28,*piVar6,piVar3);
       apuStack_1c[0] = &stack0xffffffb0;
       local_4._0_1_ = 10;
-      uVar5 = FUN_00444d30(param_2,(int *)*piVar3,param_1,cVar8);
+      uVar5 = Actor::queueJob(param_2,(int *)*piVar3,param_1,cVar8);
       local_4._0_1_ = 9;
       if (local_28 != (int *)0x0) {
         uVar5 = (**(code **)(*local_28 + 4))();
@@ -10385,15 +10385,15 @@ LAB_0044a9aa:
       }
     }
     else {
-      piVar3 = FUN_00444b00(param_2,(int *)&local_28);
+      piVar3 = GLObject::getRoom(param_2,(int *)&local_28);
       bVar7 = local_34 != (int *)*piVar3;
       piVar3 = (int *)0x0;
       if (local_28 != (int *)0x0) {
         piVar3 = (int *)(**(code **)(*local_28 + 4))();
       }
-      if (((bVar7) || (piVar3 = (int *)FUN_00444690(param_2,apuStack_1c), local_14 != *piVar3)) ||
+      if (((bVar7) || (piVar3 = (int *)GLObject::getPosition(param_2,apuStack_1c), local_14 != *piVar3)) ||
          (iStack_10 != piVar3[1])) goto LAB_0044a9aa;
-      piVar3 = FUN_00444ad0(param_2,(int *)&local_28);
+      piVar3 = Actor::getUsedObjectName(param_2,(int *)&local_28);
       iVar1 = *piVar3;
       FUN_0044bb80((int *)&local_28);
       if (iVar1 == 0) {
@@ -10401,7 +10401,7 @@ LAB_0044a9aa:
         uVar5 = 0;
         if (*(int *)((int)this + 0x10) != 0) {
           apuStack_1c[0] = &stack0xffffffb0;
-          uVar5 = FUN_00444d30(param_2,*(int **)((int)this + 0x10),param_1,'\x01');
+          uVar5 = Actor::queueJob(param_2,*(int **)((int)this + 0x10),param_1,'\x01');
           if (*(int **)((int)this + 0x10) != (int *)0x0) {
             uVar5 = (**(code **)(**(int **)((int)this + 0x10) + 4))();
           }
@@ -10412,13 +10412,13 @@ LAB_0044a9aa:
         cVar8 = '\0';
         puStack_20 = &stack0xffffffb4;
         local_4._0_1_ = 0xb;
-        FUN_00444ad0(param_2,(int *)&local_24);
+        Actor::getUsedObjectName(param_2,(int *)&local_24);
         apuStack_1c[0] = &stack0xffffffb0;
         local_4._0_1_ = 0xc;
-        piVar3 = FUN_00473ea0((int *)&local_28);
+        piVar3 = makeLeaveJob((int *)&local_28);
         apuStack_1c[0] = &stack0xffffffb0;
         local_4._0_1_ = 0xf;
-        FUN_00444d30(param_2,(int *)*piVar3,param_1,cVar8);
+        Actor::queueJob(param_2,(int *)*piVar3,param_1,cVar8);
         local_4._0_1_ = 0xe;
         FUN_0044bb80((int *)&local_28);
         local_4._0_1_ = 4;
@@ -10457,7 +10457,7 @@ FUN_0044aaf0(void *this,undefined4 *param_1,int *param_2,undefined1 *param_3)
     __CxxThrowException_8(&param_3,&DAT_4f8030);
   }
   param_3 = &stack0xfffffff0;
-  FUN_0044a710(this,(undefined4 *)*param_1,(undefined4 *)0x0,uVar1);
+  ApproachJob::init(this,(undefined4 *)*param_1,(undefined4 *)0x0,uVar1);
   *(undefined ***)this = &PTR_FUN_004e19e8;
   *(undefined4 *)((int)this + 0x18) = 0;
   return this;
@@ -10496,7 +10496,7 @@ FUN_0044abe0(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *para
   this_00 = operator_new(0x1c);
   puVar1 = (undefined4 *)0x0;
   if (this_00 != (undefined4 *)0x0) {
-    FUN_0044a710(this_00,(undefined4 *)*param_1,(undefined4 *)*param_2,*param_3);
+    ApproachJob::init(this_00,(undefined4 *)*param_1,(undefined4 *)*param_2,*param_3);
     *this_00 = &PTR_FUN_004e19e8;
     this_00[6] = 0;
     puVar1 = this_00;
@@ -10508,8 +10508,8 @@ FUN_0044abe0(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *para
   return this;
 }
 
-// ===== 0x44ac80  FUN_0044ac80  (130 байт)
-int * __cdecl FUN_0044ac80(int *param_1)
+// ===== 0x44ac80  create_ApproachJob  (130 байт)  [high: Level_core_neighbor_ai.cpp:10511. L10511: Через 0x44ab60 и 0x44aaf0 создаёт задание без продолжения; GameBuild.h:0x434cc0 и NeighborPath.h:416]
+int * __cdecl create_ApproachJob(int *param_1)
 
 {
   undefined4 *puVar1;
@@ -10530,8 +10530,8 @@ int * __cdecl FUN_0044ac80(int *param_1)
   return param_1;
 }
 
-// ===== 0x44ad10  FUN_0044ad10  (130 байт)
-int * __cdecl FUN_0044ad10(int *param_1)
+// ===== 0x44ad10  create_ApproachJobWithContinuation  (130 байт)  [high: Level_core_neighbor_ai.cpp:10533. L10533: Через 0x44abe0 и 0x44a710 запоминает задание +0x10 для исполнения в 0x44a7b0]
+int * __cdecl create_ApproachJobWithContinuation(int *param_1)
 
 {
   undefined4 *puVar1;
@@ -10583,8 +10583,8 @@ void __fastcall thunk_FUN_0044a650(int param_1)
   return;
 }
 
-// ===== 0x44ade0  FUN_0044ade0  (57 байт)
-void __thiscall FUN_0044ade0(void *this,undefined4 param_1,undefined4 *param_2)
+// ===== 0x44ade0  CombineJob::init  (57 байт)  [high: Level_core_neighbor_ai.cpp:10586. L10586: Приоритет 2; сохраняет ID +0x0c и точку +0x14; инициализирует фазы +0x1c и +0x1d для 0x44ae60]
+void __thiscall CombineJob::init(void *this,undefined4 param_1,undefined4 *param_2)
 
 {
   *(undefined1 *)((int)this + 4) = 1;
@@ -10607,8 +10607,8 @@ void FUN_0044ae20(undefined4 *param_1)
   return;
 }
 
-// ===== 0x44ae60  FUN_0044ae60  (1753 байт)
-uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
+// ===== 0x44ae60  CombineJob::run  (1753 байт)  [medium: Level_core_neighbor_ai.cpp:10610. L10610: Ищет комбинацию и её компоненты; вызывает 0x449f80 и ставит задания laydown/use]
+uint __thiscall CombineJob::run(void *this,void *param_1,void *param_2)
 
 {
   int iVar1;
@@ -10634,7 +10634,7 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
   }
   FUN_00418130(param_1,(int *)&local_38);
   local_4._0_1_ = 2;
-  FUN_00448950(local_38,(int *)&local_34);
+  Level::findCombination(local_38,(int *)&local_34);
   local_4._0_1_ = 3;
   uVar2 = (undefined1)local_4;
   local_4._0_1_ = 3;
@@ -10646,11 +10646,11 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
   if (*(char *)((int)this + 0x1c) != '\0') {
     local_10 = &stack0xffffffa8;
     local_4._0_1_ = uVar2;
-    FUN_00449f80(local_34,param_1,param_2,(undefined4 *)((int)this + 0x14));
+    Combination::apply(local_34,param_1,param_2,(undefined4 *)((int)this + 0x14));
     piVar3 = FUN_0042d7b0(local_34,(int *)&local_1c);
     local_10 = &stack0xffffffb0;
     local_4._0_1_ = 0x22;
-    piVar3 = FUN_00448bf0(local_38,&local_28,(undefined4 *)*piVar3);
+    piVar3 = Level::findGLObject(local_38,&local_28,(undefined4 *)*piVar3);
     local_4._0_1_ = 0x24;
     if (local_1c != (int *)0x0) {
       piVar3 = (int *)(**(code **)(*local_1c + 4))();
@@ -10667,7 +10667,7 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
         local_4._0_1_ = 0x27;
         FUN_0044bb80((int *)&local_14);
         local_10 = &stack0xffffffa8;
-        FUN_00444d30(param_2,local_20,param_1,'\0');
+        Actor::queueJob(param_2,local_20,param_1,'\0');
         local_4._0_1_ = 0x24;
         piVar3 = (int *)FUN_0044bb80((int *)&local_20);
       }
@@ -10681,13 +10681,13 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
   }
   local_14 = &stack0xffffffb0;
   *(undefined1 *)((int)this + 0x1c) = 1;
-  FUN_00449e00(local_34,(int *)&local_2c,local_38);
+  Combination::firstGLObjectName(local_34,(int *)&local_2c,local_38);
   local_14 = &stack0xffffffb0;
   local_4._0_1_ = 4;
-  FUN_00449ec0(local_34,(int *)&local_30,local_38);
+  Combination::firstInventoryName(local_34,(int *)&local_30,local_38);
   local_14 = &stack0xffffffb0;
   local_4._0_1_ = 5;
-  piVar3 = FUN_00449d40(local_34,(int *)&local_24,local_38);
+  piVar3 = Combination::firstRoomName(local_34,(int *)&local_24,local_38);
   local_4._0_1_ = 6;
   uVar2 = (undefined1)local_4;
   local_4._0_1_ = 6;
@@ -10700,7 +10700,7 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
         piVar3 = FUN_00418130(param_2,(int *)&local_14);
         local_10 = &stack0xffffffa4;
         local_4._0_1_ = 0x11;
-        FUN_00477f60(&local_1c,(int *)*piVar3,puVar6);
+        makeUseJob(&local_1c,(int *)*piVar3,puVar6);
         local_4._0_1_ = 0x13;
         FUN_0044bb80((int *)&local_14);
         goto LAB_0044b16d;
@@ -10709,10 +10709,10 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
       piVar3 = FUN_0042d7b0(local_34,&local_18);
       local_10 = &stack0xffffffb0;
       local_4._0_1_ = 0x16;
-      piVar3 = FUN_00448bf0(local_38,&local_14,(undefined4 *)*piVar3);
+      piVar3 = Level::findGLObject(local_38,&local_14,(undefined4 *)*piVar3);
       puVar6 = (undefined4 *)((int)this + 0x10);
       local_4._0_1_ = 0x17;
-      FUN_0045f670(puVar6,piVar3);
+      RefSlot::assignRetaining(puVar6,piVar3);
       local_4._0_1_ = 0x16;
       FUN_0044bb80((int *)&local_14);
       local_4._0_1_ = 6;
@@ -10723,11 +10723,11 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
         if (uVar4 != 0) {
           local_28 = (int *)0x0;
           local_4._0_1_ = 0x18;
-          piVar3 = FUN_00444ad0(param_2,(int *)&local_14);
+          piVar3 = Actor::getUsedObjectName(param_2,(int *)&local_14);
           iVar1 = *piVar3;
           FUN_0044bb80((int *)&local_14);
           if (iVar1 == 0) {
-            FUN_0045f670(&local_28,(int *)&local_30);
+            RefSlot::assignRetaining(&local_28,(int *)&local_30);
           }
           else {
             local_10 = &stack0xffffffb0;
@@ -10736,9 +10736,9 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
             piVar5 = FUN_00413f70(&local_18,(short *)&DAT_4e18fc);
             local_10 = &stack0xffffffac;
             local_4._0_1_ = 0x1b;
-            piVar3 = FUN_004449d0(&local_14,(int *)*piVar5,piVar3);
+            piVar3 = ActionRecord::makeActorKey(&local_14,(int *)*piVar5,piVar3);
             local_4._0_1_ = 0x1c;
-            FUN_0045f670(&local_28,piVar3);
+            RefSlot::assignRetaining(&local_28,piVar3);
             local_4._0_1_ = 0x1b;
             FUN_0044bb80((int *)&local_14);
             local_4._0_1_ = 0x18;
@@ -10750,11 +10750,11 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
           piVar5 = FUN_00418130((void *)*puVar6,(int *)&local_14);
           local_10 = &stack0xffffffa4;
           local_4._0_1_ = 0x1f;
-          FUN_00477f60(&local_1c,(int *)*piVar5,piVar3);
+          makeUseJob(&local_1c,(int *)*piVar5,piVar3);
           local_4._0_1_ = 0x21;
           FUN_0044bb80((int *)&local_14);
           local_10 = &stack0xffffffa8;
-          FUN_00444d30(param_2,local_1c,param_1,'\x01');
+          Actor::queueJob(param_2,local_1c,param_1,'\x01');
           local_4._0_1_ = 0x18;
           FUN_0044bb80((int *)&local_1c);
           local_4._0_1_ = 6;
@@ -10767,28 +10767,28 @@ uint __thiscall FUN_0044ae60(void *this,void *param_1,void *param_2)
     local_10 = &stack0xffffffb0;
     if (local_30 == (int *)0x0) {
       local_4._0_1_ = uVar2;
-      piVar3 = FUN_00448bf0(local_38,&local_14,local_2c);
+      piVar3 = Level::findGLObject(local_38,&local_14,local_2c);
       local_4._0_1_ = 0x14;
-      FUN_0045f670((void *)((int)this + 0x10),piVar3);
+      RefSlot::assignRetaining((void *)((int)this + 0x10),piVar3);
       local_4._0_1_ = 6;
       FUN_0044bb80((int *)&local_14);
       local_10 = &stack0xffffffa4;
-      FUN_00477f60(&local_1c,local_2c,STR_use);
+      makeUseJob(&local_1c,local_2c,STR_use);
       local_4._0_1_ = 0x15;
 LAB_0044b16d:
       local_10 = &stack0xffffffa8;
-      FUN_00444d30(param_2,local_1c,param_1,'\x01');
+      Actor::queueJob(param_2,local_1c,param_1,'\x01');
       local_4._0_1_ = 6;
       piVar3 = (int *)FUN_0044bb80((int *)&local_1c);
     }
     else {
       local_14 = &stack0xffffffb0;
-      FUN_00448e30(local_38,&local_1c,local_30);
+      Level::findInventoryObject(local_38,&local_1c,local_30);
       local_14 = &stack0xffffffb0;
       local_4._0_1_ = 7;
-      piVar3 = FUN_00448bf0(local_38,&local_28,local_2c);
+      piVar3 = Level::findGLObject(local_38,&local_28,local_2c);
       local_4._0_1_ = 8;
-      FUN_0045f670((void *)((int)this + 0x10),piVar3);
+      RefSlot::assignRetaining((void *)((int)this + 0x10),piVar3);
       local_4._0_1_ = 7;
       FUN_0044bb80((int *)&local_28);
       local_28 = (int *)0x0;
@@ -10796,10 +10796,10 @@ LAB_0044b16d:
       uVar4 = FUN_0043c2b0(local_1c,0x80);
       if (uVar4 == 0) {
 LAB_0044b05e:
-        FUN_0045f670(&local_28,(int *)&local_30);
+        RefSlot::assignRetaining(&local_28,(int *)&local_30);
       }
       else {
-        piVar3 = FUN_00444ad0(param_2,&local_18);
+        piVar3 = Actor::getUsedObjectName(param_2,&local_18);
         iVar1 = *piVar3;
         FUN_0044bb80(&local_18);
         if (iVar1 == 0) goto LAB_0044b05e;
@@ -10809,19 +10809,19 @@ LAB_0044b05e:
         piVar5 = FUN_00413f70((int *)&local_14,(short *)&DAT_4e18fc);
         local_10 = &stack0xffffffac;
         local_4._0_1_ = 0xc;
-        piVar3 = FUN_004449d0(&local_18,(int *)*piVar5,piVar3);
+        piVar3 = ActionRecord::makeActorKey(&local_18,(int *)*piVar5,piVar3);
         local_4._0_1_ = 0xd;
-        FUN_0045f670(&local_28,piVar3);
+        RefSlot::assignRetaining(&local_28,piVar3);
         local_4._0_1_ = 0xc;
         FUN_0044bb80(&local_18);
         local_4._0_1_ = 9;
         FUN_0044bb80((int *)&local_14);
       }
       local_10 = &stack0xffffffa4;
-      FUN_00477f60(&local_20,local_2c,local_28);
+      makeUseJob(&local_20,local_2c,local_28);
       local_10 = &stack0xffffffa8;
       local_4._0_1_ = 0xe;
-      FUN_00444d30(param_2,local_20,param_1,'\x01');
+      Actor::queueJob(param_2,local_20,param_1,'\x01');
       local_4._0_1_ = 9;
       FUN_0044bb80((int *)&local_20);
       local_4._0_1_ = 7;
@@ -10856,8 +10856,8 @@ LAB_0044b4fa:
   return (uint)piVar3 & 0xffffff00;
 }
 
-// ===== 0x44b540  FUN_0044b540  (165 байт)
-undefined4 * __cdecl FUN_0044b540(undefined4 *param_1,undefined4 param_2,undefined4 *param_3)
+// ===== 0x44b540  create_CombineJob  (165 байт)  [high: Level_core_neighbor_ai.cpp:10859. L10859: Выделяет 0x24 байта и инициализирует 0x44ade0; вызовы из 0x4364f0 и 0x4366e0]
+undefined4 * __cdecl create_CombineJob(undefined4 *param_1,undefined4 param_2,undefined4 *param_3)
 
 {
   int *this;
@@ -10867,7 +10867,7 @@ undefined4 * __cdecl FUN_0044b540(undefined4 *param_1,undefined4 param_2,undefin
     this = (int *)0x0;
   }
   else {
-    FUN_0044ade0(this,param_2,param_3);
+    CombineJob::init(this,param_2,param_3);
     *this = (int)&PTR_FUN_004e1a18;
     this[8] = 0;
   }
@@ -10923,9 +10923,9 @@ void __fastcall FUN_0044b640(int param_1)
   return;
 }
 
-// ===== 0x44b6a0  FUN_0044b6a0  (166 байт)
+// ===== 0x44b6a0  GoToThenJob::init  (166 байт)  [high: Level_core_neighbor_ai.cpp:10926. L10926: Приоритет 2; имя комнаты +0x0c позиция +0x10 и продолжение +0x18; фазы 0x44b750]
 undefined4 * __thiscall
-FUN_0044b6a0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+GoToThenJob::init(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   
@@ -10955,8 +10955,8 @@ FUN_0044b6a0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
   return this;
 }
 
-// ===== 0x44b750  FUN_0044b750  (504 байт)
-uint __thiscall FUN_0044b750(void *this,void *param_1,void *param_2)
+// ===== 0x44b750  GoToThenJob::run  (504 байт)  [high: Level_core_neighbor_ai.cpp:10958. L10958: Сверяет комнату и точную позицию; один раз ставит 0x4757a0; на месте исполняет продолжение из +0x18]
+uint __thiscall GoToThenJob::run(void *this,void *param_1,void *param_2)
 
 {
   bool bVar1;
@@ -10983,11 +10983,11 @@ uint __thiscall FUN_0044b750(void *this,void *param_1,void *param_2)
     return CONCAT31(uVar5,1);
   }
   local_1c = (int *)&stack0xffffffc8;
-  FUN_00448d70(local_20,(int *)&local_24,*(undefined4 **)((int)this + 0xc));
+  Level::findRoom(local_20,(int *)&local_24,*(undefined4 **)((int)this + 0xc));
   local_4._0_1_ = 3;
-  piVar2 = FUN_00444b00(param_2,(int *)&local_1c);
+  piVar2 = GLObject::getRoom(param_2,(int *)&local_1c);
   if (local_24 == (int *)*piVar2) {
-    piVar2 = (int *)FUN_00444690(param_2,local_14);
+    piVar2 = (int *)GLObject::getPosition(param_2,local_14);
     if ((*(int *)((int)this + 0x10) == *piVar2) && (*(int *)((int)this + 0x14) == piVar2[1])) {
       bVar1 = true;
     }
@@ -11024,11 +11024,11 @@ LAB_0044b81a:
     *(undefined1 *)((int)this + 0x1d) = 1;
     local_14[0] = &stack0xffffffbc;
     local_4._0_1_ = 5;
-    piVar2 = FUN_004757a0((int *)&local_1c,*(undefined4 *)((int)this + 0xc),
+    piVar2 = makeMoveToPointJob((int *)&local_1c,*(undefined4 *)((int)this + 0xc),
                           (undefined4 *)((int)this + 0x10));
     local_14[0] = &stack0xffffffc0;
     local_4._0_1_ = 7;
-    uVar4 = FUN_00444d30(param_2,(int *)*piVar2,param_1,cVar6);
+    uVar4 = Actor::queueJob(param_2,(int *)*piVar2,param_1,cVar6);
     local_4._0_1_ = 3;
     if (local_1c != (int *)0x0) {
       uVar4 = (**(code **)(*local_1c + 4))();
@@ -11039,7 +11039,7 @@ LAB_0044b81a:
     uVar4 = 0;
     if (*(int *)((int)this + 0x18) != 0) {
       local_14[0] = &stack0xffffffc0;
-      uVar4 = FUN_00444d30(param_2,*(int **)((int)this + 0x18),param_1,'\x01');
+      uVar4 = Actor::queueJob(param_2,*(int **)((int)this + 0x18),param_1,'\x01');
       if (*(int **)((int)this + 0x18) != (int *)0x0) {
         uVar4 = (**(code **)(**(int **)((int)this + 0x18) + 4))();
       }
@@ -11057,9 +11057,9 @@ LAB_0044b81a:
   return uVar4 & 0xffffff00;
 }
 
-// ===== 0x44b950  FUN_0044b950  (156 байт)
+// ===== 0x44b950  GoToThenJob::allocateRef  (156 байт)  [high: Level_core_neighbor_ai.cpp:11060. L11060: Выделяет 0x24 байта с vtable 0x4e1a48 и вызывает 0x44b6a0 по запросу 0x44b9f0]
 undefined4 * __thiscall
-FUN_0044b950(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+GoToThenJob::allocateRef(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   undefined4 *this_00;
@@ -11069,7 +11069,7 @@ FUN_0044b950(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
     this_00 = (undefined4 *)0x0;
   }
   else {
-    FUN_0044b6a0(this_00,(undefined4 *)*param_1,param_2,(undefined4 *)*param_3);
+    GoToThenJob::init(this_00,(undefined4 *)*param_1,param_2,(undefined4 *)*param_3);
     *this_00 = &PTR_FUN_004e1a48;
     this_00[8] = 0;
   }
@@ -11080,15 +11080,15 @@ FUN_0044b950(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
   return this;
 }
 
-// ===== 0x44b9f0  FUN_0044b9f0  (130 байт)
-int * __cdecl FUN_0044b9f0(int *param_1,undefined4 param_2,undefined4 *param_3)
+// ===== 0x44b9f0  create_GoToThenJob  (130 байт)  [high: Level_core_neighbor_ai.cpp:11083. L11083: Оборачивает ссылку из 0x44b950; используется для подхода к Woody в 0x4782c0]
+int * __cdecl create_GoToThenJob(int *param_1,undefined4 param_2,undefined4 *param_3)
 
 {
   undefined4 *puVar1;
   int *piVar2;
   int *local_10;
   
-  piVar2 = FUN_0044b950(&local_10,&param_2,param_3,(undefined4 *)&stack0x00000010);
+  piVar2 = GoToThenJob::allocateRef(&local_10,&param_2,param_3,(undefined4 *)&stack0x00000010);
   puVar1 = (undefined4 *)*piVar2;
   local_4._0_1_ = 3;
   *param_1 = (int)puVar1;
@@ -11356,9 +11356,9 @@ void __thiscall FUN_0044bdd0(void *this,uint param_1)
   return;
 }
 
-// ===== 0x44be80  FUN_0044be80  (161 байт)
+// ===== 0x44be80  Room::init  (161 байт)  [high: Level_core_neighbor_ai.cpp:11359. L11359: Имя +4 и список соседей +8; границы пути +0x14 и +0x1c по цепочке 0x442e60 → 0x442cd0]
 undefined4 * __thiscall
-FUN_0044be80(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+Room::init(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   undefined4 uVar1;
@@ -11384,9 +11384,9 @@ FUN_0044be80(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
   return this;
 }
 
-// ===== 0x44bf30  FUN_0044bf30  (296 байт)
+// ===== 0x44bf30  Room::addNeighborLink  (296 байт)  [high: Level_core_neighbor_ai.cpp:11387. L11387: 0x43eca0 передаёт имя соседней комнаты дверь входа дверь выхода и стоимость; создаётся запись 0x18 байт]
 void __thiscall
-FUN_0044bf30(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,int param_4)
+Room::addNeighborLink(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,int param_4)
 
 {
   int iVar1;
@@ -11449,8 +11449,8 @@ FUN_0044bf30(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *para
   return;
 }
 
-// ===== 0x44c060  FUN_0044c060  (89 байт)
-void __thiscall FUN_0044c060(void *this,void *param_1)
+// ===== 0x44c060  Room::appendNeighborLinks  (89 байт)  [high: Level_core_neighbor_ai.cpp:11452. L11452: Копирует ссылки связей из списка с головой +0x0c в выходной список поиска 0x4471a0]
+void __thiscall Room::appendNeighborLinks(void *this,void *param_1)
 
 {
   undefined4 *puVar1;
@@ -11475,8 +11475,8 @@ void __thiscall FUN_0044c060(void *this,void *param_1)
   return;
 }
 
-// ===== 0x44c0c0  FUN_0044c0c0  (284 байт)
-int * __thiscall FUN_0044c0c0(void *this,int *param_1,undefined4 *param_2)
+// ===== 0x44c0c0  InventoryObject::getImage  (284 байт)  [high: Level_core_neighbor_ai.cpp:11478. L11478: Читает карту +0x18 с нулевым результатом при промахе; 0x437ac0 запрашивает down и hover]
+int * __thiscall InventoryObject::getImage(void *this,int *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -11491,7 +11491,7 @@ int * __thiscall FUN_0044c0c0(void *this,int *param_1,undefined4 *param_2)
   local_14 = 0;
   local_10 = (int *)&stack0xffffffd0;
   piVar3 = FUN_00410b70(&local_1c,param_2);
-  local_18 = FUN_004486c0((void *)((int)this + 0x18),piVar3);
+  local_18 = StringWordMap::lowerBound((void *)((int)this + 0x18),piVar3);
   if (local_18 != *(int **)((int)this + 0x1c)) {
     local_10 = (int *)&stack0xffffffcc;
     bVar2 = FUN_004137e0((undefined4 *)*piVar3,(undefined4 *)local_18[3]);
@@ -11531,8 +11531,8 @@ LAB_0044c151:
   return param_1;
 }
 
-// ===== 0x44c1e0  FUN_0044c1e0  (136 байт)
-void __thiscall FUN_0044c1e0(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x44c1e0  InventoryObject::setImage  (136 байт)  [high: Level_core_neighbor_ai.cpp:11534. L11534: Записывает ссылку по ключу в +0x18; парная 0x44c0c0 и вызов из 0x43f310]
+void __thiscall InventoryObject::setImage(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -11540,7 +11540,7 @@ void __thiscall FUN_0044c1e0(void *this,undefined4 *param_1,undefined4 *param_2)
   
   local_10 = (int *)&stack0xffffffe4;
   piVar1 = FUN_00410b70(&local_10,param_1);
-  piVar1 = (int *)FUN_00449920((void *)((int)this + 0x18),piVar1);
+  piVar1 = (int *)StringRefMap::getOrInsert((void *)((int)this + 0x18),piVar1);
   if (param_2 != (undefined4 *)0x0) {
     (**(code **)*param_2)();
   }
@@ -11554,8 +11554,8 @@ void __thiscall FUN_0044c1e0(void *this,undefined4 *param_1,undefined4 *param_2)
   return;
 }
 
-// ===== 0x44c270  FUN_0044c270  (139 байт)
-undefined4 * __thiscall FUN_0044c270(void *this,undefined4 *param_1)
+// ===== 0x44c270  InventoryObject::init  (139 байт)  [high: Level_core_neighbor_ai.cpp:11557. L11557: Базовая часть 0x43c3b0 и пустая карта изображений +0x18 для 0x44c0c0 и 0x44c1e0; вызов 0x443530]
+undefined4 * __thiscall InventoryObject::init(void *this,undefined4 *param_1)
 
 {
   int iVar1;
@@ -11563,7 +11563,7 @@ undefined4 * __thiscall FUN_0044c270(void *this,undefined4 *param_1)
   FUN_0043c3b0(this,param_1);
   *(undefined ***)this = &PTR_LAB_004e1a68;
   *(undefined1 *)((int)this + 0x18) = param_1._0_1_;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   *(int *)((int)this + 0x1c) = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(int *)(*(int *)((int)this + 0x1c) + 4) = *(int *)((int)this + 0x1c);
@@ -12344,8 +12344,8 @@ void FUN_0044d0e0(int *param_1)
   return;
 }
 
-// ===== 0x44d230  FUN_0044d230  (496 байт)
-void FUN_0044d230(int *param_1)
+// ===== 0x44d230  GameLogicXml::read_AddObjectMsg  (496 байт)  [high: Level_core_neighbor_ai.cpp:12347. L12347: STR_visible STR_object STR_offset и vtable 0x4e0968 в 0x43ab40; зеркальная запись 0x43c780]
+void GameLogicXml::read_AddObjectMsg(int *param_1)
 
 {
   bool bVar1;
@@ -12442,10 +12442,10 @@ void FUN_0044d230(int *param_1)
   return;
 }
 
-// ===== 0x44d420  FUN_0044d420  (490 байт)
+// ===== 0x44d420  GameLogicXml::read_CreateRoomMsg  (490 байт)  [high: Level_core_neighbor_ai.cpp:12445. L12445: Имя и три пары координат offset/path1/path2 по +8/+0x10/+0x18; схема 0x43c890]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044d420(int *param_1)
+void GameLogicXml::read_CreateRoomMsg(int *param_1)
 
 {
   int *piVar1;
@@ -12526,8 +12526,8 @@ void FUN_0044d420(int *param_1)
   return;
 }
 
-// ===== 0x44d610  FUN_0044d610  (251 байт)
-void __thiscall FUN_0044d610(void *this,int *param_1)
+// ===== 0x44d610  GameLogicXml::read_BeginRoomMsg  (251 байт)  [high: Level_core_neighbor_ai.cpp:12529. L12529: vtable 0x4e728c и одиночное имя; 0x43ab40 открывает блок перед добавлением объектов; схема 0x43c9a0]
+void __thiscall GameLogicXml::read_BeginRoomMsg(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -12572,8 +12572,8 @@ void __thiscall FUN_0044d610(void *this,int *param_1)
   return;
 }
 
-// ===== 0x44d710  FUN_0044d710  (170 байт)
-void __fastcall FUN_0044d710(int param_1)
+// ===== 0x44d710  GameLogicXml::read_EndRoomMsg  (170 байт)  [high: Level_core_neighbor_ai.cpp:12575. L12575: vtable 0x4e0980 без полей завершает группу 0x43ab40; схема 0x43ca40]
+void __fastcall GameLogicXml::read_EndRoomMsg(int param_1)
 
 {
   int *piVar1;
@@ -12603,8 +12603,8 @@ void __fastcall FUN_0044d710(int param_1)
   return;
 }
 
-// ===== 0x44d7c0  FUN_0044d7c0  (330 байт)
-void __thiscall FUN_0044d7c0(void *this,int *param_1)
+// ===== 0x44d7c0  GameLogicXml::read_SetPosMsg  (330 байт)  [high: Level_core_neighbor_ai.cpp:12606. L12606: vtable 0x4e0974 как в 0x437550; имя +4 и координаты +8; схема 0x43cab0]
+void __thiscall GameLogicXml::read_SetPosMsg(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -12656,8 +12656,8 @@ void __thiscall FUN_0044d7c0(void *this,int *param_1)
   return;
 }
 
-// ===== 0x44d910  FUN_0044d910  (497 байт)
-void FUN_0044d910(int *param_1)
+// ===== 0x44d910  GameLogicXml::read_AddNeighborMsg  (497 байт)  [high: Level_core_neighbor_ai.cpp:12659. L12659: Строки doorin и doorout; целое costs в +0x10; схема 0x43cb70]
+void GameLogicXml::read_AddNeighborMsg(int *param_1)
 
 {
   int *piVar1;
@@ -12769,8 +12769,8 @@ void FUN_0044d910(int *param_1)
   return;
 }
 
-// ===== 0x44db10  FUN_0044db10  (338 байт)
-void FUN_0044db10(int *param_1)
+// ===== 0x44db10  GameLogicXml::read_AddHotSpotMsg  (338 байт)  [high: Level_core_neighbor_ai.cpp:12772. L12772: Пара координат +4 и имя +0x0c совпадают с 0x43cc90 и 0x43ed70]
+void GameLogicXml::read_AddHotSpotMsg(int *param_1)
 
 {
   int *piVar1;
@@ -12853,10 +12853,10 @@ void __fastcall FUN_0044dc70(int param_1)
   return;
 }
 
-// ===== 0x44dd20  FUN_0044dd20  (471 байт)
+// ===== 0x44dd20  GameLogicXml::read_SetSpeedMsg  (471 байт)  [high: Level_core_neighbor_ai.cpp:12856. L12856: Анимация +4 и три целых включая noise +0x10; схема 0x43cdc0]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044dd20(int *param_1)
+void GameLogicXml::read_SetSpeedMsg(int *param_1)
 
 {
   int *piVar1;
@@ -12939,11 +12939,11 @@ void FUN_0044dd20(int *param_1)
   return;
 }
 
-// ===== 0x44df00  FUN_0044df00  (827 байт)
+// ===== 0x44df00  GameLogicXml::read_AddActionMsg  (827 байт)  [high: Level_core_neighbor_ai.cpp:12942. L12942: actoranim actornextanim objanim objnextanim time noise; схема 0x43ced0]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffc4 : 0x0044e1b9 */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044df00(int *param_1)
+void GameLogicXml::read_AddActionMsg(int *param_1)
 
 {
   int *piVar1;
@@ -13222,11 +13222,11 @@ void FUN_0044e2f0(int *param_1)
   return;
 }
 
-// ===== 0x44e440  FUN_0044e440  (340 байт)
+// ===== 0x44e440  GameLogicXml::read_SetFlagMsg  (340 байт)  [high: Level_core_neighbor_ai.cpp:13225. L13225: Числовая mask +4 и логическое значение +8; схема 0x43d1d0]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffc4 : 0x0044e55d */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044e440(int *param_1)
+void GameLogicXml::read_SetFlagMsg(int *param_1)
 
 {
   bool bVar1;
@@ -13430,11 +13430,11 @@ void FUN_0044e750(int *param_1)
   return;
 }
 
-// ===== 0x44e8b0  FUN_0044e8b0  (665 байт)
+// ===== 0x44e8b0  GameLogicXml::read_CreateCombinationMsg  (665 байт)  [high: Level_core_neighbor_ai.cpp:13433. L13433: STR_animation и STR_trick; байты +0x14 и +0x15; схема 0x43d470]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffd0 : 0x0044eac7 */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044e8b0(int *param_1)
+void GameLogicXml::read_CreateCombinationMsg(int *param_1)
 
 {
   bool bVar1;
@@ -13552,8 +13552,8 @@ void FUN_0044e8b0(int *param_1)
   return;
 }
 
-// ===== 0x44eb50  FUN_0044eb50  (349 байт)
-void FUN_0044eb50(int *param_1)
+// ===== 0x44eb50  GameLogicXml::read_AddIngredientMsg  (349 байт)  [high: Level_core_neighbor_ai.cpp:13555. L13555: Имя +4 и STR_remove с логическим результатом +8; схема 0x43d5e0]
+void GameLogicXml::read_AddIngredientMsg(int *param_1)
 
 {
   bool bVar1;
@@ -13664,8 +13664,8 @@ void __fastcall FUN_0044ecb0(int param_1)
   return;
 }
 
-// ===== 0x44ed60  FUN_0044ed60  (594 байт)
-void FUN_0044ed60(int *param_1)
+// ===== 0x44ed60  GameLogicXml::read_CombineMsg  (594 байт)  [high: Level_core_neighbor_ai.cpp:13667. L13667: STR_object2 и STR_sneaking; координаты +0x10 и vtable 0x4e7a14; схема 0x43df20]
+void GameLogicXml::read_CombineMsg(int *param_1)
 
 {
   bool bVar1;
@@ -13781,8 +13781,8 @@ void FUN_0044ed60(int *param_1)
   return;
 }
 
-// ===== 0x44efc0  FUN_0044efc0  (260 байт)
-void __thiscall FUN_0044efc0(void *this,int *param_1)
+// ===== 0x44efc0  GameLogicXml::read_ChangeMoveTypeMsg  (260 байт)  [high: Level_core_neighbor_ai.cpp:13784. L13784: Единственный признак sneaking +4; схема 0x43d710 и обработчик 0x43f500]
+void __thiscall GameLogicXml::read_ChangeMoveTypeMsg(void *this,int *param_1)
 
 {
   bool bVar1;
@@ -13883,11 +13883,11 @@ void __thiscall FUN_0044f0d0(void *this,int *param_1)
   return;
 }
 
-// ===== 0x44f1d0  FUN_0044f1d0  (325 байт)
+// ===== 0x44f1d0  GameLogicXml::read_SetLevelSizeMsg  (325 байт)  [high: Level_core_neighbor_ai.cpp:13886. L13886: STR_size → пара +4 и целое +0x0c; схема 0x43dab0]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x0044f2de */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044f1d0(int *param_1)
+void GameLogicXml::read_SetLevelSizeMsg(int *param_1)
 
 {
   int *piVar1;
@@ -13933,8 +13933,8 @@ void FUN_0044f1d0(int *param_1)
   return;
 }
 
-// ===== 0x44f320  FUN_0044f320  (343 байт)
-void FUN_0044f320(int *param_1)
+// ===== 0x44f320  GameLogicXml::read_SetAnimMsg  (343 байт)  [high: Level_core_neighbor_ai.cpp:13936. L13936: STR_object +4 и второе имя +8 без номера кадра; схема 0x43db70]
+void GameLogicXml::read_SetAnimMsg(int *param_1)
 
 {
   int *piVar1;
@@ -14041,8 +14041,8 @@ void __fastcall FUN_0044f480(int param_1)
   return;
 }
 
-// ===== 0x44f530  FUN_0044f530  (251 байт)
-void __thiscall FUN_0044f530(void *this,int *param_1)
+// ===== 0x44f530  GameLogicXml::read_PauseActorMsg  (251 байт)  [high: Level_core_neighbor_ai.cpp:14044. L14044: vtable 0x4e7984 как у 0x409880 из команды pause_neighbor в 0x408340; схема 0x43dcb0]
+void __thiscall GameLogicXml::read_PauseActorMsg(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -14164,8 +14164,8 @@ void FUN_0044f630(int *param_1)
   return;
 }
 
-// ===== 0x44f790  FUN_0044f790  (260 байт)
-void __thiscall FUN_0044f790(void *this,int *param_1)
+// ===== 0x44f790  GameLogicXml::read_GameOverAnimMsg  (260 байт)  [high: Level_core_neighbor_ai.cpp:14167. L14167: STR_won +4 и vtable 0x4e09d4 из 0x437de0; схема 0x43de20]
+void __thiscall GameLogicXml::read_GameOverAnimMsg(void *this,int *param_1)
 
 {
   bool bVar1;
@@ -14457,8 +14457,8 @@ void FUN_0044fb00(int *param_1)
   return;
 }
 
-// ===== 0x44fcb0  FUN_0044fcb0  (597 байт)
-void FUN_0044fcb0(int *param_1)
+// ===== 0x44fcb0  GameLogicXml::read_GoToPosMsg  (597 байт)  [high: Level_core_neighbor_ai.cpp:14460. L14460: Координаты +0x0c и байты +0x14/+0x15; vtable 0x4e79fc как у 0x4097e0; схема 0x43e250]
+void GameLogicXml::read_GoToPosMsg(int *param_1)
 
 {
   bool bVar1;
@@ -14571,11 +14571,11 @@ void FUN_0044fcb0(int *param_1)
   return;
 }
 
-// ===== 0x44ff10  FUN_0044ff10  (413 байт)
+// ===== 0x44ff10  GameLogicXml::read_ActivateAnimMsg  (413 байт)  [high: Level_core_neighbor_ai.cpp:14574. L14574: Объект и анимация плюс целый кадр +0x0c; vtable 0x4e098c как в 0x4377f0; схема 0x43e390]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffe4 : 0x00450073 */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_0044ff10(int *param_1)
+void GameLogicXml::read_ActivateAnimMsg(int *param_1)
 
 {
   int *piVar1;
@@ -14752,10 +14752,10 @@ void Catch_0045018a(void)
   __CxxThrowException_8(0,0);
 }
 
-// ===== 0x4501c0  FUN_004501c0  (579 байт)
+// ===== 0x4501c0  GameLogicXml::read_AddObjectTriggerMsg  (579 байт)  [high: Level_core_neighbor_ai.cpp:14755. L14755: STR_behavior STR_flag STR_actionactor; ссылка на объект +0x14; схема 0x43d7a0]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_004501c0(int *param_1)
+void GameLogicXml::read_AddObjectTriggerMsg(int *param_1)
 
 {
   int *piVar1;
@@ -14886,11 +14886,11 @@ void FUN_004501c0(int *param_1)
   return;
 }
 
-// ===== 0x450410  FUN_00450410  (488 байт)
+// ===== 0x450410  GameLogicXml::read_AddNoiseTriggerMsg  (488 байт)  [high: Level_core_neighbor_ai.cpp:14889. L14889: STR_behavior +0x0c и два целых flag и noise по +0x10/+0x14; схема 0x43d8f0]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x004505be */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void FUN_00450410(int *param_1)
+void GameLogicXml::read_AddNoiseTriggerMsg(int *param_1)
 
 {
   int iVar1;

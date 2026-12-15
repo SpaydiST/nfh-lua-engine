@@ -204,8 +204,8 @@ void FUN_0040e4f0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x40e580  FUN_0040e580  (137 байт)
-void FUN_0040e580(undefined4 *param_1)
+// ===== 0x40e580  UserData::allocate  (137 байт)  [high: src/app/App_main_loop_window.cpp:207 — Вызов из 0x40c920; 0x230 байт с 0x40b610 и vtable 0x4e70ac]
+void UserData::allocate(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -216,7 +216,7 @@ void FUN_0040e580(undefined4 *param_1)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_0040b610(puVar1,(undefined4 *)*param_1);
+    UserData::initStorage(puVar1,(undefined4 *)*param_1);
     *puVar1 = &PTR_FUN_004e70ac;
     puVar1[0x8b] = 0;
   }
@@ -521,10 +521,10 @@ void FUN_0040ea30(void)
   return;
 }
 
-// ===== 0x40ea50  FUN_0040ea50  (174 байт)
+// ===== 0x40ea50  App::formatPerformanceOverlay  (174 байт)  [high: src/app/App_main_loop_window.cpp:524 — 0x410070 → версия из 0x412e40 и подписи GFX-FPS/SFX-CPU/LOGIC-FPS; преобразование в UTF-16]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void FUN_0040ea50(void)
+void App::formatPerformanceOverlay(void)
 
 {
   char cVar1;
@@ -537,7 +537,7 @@ void FUN_0040ea50(void)
   uint local_4;
   
   local_4 = DAT_512dfc ^ unaff_retaddr;
-  FUN_00412e40(local_8c);
+  Window::copyVersionWords(local_8c);
   FUN_0047fde4(local_84,(byte *)
                         "V%01d.%02d (Build #%04d) -- GFX-FPS: %06.2f -- SFX-CPU: %03d%% -- LOGIC-FPS: %03d"
               );
@@ -551,11 +551,11 @@ void FUN_0040ea50(void)
   return;
 }
 
-// ===== 0x40eb00  FUN_0040eb00  (1006 байт)
+// ===== 0x40eb00  App::initSubsystems  (1006 байт)  [high: src/app/App_main_loop_window.cpp:554 — 0x410a40 → createFontMgr/createSFXEngine/createLoadingScreen/createGameLoader; профиль 0x40c920 и таймер 0x402cc0]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
 undefined4 *
-FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 *param_4)
+App::initSubsystems(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefined4 *param_4)
 
 {
   undefined4 *puVar1;
@@ -647,7 +647,7 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   }
   (**(code **)(*(int *)param_1[0xd] + 0x14))();
   iVar5 = param_1[9];
-  FUN_00412e20();
+  Window::getHandle();
   piVar3 = (int *)createSFXEngine();
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
     iVar5 = 0x40ecac;
@@ -664,7 +664,7 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   if ((int *)param_1[7] != (int *)0x0) {
     (**(code **)(*(int *)param_1[7] + 100))();
   }
-  FUN_0040ef50(1);
+  App::bindMusicTracks(1);
   if (*(int *)(param_1[0xb] + 0x14) == 0) {
     (**(code **)(*(int *)param_1[9] + 0x34))();
   }
@@ -680,8 +680,8 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   else {
     bVar2 = 0;
   }
-  FUN_0040f070(bVar2);
-  FUN_0040f030();
+  App::applyMusicVolume(bVar2);
+  App::applyMasterVolume();
   iVar5 = param_1[0xd];
   piVar3 = (int *)createLoadingScreen(&stack0xffffffe4);
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
@@ -708,7 +708,7 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   if (unaff_ESI != (int *)0x0) {
     (**(code **)(*unaff_ESI + 4))();
   }
-  piVar3 = FUN_0040c920((int *)&stack0xffffffe0,param_1[9],"userdata.ngh");
+  piVar3 = UserData::createAndLoad((int *)&stack0xffffffe0,param_1[9],"userdata.ngh");
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar3)();
   }
@@ -719,7 +719,7 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   if (unaff_ESI != (int *)0x0) {
     (**(code **)(*unaff_ESI + 4))();
   }
-  piVar3 = (int *)FUN_004102c0();
+  piVar3 = (int *)KeyBindings::allocate();
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar3)();
   }
@@ -730,13 +730,13 @@ FUN_0040eb00(undefined4 *param_1,undefined4 *param_2,undefined4 param_3,undefine
   if (unaff_ESI != (int *)0x0) {
     (**(code **)(*unaff_ESI + 4))();
   }
-  FUN_00410f80((int *)param_1[0xe],(int *)param_1[9]);
+  KeyBindings::loadXml((int *)param_1[0xe],(int *)param_1[9]);
   if ((int *)param_1[4] != (int *)0x0) {
     (**(code **)(*(int *)param_1[4] + 4))();
   }
   param_1[4] = 0;
   param_1[3] = 0;
-  FUN_00402cc0(0x3c);
+  FrameTimer::initialize(0x3c);
   return param_1;
 }
 
@@ -765,8 +765,8 @@ void __thiscall FUN_0040ef00(void *this,undefined4 param_1)
   return;
 }
 
-// ===== 0x40ef50  FUN_0040ef50  (224 байт)
-void FUN_0040ef50(uint param_1)
+// ===== 0x40ef50  App::bindMusicTracks  (224 байт)  [high: src/app/App_main_loop_window.cpp:768 — Вызов из 0x40eb00; младший бит выбирает ingame1/2 для normal/fast/slow; menu и title фиксированы]
+void App::bindMusicTracks(uint param_1)
 
 {
   int unaff_ESI;
@@ -823,8 +823,8 @@ void FUN_0040ef50(uint param_1)
   return;
 }
 
-// ===== 0x40f030  FUN_0040f030  (53 байт)
-void FUN_0040f030(void)
+// ===== 0x40f030  App::applyMasterVolume  (53 байт)  [high: src/app/App_main_loop_window.cpp:826 — 0x402670 → SFX +0x14 с долей от 100; сохраняет процент в GameOptions +8 как в 0x40a920]
+void App::applyMasterVolume(void)
 
 {
   byte unaff_BL;
@@ -837,8 +837,8 @@ void FUN_0040f030(void)
   return;
 }
 
-// ===== 0x40f070  FUN_0040f070  (46 байт)
-void FUN_0040f070(byte param_1)
+// ===== 0x40f070  App::applyMusicVolume  (46 байт)  [high: src/app/App_main_loop_window.cpp:840 — 0x40eb00 подаёт GameOptions +0xc либо 0 по +0x11; SFX +0x10 получает долю от 100]
+void App::applyMusicVolume(byte param_1)
 
 {
   int in_EAX;
@@ -849,13 +849,13 @@ void FUN_0040f070(byte param_1)
   return;
 }
 
-// ===== 0x40f0a0  FUN_0040f0a0  (23 байт)
-void FUN_0040f0a0(void)
+// ===== 0x40f0a0  App::saveOptions  (23 байт)  [high: src/app/App_main_loop_window.cpp:852 — 0x4029f0 → 0x40a920 с опциями +0x2c и файловым интерфейсом +0x24]
+void App::saveOptions(void)
 
 {
   int in_EAX;
   
-  FUN_0040a920(*(void **)(in_EAX + 0x2c),*(int **)(in_EAX + 0x24));
+  GameOptions::writeXml(*(void **)(in_EAX + 0x2c),*(int **)(in_EAX + 0x24));
   return;
 }
 
@@ -910,8 +910,8 @@ undefined4 Catch_0040f172(void)
   return 0x40f15f;
 }
 
-// ===== 0x40f180  FUN_0040f180  (26 байт)
-void FUN_0040f180(void)
+// ===== 0x40f180  App::retainSfxEngine  (26 байт)  [high: src/app/App_main_loop_window.cpp:913 — Возвращает поле +0x1c со счётчиком ссылок; инициализация createSFXEngine в 0x40eb00]
+void App::retainSfxEngine(void)
 
 {
   undefined4 *puVar1;
@@ -1035,7 +1035,7 @@ void FUN_0040f3c0(void)
     (**(code **)(**(int **)(unaff_ESI + 0x10) + 0xc))();
   }
   puVar2 = *(undefined4 **)(unaff_ESI + 0x3c);
-  piVar1 = FUN_00401b00((int *)&stack0xffffffe8,unaff_ESI,(int *)0x4,puVar2);
+  piVar1 = Menu::createForMode((int *)&stack0xffffffe8,unaff_ESI,(int *)0x4,puVar2);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     puVar2 = (undefined4 *)0x40f44e;
     (*(code *)**(undefined4 **)*piVar1)();
@@ -1051,8 +1051,8 @@ void FUN_0040f3c0(void)
   return;
 }
 
-// ===== 0x40f490  FUN_0040f490  (361 байт)
-void FUN_0040f490(void)
+// ===== 0x40f490  App::switchToMenu  (361 байт)  [medium: src/app/App_main_loop_window.cpp:1054 — Переходы 1 и 2 из 0x40ff90 освобождают +0x14 и вызывают 0x401b00 с режимами 0/1/2]
+void App::switchToMenu(void)
 
 {
   int *piVar1;
@@ -1073,7 +1073,7 @@ void FUN_0040f490(void)
     *(undefined4 *)(unaff_ESI + 0x14) = 0;
   }
   if (*(int **)(unaff_ESI + 0x10) == (int *)0x0) {
-    piVar1 = FUN_00401b00((int *)&stack0xffffffe8,unaff_ESI,(int *)0x0,(undefined4 *)0x0);
+    piVar1 = Menu::createForMode((int *)&stack0xffffffe8,unaff_ESI,(int *)0x0,(undefined4 *)0x0);
     if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar1)();
     }
@@ -1086,7 +1086,7 @@ void FUN_0040f490(void)
     (**(code **)(**(int **)(unaff_ESI + 0x10) + 0xc))();
     unaff_EDI = (int *)&stack0xffffffe0;
     if (unaff_retaddr == '\0') {
-      piVar1 = FUN_00401b00((int *)&stack0x00000000,unaff_ESI,(int *)0x1,(undefined4 *)0x0);
+      piVar1 = Menu::createForMode((int *)&stack0x00000000,unaff_ESI,(int *)0x1,(undefined4 *)0x0);
       if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
         (*(code *)**(undefined4 **)*piVar1)();
       }
@@ -1095,7 +1095,7 @@ void FUN_0040f490(void)
       }
     }
     else {
-      piVar1 = FUN_00401b00((int *)&stack0x00000000,unaff_ESI,(int *)0x2,(undefined4 *)0x0);
+      piVar1 = Menu::createForMode((int *)&stack0x00000000,unaff_ESI,(int *)0x2,(undefined4 *)0x0);
       if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
         (*(code *)**(undefined4 **)*piVar1)();
       }
@@ -1115,8 +1115,8 @@ LAB_0040f5d6:
   return;
 }
 
-// ===== 0x40f600  FUN_0040f600  (311 байт)
-void FUN_0040f600(void)
+// ===== 0x40f600  App::suspendForMenu  (311 байт)  [medium: src/app/App_main_loop_window.cpp:1118 — Переход 6 из 0x40ff90 сохраняет +0x10 в +0x14 и вызывает 0x401b00 с режимом 3]
+void App::suspendForMenu(void)
 
 {
   int *piVar1;
@@ -1137,7 +1137,7 @@ void FUN_0040f600(void)
     (**(code **)(**(int **)(unaff_EDI + 0x14) + 4))();
   }
   *(int *)(unaff_EDI + 0x14) = *(int *)(unaff_EDI + 0x10);
-  FUN_00405cc0(*(int *)(unaff_EDI + 0x10));
+  Input::unloadCursorSet(*(int *)(unaff_EDI + 0x10));
   piVar1 = *(int **)(unaff_EDI + 0x14);
   if (piVar1 != (int *)0x0) {
     (**(code **)*piVar1)();
@@ -1151,7 +1151,7 @@ void FUN_0040f600(void)
   }
   puVar2 = (undefined4 *)FUN_0040ea30();
   puStack_8._0_1_ = 3;
-  piVar3 = FUN_00401b00((int *)&stack0xffffffe0,unaff_EDI,(int *)0x3,(undefined4 *)*puVar2);
+  piVar3 = Menu::createForMode((int *)&stack0xffffffe0,unaff_EDI,(int *)0x3,(undefined4 *)*puVar2);
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar3)();
   }
@@ -1172,8 +1172,8 @@ void FUN_0040f600(void)
   return;
 }
 
-// ===== 0x40f740  FUN_0040f740  (75 байт)
-void FUN_0040f740(void)
+// ===== 0x40f740  App::resumeSuspendedView  (75 байт)  [high: src/app/App_main_loop_window.cpp:1175 — Переход 5 из 0x40ff90 восстанавливает +0x10 из +0x14 после 0x404da0 и обнуляет +0x14]
+void App::resumeSuspendedView(void)
 
 {
   int unaff_ESI;
@@ -1181,7 +1181,7 @@ void FUN_0040f740(void)
   if (*(int **)(unaff_ESI + 0x10) != (int *)0x0) {
     (**(code **)(**(int **)(unaff_ESI + 0x10) + 0xc))();
   }
-  FUN_00404da0(*(int **)(unaff_ESI + 0x14));
+  Input::loadCursorSet(*(int **)(unaff_ESI + 0x14));
   if (*(undefined4 **)(unaff_ESI + 0x14) != (undefined4 *)0x0) {
     (**(code **)**(undefined4 **)(unaff_ESI + 0x14))();
   }
@@ -1197,8 +1197,8 @@ void FUN_0040f740(void)
   return;
 }
 
-// ===== 0x40f790  FUN_0040f790  (63 байт)
-void FUN_0040f790(void)
+// ===== 0x40f790  App::releaseBothViews  (63 байт)  [high: src/app/App_main_loop_window.cpp:1200 — 0x40f7d0 → виртуальные +0xc и +4 для активного +0x10 и отложенного +0x14; обе ссылки обнуляются]
+void App::releaseBothViews(void)
 
 {
   int unaff_ESI;
@@ -1220,12 +1220,12 @@ void FUN_0040f790(void)
   return;
 }
 
-// ===== 0x40f7d0  FUN_0040f7d0  (14 байт)
-void FUN_0040f7d0(void)
+// ===== 0x40f7d0  App::shutdownAndQuit  (14 байт)  [high: src/app/App_main_loop_window.cpp:1223 — Переход 7 из 0x40ff90; освобождение 0x40f790 и вызов 0x411ad0 с нулём]
+void App::shutdownAndQuit(void)
 
 {
-  FUN_0040f790();
-  FUN_00411ad0(0);
+  App::releaseBothViews();
+  App::postQuit(0);
   return;
 }
 
@@ -1391,7 +1391,7 @@ LAB_0040f9f1:
             pcVar9 = pcVar5 + 1;
           } while (pcVar5[1] != '\0');
           builtin_strncpy(pcVar5 + 1,"screenshot_",0xc);
-          uVar6 = FUN_00404ae0(2,aCStack_610,acStack_810,&DAT_4e7a90);
+          uVar6 = Capture::findNumberedPath(2,aCStack_610,acStack_810,&DAT_4e7a90);
           if ((char)uVar6 != '\0') {
             FUN_0040f0c0(param_1,aCStack_610);
           }
@@ -1428,7 +1428,7 @@ LAB_0040f9f1:
                   pcVar9 = pcVar5 + 1;
                 } while (pcVar5[1] != '\0');
                 builtin_strncpy(pcVar5 + 1,"capture_",9);
-                uVar6 = FUN_00404ae0(2,acStack_c10,acStack_a10,&DAT_4e6eac);
+                uVar6 = Capture::findNumberedPath(2,acStack_c10,acStack_a10,&DAT_4e6eac);
                 if ((char)uVar6 != '\0') {
                   pcVar9 = acStack_c10;
                   psVar7 = asStack_410;
@@ -1636,8 +1636,8 @@ void FUN_0040ff60(void)
   return;
 }
 
-// ===== 0x40ff80  FUN_0040ff80  (8 байт)
-void FUN_0040ff80(void)
+// ===== 0x40ff80  App::requestQuit  (8 байт)  [high: src/app/App_main_loop_window.cpp:1639 — Из 0x4017e0 присваивает +0xc значение 7; в 0x40ff90 это ветка 0x40f7d0]
+void App::requestQuit(void)
 
 {
   int in_EAX;
@@ -1646,19 +1646,19 @@ void FUN_0040ff80(void)
   return;
 }
 
-// ===== 0x40ff90  FUN_0040ff90  (181 байт)
-void FUN_0040ff90(void)
+// ===== 0x40ff90  App::dispatchPendingTransition  (181 байт)  [high: src/app/App_main_loop_window.cpp:1649 — В 0x410070 обрабатывает поле +0xc через switch 1…7 и сбрасывает его]
+void App::dispatchPendingTransition(void)
 
 {
   int in_EAX;
   
   switch(*(undefined4 *)(in_EAX + 0xc)) {
   case 1:
-    FUN_0040f490();
+    App::switchToMenu();
     *(undefined4 *)(in_EAX + 0xc) = 0;
     return;
   case 2:
-    FUN_0040f490();
+    App::switchToMenu();
     *(undefined4 *)(in_EAX + 0xc) = 0;
     return;
   case 3:
@@ -1668,15 +1668,15 @@ void FUN_0040ff90(void)
   case 4:
     break;
   case 5:
-    FUN_0040f740();
+    App::resumeSuspendedView();
     *(undefined4 *)(in_EAX + 0xc) = 0;
     return;
   case 6:
-    FUN_0040f600();
+    App::suspendForMenu();
     *(undefined4 *)(in_EAX + 0xc) = 0;
     return;
   case 7:
-    FUN_0040f7d0();
+    App::shutdownAndQuit();
   default:
     *(undefined4 *)(in_EAX + 0xc) = 0;
     return;
@@ -1691,10 +1691,10 @@ void FUN_0040ff90(void)
   return;
 }
 
-// ===== 0x410070  FUN_00410070  (415 байт)
+// ===== 0x410070  App::tickFrame  (415 байт)  [high: src/app/App_main_loop_window.cpp:1694 — 0x4124f0 → 0x40ff90 и два вызова 0x402d30; обновление статистики 0x40ea50 при showfps]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-undefined1 FUN_00410070(void)
+undefined1 App::tickFrame(void)
 
 {
   int iVar1;
@@ -1712,8 +1712,8 @@ undefined1 FUN_00410070(void)
   
   iStack_4 = 0xffffffff;
   local_10 = DAT_512dfc ^ unaff_retaddr;
-  FUN_0040ff90();
-  FUN_00402d30(unaff_EDI + 0x50);
+  App::dispatchPendingTransition();
+  FrameTimer::sampleFps(unaff_EDI + 0x50);
   if (*(int **)(unaff_EDI + 0x10) == (int *)0x0) {
     local_21e = 0;
   }
@@ -1724,7 +1724,7 @@ undefined1 FUN_00410070(void)
     local_21e = 0;
   }
   (**(code **)(**(int **)(unaff_EDI + 0x20) + 0x3c))();
-  FUN_00402d30(unaff_EDI + 0x50);
+  FrameTimer::sampleFps(unaff_EDI + 0x50);
   if (*(char *)(unaff_EDI + 0x78) != '\0') {
     DAT_51c0e8 = *(undefined4 *)(unaff_EDI + 0x54);
     DAT_51c0ec = 0;
@@ -1732,7 +1732,7 @@ undefined1 FUN_00410070(void)
       DAT_51c0ec = (**(code **)(**(int **)(unaff_EDI + 0x1c) + 0x60))();
     }
     if (*(char *)(*(int *)(unaff_EDI + 0x2c) + 0x2c) != '\0') {
-      FUN_0040ea50();
+      App::formatPerformanceOverlay();
       if (*(int *)(unaff_EDI + 0x10) != 0) {
         piVar2 = (int *)FUN_00401dc0();
         iVar1 = *piVar2;
@@ -1762,14 +1762,14 @@ undefined1 FUN_00410070(void)
   return local_21e;
 }
 
-// ===== 0x410210  FUN_00410210  (175 байт)
-int * __cdecl FUN_00410210(int *param_1)
+// ===== 0x410210  App::create  (175 байт)  [medium: src/app/App_main_loop_window.cpp:1765 — 0x411e60 → 0x410a40 с переносом счётной ссылки на созданный объект]
+int * __cdecl App::create(int *param_1)
 
 {
   int *piVar1;
   int *local_18;
   
-  piVar1 = (int *)FUN_00410a40((undefined4 *)&stack0x00000008,(undefined4 *)&stack0x0000000c,
+  piVar1 = (int *)App::allocate((undefined4 *)&stack0x00000008,(undefined4 *)&stack0x0000000c,
                                (undefined4 *)&stack0x00000010);
   piVar1 = (int *)*piVar1;
   local_4._0_1_ = 4;
@@ -1789,8 +1789,8 @@ int * __cdecl FUN_00410210(int *param_1)
   return param_1;
 }
 
-// ===== 0x4102c0  FUN_004102c0  (112 байт)
-void FUN_004102c0(void)
+// ===== 0x4102c0  KeyBindings::allocate  (112 байт)  [medium: src/app/App_main_loop_window.cpp:1792 — В 0x40eb00 создаёт объект +0x38 размером 0x34 через 0x410370 перед 0x410f80]
+void KeyBindings::allocate(void)
 
 {
   undefined4 *puVar1;
@@ -1804,7 +1804,7 @@ void FUN_004102c0(void)
   }
   else {
     puVar3 = puVar1;
-    FUN_00410370(puVar1);
+    KeyBindings::initStorage(puVar1);
     *puVar1 = &PTR_FUN_004e6e70;
     puVar1[0xc] = 0;
     puVar2 = puVar1;
@@ -1837,8 +1837,8 @@ void __fastcall FUN_00410340(void *param_1)
   return;
 }
 
-// ===== 0x410370  FUN_00410370  (122 байт)
-undefined4 * FUN_00410370(undefined4 *param_1)
+// ===== 0x410370  KeyBindings::initStorage  (122 байт)  [medium: src/app/App_main_loop_window.cpp:1840 — 0x4102c0 → массивы +8/+0x24 и дерево +0x18; эти же поля у 0x4110c0 и 0x4112c0]
+undefined4 * KeyBindings::initStorage(undefined4 *param_1)
 
 {
   int iVar1;
@@ -2311,8 +2311,8 @@ void __fastcall FUN_004109e0(undefined4 param_1,int *param_2)
   return;
 }
 
-// ===== 0x410a40  FUN_00410a40  (167 байт)
-void FUN_00410a40(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
+// ===== 0x410a40  App::allocate  (167 байт)  [high: src/app/App_main_loop_window.cpp:2314 — 0x410210 → создание 0xa8 байт с вызовом 0x40eb00 и vtable 0x4e6e80]
+void App::allocate(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
 
 {
   undefined4 *puVar1;
@@ -2323,7 +2323,7 @@ void FUN_00410a40(undefined4 *param_1,undefined4 *param_2,undefined4 *param_3)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_0040eb00(puVar1,(undefined4 *)*param_1,*param_2,(undefined4 *)*param_3);
+    App::initSubsystems(puVar1,(undefined4 *)*param_1,*param_2,(undefined4 *)*param_3);
     *puVar1 = &PTR_FUN_004e6e80;
     puVar1[0x28] = 0;
   }
@@ -2473,11 +2473,11 @@ undefined4 * FUN_00410d30(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x410da0  FUN_00410da0  (478 байт)
+// ===== 0x410da0  KeyBindingsXml::onElement  (478 байт)  [high: src/app/App_main_loop_window.cpp:2476 — Обработка key или shortcut/function; 0x4110c0 либо 0x4111f0 → 0x4112c0]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffc8 : 0x00410f4b */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void __thiscall FUN_00410da0(void *this,undefined4 *param_1,int *param_2)
+void __thiscall KeyBindingsXml::onElement(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -2498,7 +2498,7 @@ void __thiscall FUN_00410da0(void *this,undefined4 *param_1,int *param_2)
       local_4._0_1_ = 4;
       piVar3 = (int *)FUN_004139f0(local_1c);
       local_4._0_1_ = 3;
-      FUN_004110c0(*(int *)((int)this + 4),piVar3,puVar2);
+      KeyBindings::registerKey(*(int *)((int)this + 4),piVar3,puVar2);
       local_4._0_1_ = 2;
       if (&stack0x00000000 != (undefined1 *)0x2c) {
         (*(code *)puVar2[1])();
@@ -2516,9 +2516,9 @@ void __thiscall FUN_00410da0(void *this,undefined4 *param_1,int *param_2)
       (**(code **)(*param_2 + 0x14))();
       puVar4 = (undefined4 *)(**(code **)(*param_2 + 0x14))(&stack0xffffffdc);
       local_4._0_1_ = 7;
-      uVar5 = FUN_004111f0((undefined4 *)*puVar4);
+      uVar5 = KeyBindings::requireKeyCode((undefined4 *)*puVar4);
       local_4._0_1_ = 8;
-      FUN_004112c0(*(int *)((int)this + 4),uVar5,puVar2);
+      KeyBindings::bindFunction(*(int *)((int)this + 4),uVar5,puVar2);
       local_4._0_1_ = 5;
       if (&stack0x00000000 != (undefined1 *)0x38) {
         (*(code *)0x44c6c985)();
@@ -2531,8 +2531,8 @@ void __thiscall FUN_00410da0(void *this,undefined4 *param_1,int *param_2)
   return;
 }
 
-// ===== 0x410f80  FUN_00410f80  (218 байт)
-void FUN_00410f80(int *param_1,int *param_2)
+// ===== 0x410f80  KeyBindings::loadXml  (218 байт)  [medium: src/app/App_main_loop_window.cpp:2534 — 0x40eb00 передаёт результат 0x4102c0; XML parser 0x418230 и новый обработчик 0x4118c0]
+void KeyBindings::loadXml(int *param_1,int *param_2)
 
 {
   int *piVar1;
@@ -2624,8 +2624,8 @@ void FUN_0041106f(void)
   return;
 }
 
-// ===== 0x4110c0  FUN_004110c0  (294 байт)
-void FUN_004110c0(int param_1,int *param_2,undefined4 *param_3)
+// ===== 0x4110c0  KeyBindings::registerKey  (294 байт)  [high: src/app/App_main_loop_window.cpp:2627 — Ветка key из 0x410da0: индекс в массиве +8 и обратный поиск в дереве +0x14]
+void KeyBindings::registerKey(int param_1,int *param_2,undefined4 *param_3)
 
 {
   int iVar1;
@@ -2678,8 +2678,8 @@ void FUN_004110c0(int param_1,int *param_2,undefined4 *param_3)
   return;
 }
 
-// ===== 0x4111f0  FUN_004111f0  (207 байт)
-undefined4 FUN_004111f0(undefined4 *param_1)
+// ===== 0x4111f0  KeyBindings::requireKeyCode  (207 байт)  [high: src/app/App_main_loop_window.cpp:2681 — Ветка shortcut из 0x410da0; поиск 0x411780 и исключение при совпадении с концом +0x18; возвращает слово [4]]
+undefined4 KeyBindings::requireKeyCode(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -2718,8 +2718,8 @@ LAB_0041127a:
   return puVar1[4];
 }
 
-// ===== 0x4112c0  FUN_004112c0  (239 байт)
-void FUN_004112c0(int param_1,uint param_2,undefined4 *param_3)
+// ===== 0x4112c0  KeyBindings::bindFunction  (239 байт)  [high: src/app/App_main_loop_window.cpp:2721 — Получает индекс из 0x4111f0 в 0x410da0; расширяет массив +0x24 и заменяет ссылку по индексу]
+void KeyBindings::bindFunction(int param_1,uint param_2,undefined4 *param_3)
 
 {
   int iVar1;
@@ -3149,11 +3149,11 @@ void FUN_00411950(void)
   return;
 }
 
-// ===== 0x411970  FUN_00411970  (348 байт)
+// ===== 0x411970  AppMetadataXml::onElement  (348 байт)  [medium: src/app/App_main_loop_window.cpp:3152 — Ветви title и appdata; читает атрибуты через виртуальный +0x14]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x00411ab2 */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void __thiscall FUN_00411970(void *this,undefined4 *param_1,int *param_2)
+void __thiscall AppMetadataXml::onElement(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -3203,8 +3203,8 @@ void __thiscall FUN_00411970(void *this,undefined4 *param_1,int *param_2)
   return;
 }
 
-// ===== 0x411ad0  FUN_00411ad0  (17 байт)
-void __cdecl FUN_00411ad0(int param_1)
+// ===== 0x411ad0  App::postQuit  (17 байт)  [high: src/app/App_main_loop_window.cpp:3206 — 0x40f7d0 → 0x41b450 и PostQuitMessage(param_1)]
+void __cdecl App::postQuit(int param_1)
 
 {
   FUN_0041b450();
@@ -3318,7 +3318,7 @@ undefined * Catch_00411c4d(void)
   int unaff_EBP;
   
   *(undefined1 **)(unaff_EBP + -0x28) = &stack0xfffffffc;
-  FUN_0040a920(*(void **)(unaff_EBP + 0x10),*(int **)(unaff_EBP + 8));
+  GameOptions::writeXml(*(void **)(unaff_EBP + 0x10),*(int **)(unaff_EBP + 8));
   return &DAT_411c66;
 }
 
@@ -3453,10 +3453,10 @@ void FUN_00411e3f(void)
   return;
 }
 
-// ===== 0x411e60  FUN_00411e60  (1279 байт)
+// ===== 0x411e60  App::startWithLocalizedConfig  (1279 байт)  [high: src/app/App_main_loop_window.cpp:3456 — Выбирает ger-/esp-/fra- перед game.xml; создаёт приложение через 0x410210]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void FUN_00411e60(undefined4 *param_1)
+void App::startWithLocalizedConfig(undefined4 *param_1)
 
 {
   char cVar1;
@@ -3506,7 +3506,7 @@ void FUN_00411e60(undefined4 *param_1)
   local_18 = DAT_512dfc ^ unaff_retaddr;
   local_14 = &stack0xfffff598;
   local_8 = 1;
-  FUN_0041b3b0(0x85);
+  WindowCompat::setClassIconFromResource(0x85);
   local_1c = (int *)&stack0xfffff590;
   FUN_00413940(local_358,param_1,0x100);
   lVar3 = _strtol(local_358,(char **)0x0,10);
@@ -3661,20 +3661,20 @@ void FUN_00411e60(undefined4 *param_1)
   else if (iVar15 == 3) {
     uVar13 = 3;
   }
-  FUN_0041b1f0(*(undefined1 *)((int)piVar6 + 0x2e));
+  video::setTraceEnabled(*(undefined1 *)((int)piVar6 + 0x2e));
   FUN_004182f0(uVar14);
   FUN_00418330(uVar13);
   iVar2 = piVar6[8];
   local_20 = (int *)0x0;
   local_8._0_1_ = 0xc;
-  iVar9 = FUN_00412e20();
+  iVar9 = Window::getHandle();
   iVar15 = 0;
   if (*(char *)((int)piVar6 + 0x19) != '\0') {
     iVar15 = (uint)(piVar6[7] == 8) * 8 + 6;
   }
   local_38 = 800;
   local_34 = (undefined1 *)0x258;
-  piVar10 = FUN_0041b1b0(&local_1c,iVar9,&local_38,iVar15,local_458,iVar2);
+  piVar10 = video::software::createDirectDraw1ContextSingleWindow(&local_1c,iVar9,&local_38,iVar15,local_458,iVar2);
   local_8._0_1_ = 0xd;
   if ((undefined4 *)*piVar10 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar10)();
@@ -3696,7 +3696,7 @@ void FUN_00411e60(undefined4 *param_1)
   (**(code **)(*piVar10 + 0x2c))();
   local_1c = (int *)&stack0xfffff594;
   local_34 = &stack0xfffff58c;
-  piVar10 = FUN_00410210((int *)&local_1c);
+  piVar10 = App::create((int *)&local_1c);
   local_8 = CONCAT31(local_8._1_3_,0xf);
   if ((undefined4 *)*piVar10 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar10)();
@@ -3753,7 +3753,7 @@ undefined4 Catch_0041235f(void)
     puVar3 = puVar3 + 1;
   }
   DAT_51c0e0 = 1;
-  FUN_00411ad0(2);
+  App::postQuit(2);
   return 0x412341;
 }
 
@@ -3797,7 +3797,7 @@ undefined4 Catch_004123d8(void)
     puVar3 = puVar3 + 1;
   }
   DAT_51c0e0 = 1;
-  FUN_00411ad0(2);
+  App::postQuit(2);
   return 0x412401;
 }
 
@@ -3841,12 +3841,12 @@ undefined4 Catch_00412478(void)
     puVar3 = puVar3 + 1;
   }
   DAT_51c0e0 = 1;
-  FUN_00411ad0(2);
+  App::postQuit(2);
   return 0x4124a1;
 }
 
-// ===== 0x4124f0  FUN_004124f0  (64 байт)
-void FUN_004124f0(void)
+// ===== 0x4124f0  App::guardedFrameTick  (64 байт)  [high: src/app/App_main_loop_window.cpp:3848 — Вызывает 0x410070 внутри блока с ExceptionList и продолжает через 0x41255b]
+void App::guardedFrameTick(void)
 
 {
   void *pvStack_10;
@@ -3856,7 +3856,7 @@ void FUN_004124f0(void)
   puStack_c = &LAB_00497410;
   pvStack_10 = ExceptionList;
   local_8 = 0;
-  FUN_00410070();
+  App::tickFrame();
   FUN_0041255b();
   return;
 }
@@ -3878,7 +3878,7 @@ undefined * Catch_00412530(void)
     puVar3 = puVar3 + 1;
   }
   DAT_51c0e0 = 1;
-  FUN_00411ad0(2);
+  App::postQuit(2);
   return &DAT_412559;
 }
 
@@ -3893,8 +3893,8 @@ void FUN_0041255b(void)
   return;
 }
 
-// ===== 0x412580  FUN_00412580  (112 байт)
-void FUN_00412580(void)
+// ===== 0x412580  Window::copyAnsiTextToClipboard  (112 байт)  [high: src/app/App_main_loop_window.cpp:3896 — Владелец 0x412e20; OpenClipboard и SetClipboardData(1) с копией до нулевого байта]
+void Window::copyAnsiTextToClipboard(void)
 
 {
   char cVar1;
@@ -3912,7 +3912,7 @@ void FUN_00412580(void)
     pcVar2 = pcVar2 + 1;
   } while (cVar1 != '\0');
   pcVar2 = pcVar2 + (1 - (int)(in_EAX + 1));
-  hWndNewOwner = (HWND)FUN_00412e20();
+  hWndNewOwner = (HWND)Window::getHandle();
   BVar3 = OpenClipboard(hWndNewOwner);
   if (BVar3 != 0) {
     EmptyClipboard();
@@ -4078,8 +4078,8 @@ void FUN_004128c0(void)
   return;
 }
 
-// ===== 0x4128e0  FUN_004128e0  (38 байт)
-void __cdecl FUN_004128e0(char *param_1,short *param_2,int param_3)
+// ===== 0x4128e0  Window::widenBytes  (38 байт)  [high: src/app/App_main_loop_window.cpp:4081 — Из 0x412f00: расширяет указанное количество байтов до short с нулевым терминатором]
+void __cdecl Window::widenBytes(char *param_1,short *param_2,int param_3)
 
 {
   for (; param_3 != 0; param_3 = param_3 + -1) {
@@ -4091,8 +4091,8 @@ void __cdecl FUN_004128e0(char *param_1,short *param_2,int param_3)
   return;
 }
 
-// ===== 0x412910  FUN_00412910  (202 байт)
-undefined4 FUN_00412910(void)
+// ===== 0x412910  Window::pumpMessages  (202 байт)  [high: src/app/App_main_loop_window.cpp:4094 — Цикл PeekMessageA/W и DispatchMessageA/W; WM_QUIT обнуляет младший байт результата для 0x4129e0]
+undefined4 Window::pumpMessages(void)
 
 {
   char cVar1;
@@ -4130,15 +4130,15 @@ LAB_004129c3:
   return 1;
 }
 
-// ===== 0x4129e0  FUN_004129e0  (51 байт)
-void FUN_004129e0(void)
+// ===== 0x4129e0  Window::runMessageLoop  (51 байт)  [high: src/app/App_main_loop_window.cpp:4133 — Вызывает 0x412910 до нулевого AL; WaitMessage при нуле вызова +0xc]
+void Window::runMessageLoop(void)
 
 {
   char cVar1;
   undefined4 uVar2;
   int *piVar3;
   
-  uVar2 = FUN_00412910();
+  uVar2 = Window::pumpMessages();
   cVar1 = (char)uVar2;
   while (cVar1 != '\0') {
     piVar3 = (int *)FUN_00419960();
@@ -4146,7 +4146,7 @@ void FUN_004129e0(void)
     if (cVar1 == '\0') {
       WaitMessage();
     }
-    uVar2 = FUN_00412910();
+    uVar2 = Window::pumpMessages();
     cVar1 = (char)uVar2;
   }
   return;
@@ -4165,8 +4165,8 @@ void FUN_00412a20(void)
   return;
 }
 
-// ===== 0x412a30  FUN_00412a30  (145 байт)
-void FUN_00412a30(void)
+// ===== 0x412a30  Window::createHiddenWindow  (145 байт)  [high: src/app/App_main_loop_window.cpp:4168 — CreateWindowExA/W для GW и ShowWindow(0); сохраняет HWND в DAT_513e2c]
+void Window::createHiddenWindow(void)
 
 {
   char cVar1;
@@ -4187,8 +4187,8 @@ void FUN_00412a30(void)
   return;
 }
 
-// ===== 0x412ad0  FUN_00412ad0  (198 байт)
-void __cdecl FUN_00412ad0(int param_1,uint param_2,undefined4 param_3,undefined4 param_4)
+// ===== 0x412ad0  Window::dispatchMouseEvent  (198 байт)  [high: src/app/App_main_loop_window.cpp:4190 — 0x412cb0 → 20 байт события мыши; изменённая кнопка +6 и знаковое старшее слово wParam через слот +0x10]
+void __cdecl Window::dispatchMouseEvent(int param_1,uint param_2,undefined4 param_3,undefined4 param_4)
 
 {
   int *piVar1;
@@ -4245,8 +4245,8 @@ void __cdecl FUN_00412ad0(int param_1,uint param_2,undefined4 param_3,undefined4
   return;
 }
 
-// ===== 0x412be0  FUN_00412be0  (99 байт)
-void __cdecl FUN_00412be0(undefined4 param_1,undefined4 param_2,undefined4 param_3)
+// ===== 0x412be0  Window::dispatchKeyEvent  (99 байт)  [high: src/app/App_main_loop_window.cpp:4248 — 0x412cb0 → сообщения 0x100…0x103 дают виды 0…3 и структуру из трёх слов через слот +0x14]
+void __cdecl Window::dispatchKeyEvent(undefined4 param_1,undefined4 param_2,undefined4 param_3)
 
 {
   int *piVar1;
@@ -4274,8 +4274,8 @@ void __cdecl FUN_00412be0(undefined4 param_1,undefined4 param_2,undefined4 param
   return;
 }
 
-// ===== 0x412c60  FUN_00412c60  (80 байт)
-void __cdecl FUN_00412c60(int param_1,undefined4 param_2,undefined4 param_3)
+// ===== 0x412c60  Window::dispatchWindowEvent  (80 байт)  [high: src/app/App_main_loop_window.cpp:4277 — Из 0x412cb0: тип задаётся для 6 и 0x30f; в ветке 0x112 тип в декомпиле не определён; слот +0x18]
+void __cdecl Window::dispatchWindowEvent(int param_1,undefined4 param_2,undefined4 param_3)
 
 {
   int *piVar1;
@@ -4296,8 +4296,8 @@ void __cdecl FUN_00412c60(int param_1,undefined4 param_2,undefined4 param_3)
   return;
 }
 
-// ===== 0x412cb0  FUN_00412cb0  (336 байт)
-LRESULT FUN_00412cb0(HWND param_1,uint param_2,uint param_3,uint param_4)
+// ===== 0x412cb0  Window::windowProc  (336 байт)  [high: src/app/App_main_loop_window.cpp:4299 — Адрес записан в WNDCLASS по 0x412e60; направляет мышь/клавиши и вызывает DefWindowProcA/W]
+LRESULT Window::windowProc(HWND param_1,uint param_2,uint param_3,uint param_4)
 
 {
   char cVar1;
@@ -4314,7 +4314,7 @@ LRESULT FUN_00412cb0(HWND param_1,uint param_2,uint param_3,uint param_4)
           PostQuitMessage(0);
         }
         else if (param_2 == 6) {
-          FUN_00412c60(6,param_3,param_4);
+          Window::dispatchWindowEvent(6,param_3,param_4);
         }
         else if (param_2 == 0xf) {
           ValidateRect(param_1,(RECT *)0x0);
@@ -4327,7 +4327,7 @@ LRESULT FUN_00412cb0(HWND param_1,uint param_2,uint param_3,uint param_4)
         case 0x101:
         case 0x102:
         case 0x103:
-          FUN_00412be0(param_2,param_3,param_4 & 0xffff);
+          Window::dispatchKeyEvent(param_2,param_3,param_4 & 0xffff);
           break;
         case 0x104:
         case 0x105:
@@ -4342,7 +4342,7 @@ LRESULT FUN_00412cb0(HWND param_1,uint param_2,uint param_3,uint param_4)
       return 0;
     }
 LAB_00412db1:
-    FUN_00412c60(param_2,param_3,param_4);
+    Window::dispatchWindowEvent(param_2,param_3,param_4);
   }
   else {
     if (param_2 < 0x209) {
@@ -4363,7 +4363,7 @@ LAB_00412db1:
       if (param_2 != 0x30f) goto switchD_00412d41_default;
       goto LAB_00412db1;
     }
-    FUN_00412ad0(param_2,param_3,param_4 & 0xffff,param_4 >> 0x10);
+    Window::dispatchMouseEvent(param_2,param_3,param_4 & 0xffff,param_4 >> 0x10);
   }
 switchD_00412d41_default:
   cVar1 = FUN_0041b280();
@@ -4375,8 +4375,8 @@ switchD_00412d41_default:
   return LVar3;
 }
 
-// ===== 0x412e20  FUN_00412e20  (6 байт)
-undefined4 FUN_00412e20(void)
+// ===== 0x412e20  Window::getHandle  (6 байт)  [high: src/app/App_main_loop_window.cpp:4378 — Возвращает DAT_513e2c из 0x412a30; используется как HWND в 0x412580]
+undefined4 Window::getHandle(void)
 
 {
   return DAT_513e2c;
@@ -4389,8 +4389,8 @@ undefined4 FUN_00412e30(void)
   return DAT_513e30;
 }
 
-// ===== 0x412e40  FUN_00412e40  (22 байт)
-void __cdecl FUN_00412e40(undefined4 *param_1)
+// ===== 0x412e40  Window::copyVersionWords  (22 байт)  [high: src/app/App_main_loop_window.cpp:4392 — Два DWORD из DAT_513e20 и DAT_513e24 установлены в 0x412f00; потребитель 0x40ea50]
+void __cdecl Window::copyVersionWords(undefined4 *param_1)
 
 {
   *param_1 = DAT_513e20;
@@ -4398,8 +4398,8 @@ void __cdecl FUN_00412e40(undefined4 *param_1)
   return;
 }
 
-// ===== 0x412e60  FUN_00412e60  (156 байт)
-void FUN_00412e60(void)
+// ===== 0x412e60  Window::registerClass  (156 байт)  [high: src/app/App_main_loop_window.cpp:4401 — RegisterClassA/W класса GW с обработчиком 0x412cb0 и стилем 0x1020]
+void Window::registerClass(void)
 
 {
   char cVar1;
@@ -4416,7 +4416,7 @@ void FUN_00412e60(void)
       pWVar3 = (WNDCLASSW *)&pWVar3->lpfnWndProc;
     }
     local_28.hInstance = DAT_513e30;
-    local_28.lpfnWndProc = FUN_00412cb0;
+    local_28.lpfnWndProc = Window::windowProc;
     local_28.lpszClassName = L"均";
     local_28.style = 0x1020;
     local_28.hCursor = LoadCursorA((HINSTANCE)0x0,(LPCSTR)0x7f00);
@@ -4428,7 +4428,7 @@ void FUN_00412e60(void)
     pWVar3 = (WNDCLASSW *)&pWVar3->lpfnWndProc;
   }
   local_28.hInstance = DAT_513e30;
-  local_28.lpfnWndProc = FUN_00412cb0;
+  local_28.lpfnWndProc = Window::windowProc;
   local_28.lpszClassName = L"GW";
   local_28.style = 0x1020;
   local_28.hCursor = LoadCursorW((HINSTANCE)0x0,(LPCWSTR)0x7f00);
@@ -4436,8 +4436,8 @@ void FUN_00412e60(void)
   return;
 }
 
-// ===== 0x412f00  FUN_00412f00  (360 байт)
-int * __thiscall FUN_00412f00(void *this,HMODULE param_1,int *param_2)
+// ===== 0x412f00  Window::initModuleAndVersion  (360 байт)  [high: src/app/App_main_loop_window.cpp:4439 — Сохраняет HMODULE в DAT_513e30; FindResourceA(1,16) и выделение компонентов версии для 0x412e40]
+int * __thiscall Window::initModuleAndVersion(void *this,HMODULE param_1,int *param_2)
 
 {
   short sVar1;
@@ -4461,7 +4461,7 @@ int * __thiscall FUN_00412f00(void *this,HMODULE param_1,int *param_2)
   iVar3 = (int)piVar2 - ((int)param_2 + 1);
   if (iVar3 != 0) {
     psVar4 = operator_new(iVar3 * 2 + 2);
-    FUN_004128e0((char *)param_2,psVar4,iVar3);
+    Window::widenBytes((char *)param_2,psVar4,iVar3);
     piVar2 = FUN_00413f70((int *)&param_2,psVar4);
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar2)();

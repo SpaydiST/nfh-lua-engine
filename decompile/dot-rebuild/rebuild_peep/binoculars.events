@@ -1,0 +1,18 @@
+# Initial facts from the host, not a preinstalled prank.
+lir/sofa variant lir/sofa
+kit/binoculars present
+kit/binoculars_glue absent
+bin present
+# Woody asks to combine; the host confirms geometry/approach and child action completion.
+kit/binoculars combine bin
+kit/binoculars approach-ready bin
+kit/binoculars action-finished bin
+# Neighbor: initial sofa entry, five sit slots, binoculars approach, glued reaction.
+script step
+script step
+script step
+script step
+script step
+script step
+script step
+script step

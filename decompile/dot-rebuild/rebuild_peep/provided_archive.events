@@ -1,0 +1,25 @@
+# No raw game files embedded. Facts and acknowledgements from a simulated host.
+lir/sofa variant lir/sofa
+kit/binoculars present
+kit/binoculars_glue absent
+fartbag present
+superglue present
+lir/sofa combine fartbag
+lir/sofa approach-ready fartbag
+lir/sofa action-finished fartbag
+kit/binoculars combine superglue
+kit/binoculars approach-ready superglue
+kit/binoculars action-finished superglue
+# Enter sofa and trigger the reaction, then acknowledge its deferred replacement.
+script step
+script step
+lir/sofa variant lir/sofa
+# Enter sofa, five sit slots, binoculars approach, glued reaction.
+script step
+script step
+script step
+script step
+script step
+script step
+script step
+script step
