@@ -3,6 +3,7 @@
 #endif
 #include <windows.h>
 #include <windowsx.h>
+#include <commdlg.h>
 #include <mmsystem.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -32,6 +33,67 @@ using nfh::rebuild::RunSession;
 constexpr wchar_t className[]=L"NFH84-Reconstruction-DevHost";
 namespace ui=nfh::rebuild::ui;
 namespace render=nfh::b84::scene_render;
+// Original WindowContext::configureWindowed (0x428af0) uses 0x80c80000:
+// caption + system menu, without a resize frame or a maximize button.
+constexpr DWORD classicWindowStyle=WS_POPUP|WS_CAPTION|WS_SYSMENU;
+static_assert(classicWindowStyle==0x80c80000u);
+template<class Function> Function optionalUser32(const char* name) noexcept {
+    const auto address=GetProcAddress(GetModuleHandleW(L"user32.dll"),name);
+    Function function{};
+    static_assert(sizeof(function)==sizeof(address));
+    std::memcpy(&function,&address,sizeof(function));
+    return function;
+}
+void makeDpiAware() noexcept {
+    using SetContext=BOOL (WINAPI*)(HANDLE);
+    using SetAware=BOOL (WINAPI*)();
+    if(const auto set=optionalUser32<SetContext>("SetProcessDpiAwarenessContext"))
+        if(set(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4))))return; // Per-monitor V2
+    if(const auto set=optionalUser32<SetAware>("SetProcessDPIAware"))set();
+}
+std::optional<std::filesystem::path> chooseGameData() {
+    // Bootstrap only. The dialog supplies a directory to the normal validated
+    // loader, does not alter CWD, and never enables a save profile.
+    std::wstring path(32768,L'\0');
+    OPENFILENAMEW dialog{};
+    dialog.lStructSize=sizeof(dialog);
+    dialog.lpstrFilter=L"Build 84 data archive (gamedata.bnd)\0gamedata.bnd\0\0";
+    dialog.lpstrTitle=L"Choose gamedata.bnd in Build 84's build\\data folder";
+    dialog.lpstrFile=path.data();
+    dialog.nMaxFile=static_cast<DWORD>(path.size());
+    dialog.Flags=OFN_PATHMUSTEXIST|OFN_FILEMUSTEXIST|OFN_NOCHANGEDIR|OFN_DONTADDTORECENT;
+    if(!GetOpenFileNameW(&dialog))return std::nullopt;
+    path.resize(std::char_traits<wchar_t>::length(path.c_str()));
+    return std::filesystem::path(path).parent_path();
+}
+void placeClassicWindow(HWND hwnd,const RECT* suggested=nullptr,UINT dpi=0) noexcept {
+    using QueryDpi=UINT (WINAPI*)(HWND);
+    using AdjustDpi=BOOL (WINAPI*)(LPRECT,DWORD,BOOL,DWORD,UINT);
+    MONITORINFO info{};
+    info.cbSize=sizeof(info);
+    const auto monitor=suggested?MonitorFromRect(suggested,MONITOR_DEFAULTTONEAREST)
+                               :MonitorFromWindow(hwnd,MONITOR_DEFAULTTOPRIMARY);
+    if(!GetMonitorInfoW(monitor,&info))return;
+    if(!dpi)
+        if(const auto getDpi=optionalUser32<QueryDpi>("GetDpiForWindow"))dpi=getDpi(hwnd);
+    RECT border{};
+    const auto adjust=optionalUser32<AdjustDpi>("AdjustWindowRectExForDpi");
+    if(!(dpi && adjust && adjust(&border,classicWindowStyle,FALSE,0,dpi))){
+        border={};
+        if(!AdjustWindowRectEx(&border,classicWindowStyle,FALSE,0))return;
+    }
+    const auto& work=info.rcWork;
+    const int frameW=border.right-border.left,frameH=border.bottom-border.top;
+    const auto client=ui::fit(work.right-work.left-frameW,work.bottom-work.top-frameH);
+    if(client.right<=client.left || client.bottom<=client.top)return;
+    const LONG w=client.right-client.left+frameW,h=client.bottom-client.top+frameH;
+    const LONG x=suggested?std::clamp(suggested->left,work.left,work.right-w)
+                          :work.left+(work.right-work.left-w)/2;
+    const LONG y=suggested?std::clamp(suggested->top,work.top,work.bottom-h)
+                          :work.top+(work.bottom-work.top-h)/2;
+    SetWindowPos(hwnd,nullptr,x,y,w,h,SWP_NOZORDER|SWP_NOACTIVATE);
+}
+
 // One verified PCM voice. The owning SceneOutput keeps a dedicated jingle
 // slot separate from up to eight effects. Buffers live until WHDR_DONE/reset.
 class WaveVoice {
@@ -438,8 +500,15 @@ void paintScreen(HDC dc,RECT client,View& v){
         FillRect(dc,&client,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         RestoreDC(dc,saved);
     }
-    StretchBlt(dc,area.left,area.top,area.right-area.left,area.bottom-area.top,
-               buffer,0,0,ui::width,ui::height,SRCCOPY);
+    const int outputWidth=area.right-area.left,outputHeight=area.bottom-area.top;
+    if(outputWidth==ui::width && outputHeight==ui::height){
+        BitBlt(dc,area.left,area.top,ui::width,ui::height,buffer,0,0,SRCCOPY);
+    }else{
+        SetStretchBltMode(dc,HALFTONE);
+        SetBrushOrgEx(dc,0,0,nullptr);
+        StretchBlt(dc,area.left,area.top,outputWidth,outputHeight,
+                   buffer,0,0,ui::width,ui::height,SRCCOPY);
+    }
     SelectObject(buffer,old);
     DeleteObject(bitmap);
     DeleteDC(buffer);
@@ -598,6 +667,12 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     auto* v=reinterpret_cast<View*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));
     if(!v)return DefWindowProcW(hwnd,message,key,data);
     switch(message){
+        case WM_DPICHANGED:
+            v->ui.cancelInput();
+            if(GetCapture()==hwnd)ReleaseCapture();
+            placeClassicWindow(hwnd,reinterpret_cast<const RECT*>(data),LOWORD(key));
+            InvalidateRect(hwnd,nullptr,FALSE);
+            return 0;
         case WM_ACTIVATEAPP:
         case WM_SIZE:
             if((message==WM_ACTIVATEAPP && !key) || (message==WM_SIZE && key==SIZE_MINIMIZED)){
@@ -607,8 +682,8 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                     if(inPresentation(*v))v->ui.pause(true);
                     suspend(hwnd,*v);
                 }
-                InvalidateRect(hwnd,nullptr,FALSE);
             }
+            if(message==WM_SIZE || !key)InvalidateRect(hwnd,nullptr,FALSE);
             return 0;
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:paint(hwnd,*v);return 0;
@@ -871,6 +946,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     int argc=0;
     LPWSTR* argv=CommandLineToArgvW(GetCommandLineW(),&argc);
     if(!argv) return 2;
+    makeDpiAware();
     View view;
     const bool pie=argc>1 && std::wstring_view(argv[1])==L"--pie-diagnostic";
     const int first=pie?2:1;
@@ -885,6 +961,19 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
         return 2;
     }
     try {
+        if(argc==1){
+            std::error_code ec;
+            if(!std::filesystem::is_regular_file(view.data/L"gamedata.bnd",ec)){
+                auto chosen=chooseGameData();
+                if(!chosen){
+                    if(!CommDlgExtendedError())return 0;
+                    MessageBoxW(nullptr,L"Could not open the data file chooser. Pass build\\data as the first argument.",
+                                L"NFH84",MB_ICONERROR);
+                    return 2;
+                }
+                view.data=std::move(*chosen);
+            }
+        }
         if(view.rebuiltProfile && !std::filesystem::is_directory(*view.rebuiltProfile)){
             MessageBoxW(nullptr,L"Use an existing, separate directory for the rebuilt profile.",
                         L"NFH84 developer host",MB_ICONERROR);
@@ -923,10 +1012,11 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     cls.lpfnWndProc=WndProc;
     cls.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
     if(!RegisterClassExW(&cls))return 3;
-    HWND hwnd=CreateWindowExW(0,className,L"NFH84 | Rebuilt engine",WS_OVERLAPPEDWINDOW,
-                              CW_USEDEFAULT,CW_USEDEFAULT,980,750,nullptr,nullptr,instance,&view);
+    HWND hwnd=CreateWindowExW(0,className,L"NFH84 | Rebuilt engine",classicWindowStyle,
+                              0,0,ui::width,ui::height,nullptr,nullptr,instance,&view);
     if(!hwnd)return 4;
-    ShowWindow(hwnd,show);
+    placeClassicWindow(hwnd);
+    ShowWindow(hwnd,show==SW_SHOWMAXIMIZED?SW_SHOWNORMAL:show);
     if(!pie)menuMusic(view);
     MSG message{};
     BOOL got=0;

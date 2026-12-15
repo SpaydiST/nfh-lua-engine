@@ -55,7 +55,15 @@ launch of the original executable.
 * The world occupies 800×512 of an 800×600 logical surface. Dialog and
   inventory positions come from the supplied dialog XML. Overlay zones
   take precedence over scene clicks, including the portions protruding
-  above row 512. The display and hit tests use the same letterboxed fit.
+  above row 512. The display and hit tests use the same centered viewport.
+  The original desktop mode requests an 800×600 surface (0x411e60
+  startup path) and a fixed window (0x428af0, style 0x80c80000).
+  The Win32 host now copies that frame at 1:1 physical pixels and keeps
+  the native window style, including on high-DPI displays. If the usable
+  monitor area is physically smaller, both painting and clicking use the
+  same reduced 4:3 viewport. Monitor work-area clamping and the fallback
+  scale are host accommodations, not original behavior. Legacy exclusive
+  fullscreen and display-mode switching are not implemented.
 * The inventory shows session-owned stock. Image keys are resolved from
   each episode's actual inventory definitions. For example, the supplied
   Peep data gives its `egg` key cable art, unlike Mail. Never infer the
@@ -88,8 +96,10 @@ real scene composition, clock stop/resume, item selection, scrolling,
 pointer projection, live pickup and use, the Mail result via additional
 named actions, options draft/apply/cancel, active versus restarted timer
 limits for all three catalog entries, and restart without stale stock. It tests portable labels
-and controls, not Win32 GDI rasterization or hardware input. On Windows,
+and controls, not Win32 GDI rasterization or hardware input. It asserts an identity
+transform for all 480,000 normal pixels, no upscaling up to a 4K monitor
+width, bezel rejection, the HUD boundary, and centered downscaling. On Windows,
 repeat the controls above in the rebuilt executable, including clicks near
-the world / HUD boundary after resizing, transitions during an active
+the world / HUD boundary at normal and high DPI, transitions during an active
 animation, pause/resume audio, exit and result persistence with a separate
 test profile. Keep the original program and saves out of that test.

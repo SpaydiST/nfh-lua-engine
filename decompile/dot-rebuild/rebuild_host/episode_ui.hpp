@@ -32,10 +32,13 @@ struct Box {
         return p.x>=x && p.y>=y && p.x<x+w && p.y<y+h;
     }
 };
+// Build 84 draws 800x600. Keep that physical pixel size whenever there is
+// room; only shrink on smaller work areas, and use one exact 4:3 rectangle
+// for both the presenter and click projection.
 inline DiagnosticViewport fit(int w,int h) noexcept {
-    if(w<=0 || h<=0)return {};
-    const int dx=static_cast<int>(std::min<std::int64_t>(w,std::int64_t{h}*width/height));
-    const int dy=static_cast<int>(std::min<std::int64_t>(h,std::int64_t{w}*height/width));
+    const int units=std::min({width/4,w/4,h/3});
+    if(units<=0)return {};
+    const int dx=units*4,dy=units*3;
     const int x=(w-dx)/2,y=(h-dy)/2;
     return {x,y,x+dx,y+dy,width,height};
 }

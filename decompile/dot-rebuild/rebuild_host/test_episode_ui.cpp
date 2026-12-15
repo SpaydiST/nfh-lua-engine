@@ -19,11 +19,24 @@ bool has(const ui::Frame& f,const std::string& value) {
 }
 void geometry(){
     assert(!ui::fit(0,200).map(0,0));
-    const auto v=ui::fit(1600,900);
-    assert(v.left==200 && v.right==1400 && v.top==0 && v.bottom==900);
-    assert(!v.map(199,0) && !v.map(1400,0) && !v.map(200,900));
-    assert(v.map(1399,899)->x==799 && v.map(1399,899)->y==599);
-    assert(v.map(680,768)->y==512 && v.map(680,767)->y==511);
+    assert(!ui::fit(3,2).map(0,0));
+    const auto native=ui::fit(800,600);
+    assert(native.left==0 && native.top==0 && native.right==800 && native.bottom==600);
+    for(int y=0;y<600;++y)
+        for(int x=0;x<800;++x){
+            const auto mapped=native.map(x,y);
+            assert(mapped && mapped->x==x && mapped->y==y);
+        }
+    for(const auto w:{800,801,980,1200,1600,1920,3840}){
+        const auto v=ui::fit(w,900);
+        assert(v.right-v.left==800 && v.bottom-v.top==600);
+        assert(!v.map(v.left-1,v.top) && !v.map(v.right,v.top) && !v.map(v.left,v.bottom));
+        assert(v.map(v.right-1,v.bottom-1)->x==799 && v.map(v.right-1,v.bottom-1)->y==599);
+        assert(v.map(v.left+320,v.top+512)->y==512 && v.map(v.left+320,v.top+511)->y==511);
+    }
+    const auto small=ui::fit(800,566);
+    assert(small.left==24 && small.right==776 && small.top==1 && small.bottom==565);
+    assert(small.map(400,283)->x==400 && small.map(400,283)->y==300);
     assert(ui::fit(600,1200).map(300,600)->x==400);
     assert(ui::timer(0,3600)=="5:00" && ui::timer(12,3600)=="4:59");
     assert(ui::timer(0,0)=="--:--" && ui::timer(3601,3600)=="0:00");

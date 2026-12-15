@@ -67,7 +67,7 @@ def main():
             with ThreadPoolExecutor(max_workers=a.jobs) as pool:
                 units=list(pool.map(unit,enumerate(src)))
             subprocess.run([tool,'-municode','-mwindows','-s','-static',*units,str(a.zlib.resolve()/'libz.a'),
-                            '-lgdi32','-luser32','-lshell32','-lwinmm','-lole32','-lmfuuid','-lshlwapi','-o',str(output)],check=True)
+                            '-lgdi32','-luser32','-lcomdlg32','-lshell32','-lwinmm','-lole32','-lmfuuid','-lshlwapi','-o',str(output)],check=True)
         data=output.read_bytes()
         pe,=struct.unpack_from('<I',data,0x3c)
         if data[:2]!=b'MZ' or data[pe:pe+6]!=b'PE\x00\x00L\x01' or data[pe+24:pe+26]!=b'\x0b\x01':
