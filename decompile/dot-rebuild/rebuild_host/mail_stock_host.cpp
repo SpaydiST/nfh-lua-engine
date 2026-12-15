@@ -1,4 +1,5 @@
 #include "mail_stock_host.hpp"
+#include "../rebuild_jobs/generic_noise.hpp"
 #include <algorithm>
 
 namespace nfh::rebuild {
@@ -32,9 +33,9 @@ std::unique_ptr<MailStockHost> MailStockHost::bind(const HostSession& session,Li
         if(!records || !records->find("neighbor") || !records->find("neighbor")->active)return {};
         auto host=std::unique_ptr<MailStockHost>(new MailStockHost(std::move(*profile),std::move(*mover),std::move(*records),
             doors,world,std::move(audio),std::move(visuals),campaignScorer));
-        // Profile::bind pins level_mail/trigger.xml. Install the two modeled
-        // nearobj/once rows in XML order (440862 -> 4726c0), not soap/toilet
-        // watches that would consume hits without a proven recipient.
+        if(!b84::rebuild::attachGenericNoiseWatches(world.scripts(),text(arc.read("generic/trigger.xml"))))
+            return {};
+        // Loader reads the generic rules before the five pinned local rows.
         for(const auto kind:localWatches){
             const auto& spec=mail::descriptor(kind);
             world.scripts().watch_target(PeepSceneRecords::toName(spec.behavior),u"neighbor",u"neighbor",

@@ -31,7 +31,16 @@ int main(int argc,char** argv){
     const auto watches=[&](bool mum,bool microwave){
         const auto& scripts=s.scriptQueue();
         assert(scripts.pending().empty());
+        assert(scripts.watches().size()>=6);
         auto it=scripts.watches().begin();
+        assert(it->message==u"alarm" && it->route_actor==u"neighbor" && it->probe_actor==u"neighbor" &&
+               !it->probe_target && it->key==2 && it->flags==0x2004u);
+        for(const auto* pet:{u"dog",u"chili"}){
+            ++it;
+            assert(it->message==u"wakeup" && it->route_actor==pet && it->probe_actor==pet &&
+                   !it->probe_target && it->key==1 && it->flags==0x2001u);
+        }
+        ++it;
         const auto expect=[&](const char16_t* message,const char16_t* target){
             assert(it!=scripts.watches().end() && it->message==message && it->probe_target==target &&
                    it->route_actor==u"neighbor" && it->probe_actor==u"neighbor" &&

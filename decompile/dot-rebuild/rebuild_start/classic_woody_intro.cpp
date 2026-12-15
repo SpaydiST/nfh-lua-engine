@@ -1,4 +1,5 @@
 #include "classic_woody_intro.hpp"
+#include "../rebuild_jobs/walk_room_noise.hpp"
 #include "live_action_duration.hpp"
 #include "../rebuild_motion/speed_assets.hpp"
 
@@ -165,7 +166,7 @@ private:
 class ClassicIntroTravel final : public timed::ActorJob {
 public:
     ClassicIntroTravel(std::shared_ptr<ClassicWoodyIntro::State> s,timed::EntityId id,ClassicIntroHooks hooks)
-        : ActorJob({1,2}),s_(std::move(s)),id_(id),hooks_(std::move(hooks)), walk_{s_->leg.departure.approach} {}
+        : ActorJob({1,2}),s_(std::move(s)),id_(id),hooks_(std::move(hooks)), walk_{s_->leg.departure.approach},noise_(hooks_.scripts) {}
     ~ClassicIntroTravel() override {
         if(!finished_)s_->current.phase=ClassicIntroPhase::failed;
     }
@@ -191,11 +192,15 @@ public:
             const auto receipt=mo::tickWalkStep(s_->walker,walk_,s_->froPath,s_->speeds);
             if(receipt.status!=mo::StepStatus::moving && receipt.status!=mo::StepStatus::arrived)return fail();
             if(receipt.move_animation)timed::play_animation_if_changed(host,id_,name(receipt.move_animation->name),receipt.move_animation->frame);
-            if(receipt.noise && hooks_.froWalkNoise)hooks_.froWalkNoise(id_,prior,*receipt.noise);
+            if(receipt.noise){
+                noise_.publish(from.room,*receipt.noise);
+                if(hooks_.froWalkNoise)hooks_.froWalkNoise(id_,prior,*receipt.noise);
+            }
             current.position=s_->walker.location.position;
             if(receipt.idle_animation)timed::play_animation_if_changed(host,id_,name(receipt.idle_animation->name),receipt.idle_animation->frame);
             current.animation=host.animation(id_);
             if(receipt.status!=mo::StepStatus::arrived)return timed::Step::running;
+            noise_.clear();
         }
         // Native tests departure bit 8. The external reservation may choose
         // a stricter both-free policy; a blocked door never implies arrival.
@@ -225,6 +230,7 @@ private:
     timed::EntityId id_;
     ClassicIntroHooks hooks_;
     mo::WalkStep walk_;
+    WalkRoomNoise noise_;
     std::optional<ClassicDoorLease> lease_;
     bool finished_=false;
 };

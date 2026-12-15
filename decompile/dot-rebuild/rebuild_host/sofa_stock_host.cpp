@@ -499,7 +499,15 @@ bool SofaStockHost::routeBehavior(Id recipient,const jt::Name& message,
     if(!(latchedMicrowave_==dirty))return false;
     const auto actor=scheduled_.lock();
     const auto script=script_.lock();
-    if(!actor || !script || used_)return false;
+    // 448199..4481a8 consumes a message on a paused actor.
+    // 447dd1..447e33 consumes when no +0x14 acceptor remains. Only a
+    // blocked prefix before a live accepting script should defer delivery.
+    if(!actor || actor->jobs.paused() || !actor->jobs.contains(script)){
+        microwave_=Once::spent;
+        latchedMicrowave_.reset();
+        return true;
+    }
+    if(used_)return false;
     auto& q=actor->jobs;
     const auto at=actor_.snapshot();
     if(at.room!="kit" || at.failure!=nm::StockNeighborFailure::none)return false;

@@ -1,5 +1,6 @@
 #include "host_media.hpp"
 #include "../rebuild_sofa/sofa_noise.hpp"
+#include "../rebuild_jobs/walk_room_noise.hpp"
 #include <algorithm>
 #include <cassert>
 #include <filesystem>
@@ -50,6 +51,11 @@ void introAndMedia(const fs::path& data){
             }
             assert(std::any_of(pixels.begin(),pixels.end(),[](auto v){return v!=0x3c;})==gfx);
         }
+        const auto& noise=s.scriptQueue().sorted();
+        if(frame>=3 && frame<22){
+            assert(noise.size()==1 && noise.front().name==u"fro" && noise.front().key==1 &&
+                   noise.front().flags==0x100u);
+        }else assert(noise.empty());
         if(frame==22)assert(!s.classicWoody()->room && s.doorBusy("fro/anc"));
         for(const auto& c:drawn->cues){
             if(!c.pcm)continue;
@@ -164,6 +170,67 @@ void microwave(const fs::path& data){
     std::cout<<"SOFA_MICROWAVE_OK egg -> nearobj -> reaction 297 -> restore 381 -> resumes beer route\n";
 }
 
+// Use the original generic rules with a deliberately artificial loud
+// room source and simulated recipient. This checks delivery, not NPC AI.
+void noiseRoutingFixture(std::string_view xml){
+    struct Gate {
+        bool dogPresent=false;
+        std::optional<GateObject> find_object(const Name& n) const {
+            if(n==u"neighbor")return GateObject{1,1u,0x20u,0};
+            if(n==u"dog" && dogPresent)return GateObject{2,2u,0x20u,0};
+            return {};
+        }
+        std::optional<RoomId> find_room(const Name& n) const {
+            if(n==u"boiler")return 2;
+            if(n==u"hall")return 1;
+            return {};
+        }
+        std::int32_t hotspot_x(const GateObject&,const Name&) const {return 0;}
+    } gate;
+    ScriptQueue q;
+    assert(attachGenericNoiseWatches(q,xml) && !attachGenericNoiseWatches(q,xml));
+    WalkRoomNoise walking(&q);
+    bool busy=true;
+    unsigned alarms=0,wakeups=0;
+    const auto turn=[&]{
+        q.tick_world(gate,[&](const BehaviorRecord& row){
+            if(row.message==u"alarm"){
+                ++alarms;
+                assert(row.route_actor==u"neighbor" && row.probe_target==u"boiler" &&
+                       row.key==2 && (row.flags&~0x200u)==0x2104u);
+                return busy?Delivery::deferred:Delivery::accepted;
+            }
+            assert(row.message==u"wakeup" && row.route_actor==u"dog" && row.probe_target==u"boiler" &&
+                   (row.flags&~0x200u)==0x2101u);
+            ++wakeups;
+            return Delivery::accepted;
+        });
+    };
+    q.insert_sorted({u"missing-room",2,0x100u});
+    turn(); // the room name must resolve, even for the house rule
+    assert(!alarms && !wakeups && q.pending().empty());
+    assert(q.remove_first_by_name(u"missing-room"));
+    q.insert_sorted({u"boiler",2,0x100u});
+    walking.publish("hall",1);
+    walking.publish("hall",1);
+    assert(q.sorted().size()==2);
+    gate.dogPresent=true;
+    turn(); // lower first key blocks alarm; wakeup still reaches its own room
+    assert(!alarms && wakeups==1 && q.pending().empty());
+    walking.clear();
+    turn();
+    assert(alarms==1 && wakeups==2 && q.pending().size()==1);
+    assert(q.remove_first_by_name(u"boiler"));
+    turn(); // busy recipient defers, even after the source goes quiet
+    assert(alarms==2 && wakeups==2 && q.pending().size()==1);
+    busy=false;
+    turn();
+    assert(alarms==3 && wakeups==2 && q.pending().empty());
+    turn();
+    assert(alarms==3 && wakeups==2);
+    std::cout<<"ROOM_NOISE_ROUTING_OK native rules, synthetic sources and recipient, retry after source removal\n";
+}
+
 void sawAndRepair(const fs::path& data){
     Run run(data);
     auto& s=run.scene;
@@ -181,6 +248,7 @@ void sawAndRepair(const fs::path& data){
     ScriptQueue other;
     auto bytes=s.data().levelData().read("generic/trigger.xml");
     std::string source(bytes.begin(),bytes.end());
+    noiseRoutingFixture(source);
     const auto threshold=source.find("noise=\"2\"");
     assert(threshold!=std::string::npos);
     source[threshold+7]='1';
@@ -199,7 +267,11 @@ void sawAndRepair(const fs::path& data){
     run.room("lir");
     assert(s.sceneFrame()==692 && !s.combineNamed("lir/sofa","egg") && s.combineNamed("lir/sofa","saw"));
     run.until(705);
-    assert(scripts.sorted().empty() && s.heldItem("saw")==1 && s.activeSofaObject("lir/sofa")==true);
+    // The approach is still active at 705. At 706 its room key has
+    // been replaced by Use's distinct object key, never both at once.
+    assert(scripts.sorted().size()==1 && scripts.sorted().front().name==u"lir" &&
+           scripts.sorted().front().key==1 && scripts.sorted().front().flags==0x100u &&
+           s.heldItem("saw")==1 && s.activeSofaObject("lir/sofa")==true);
     auto media=HostMedia::bind(s,data);
     assert(media);
     std::vector<std::uint8_t> pixels(1024u*768u*4u);

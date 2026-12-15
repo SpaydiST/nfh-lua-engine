@@ -1,5 +1,6 @@
 #include "run_session.hpp"
 #include "world_pointer.hpp"
+#include "../rebuild_jobs/walk_room_noise.hpp"
 #include "../rebuild_pie/pie_stock.hpp"
 #include "../rebuild_peep/recipe_fingerprint.hpp"
 #include "../rebuild_start/peep_startup.hpp"
@@ -41,9 +42,10 @@ public:
                           jt::Name depart={},jt::Name arrive={},PeepStockHost* stock=nullptr,Presence woody={},AnimationSink animation={},
                           MailStockHost* mailStock=nullptr,SofaStockHost* sofaStock=nullptr,
                           b84::rebuild::ShowcaseCampaign* classicCampaign=nullptr,
-                          ClassicSceneRegistry* pie=nullptr,PieKitchenPrelude* pieStock=nullptr)
+                          ClassicSceneRegistry* pie=nullptr,PieKitchenPrelude* pieStock=nullptr,
+                          const nfh84::config::Layout* layout=nullptr)
         : pose_(pose),doorPoses_(doorPoses),names_{jt::Name{u"woody"},std::move(depart),std::move(arrive)},stock_(stock),
-          woody_(std::move(woody)), animation_(std::move(animation)), mailStock_(mailStock),sofaStock_(sofaStock),classicCampaign_(classicCampaign),pie_(pie),pieStock_(pieStock) {}
+          woody_(std::move(woody)), animation_(std::move(animation)), mailStock_(mailStock),sofaStock_(sofaStock),classicCampaign_(classicCampaign),pie_(pie),pieStock_(pieStock),layout_(layout) {}
 
     jt::Name name(wt::EntityId id) const override {
         return id>=1 && id<=names_.size()?names_[id-1]:stock_?stock_->name(id):mailStock_?mailStock_->name(id):
@@ -98,7 +100,16 @@ public:
         if(mailStock_)return mailStock_->scriptObject(name);
         return sofaStock_?sofaStock_->scriptObject(name):std::nullopt;
     }
-    std::optional<b84::rebuild::RoomId> find_room(const jt::Name&) const override { return std::nullopt; }
+    std::optional<b84::rebuild::RoomId> find_room(const jt::Name& name) const override {
+        if(!layout_ || !name)return std::nullopt;
+        const auto& rooms=layout_->rooms;
+        const auto found=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){
+            return r.name.size()==name->size() &&
+                   std::equal(r.name.begin(),r.name.end(),name->begin());
+        });
+        if(found==rooms.end())return std::nullopt;
+        return static_cast<b84::rebuild::RoomId>(1+(found-rooms.begin()));
+    }
     std::int32_t hotspot_x(const b84::rebuild::GateObject& target,const jt::Name& actor) const override {
         // Mail and Sofa pre-resolve the live neighbor hotspot for nearobj.
         return (mailStock_ || sofaStock_) && actor==u"neighbor" ? target.x : 0;
@@ -122,6 +133,7 @@ private:
     b84::rebuild::ShowcaseCampaign* classicCampaign_;
     ClassicSceneRegistry* pie_;
     PieKitchenPrelude* pieStock_;
+    const nfh84::config::Layout* layout_;
 };
 
 class DoorContinuation final : public jt::ActorJob {
@@ -135,13 +147,22 @@ private:
 
 class WalkJob final : public jt::ActorJob {
 public:
-    WalkJob(ActorLab& actor,std::optional<b84::motion::MotionTick>& receipt,bool approach=false)
-        : ActorJob({1,2}),actor_(actor),receipt_(receipt),firstApproachTick_(approach) {}
+    WalkJob(ActorLab& actor,std::optional<b84::motion::MotionTick>& receipt,
+            b84::rebuild::ScriptQueue& scripts,bool approach=false)
+        : ActorJob({1,2}),actor_(actor),receipt_(receipt),noise_(&scripts),firstApproachTick_(approach) {}
+    void retarget() noexcept { noise_.clear(); }
     jt::Step run(jt::ActorJobQueue&,jt::TimingHost& host) override {
         if(!actor_.target())return jt::Step::complete;
         receipt_=actor_.step();
-        if(receipt_)for(const auto* change:{&receipt_->move_animation,&receipt_->idle_animation})
-            if(*change)host.emit_animation({u"woody",actorName((*change)->name),(*change)->frame});
+        if(receipt_){
+            if(const auto& move=receipt_->move_animation)
+                host.emit_animation({u"woody",actorName(move->name),move->frame});
+            if(receipt_->noise)noise_.publish(actor_.room(),*receipt_->noise);
+            if(const auto& idle=receipt_->idle_animation)
+                host.emit_animation({u"woody",actorName(idle->name),idle->frame});
+        }
+        // Native arrival invokes WalkStep cleanup before any resumed parent.
+        if(!actor_.target())noise_.clear();
         // The native immediate helper runs the first WalkStep inside retained
         // parents; an immediate arrival doesn't drain those parents until the
         // next actor update. Later arrivals do drain in their current update.
@@ -152,6 +173,7 @@ public:
 private:
     ActorLab& actor_;
     std::optional<b84::motion::MotionTick>& receipt_;
+    b84::rebuild::WalkRoomNoise noise_;
     bool firstApproachTick_;
 };
 } // namespace
@@ -488,6 +510,7 @@ bool RunSession::armClassicIntro(){
         return boot::ClassicDoorLease{debugDepartureId,debugArrivalId,std::shared_ptr<void>(this,std::move(release))};
     };
     hooks.eventSfxEnabled=true; // World+0x8b constructor default for a fresh run.
+    hooks.scripts=&walkWorld_.scripts();
     hooks.emit=[this](boot::Signal event,wt::EntityId id){
         if(id!=debugActorId)return;
         if(event==boot::Signal::normal_world_context)startup_context_normal_=true;
@@ -566,7 +589,7 @@ bool RunSession::useNamedHideout(){
         if(!current.entering)hideActor_.reset();
         return jt::Step::complete;
     });
-    auto walk=entering?std::make_shared<WalkJob>(*actor_,lastWalk_,true):nullptr;
+    auto walk=entering?std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true):nullptr;
     if(entering && !actor_->walkToContact(contact))return false;
     hideJob_.emplace(HideJobState{entering,false,{std::nullopt,u"ms",std::nullopt}});
     walker_->jobs.push(std::move(action));
@@ -817,7 +840,7 @@ bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,Flo
         pushThoughtUse(q);
         return jt::Step::running;
     });
-    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
     if(!actor_->walkToContact(ready->contact))return false;
     look_=std::move(ready);
     interactionSneak_=pace==FloorPace::sneak;
@@ -984,7 +1007,7 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPac
             }
             return jt::Step::complete;
         });
-        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
         const auto& from=prepared->leg.departure;
         if(!actor_->walkToContact({from.name,from.room,from.anchor,std::nullopt,from.approach}))return false;
         door_.emplace(std::move(*prepared));
@@ -1156,7 +1179,7 @@ bool RunSession::useNamedArk(){
             }
             return jt::Step::running;
         });
-        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
         if(!actor_->walkToContact(*reach->approach))return false;
         arkJob_.emplace(std::move(job));
         walker_->jobs.push(std::move(continuation));
@@ -1208,7 +1231,7 @@ bool RunSession::useClassicContainer(std::string_view target){
         classicBoxes_.at(b.object).pose=current.poses[1];
         return jt::Step::complete;
     });
-    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
     if(!actor_->walkToContact(contact))return false;
     classicBox_.emplace(ClassicBoxState{record->second,{std::nullopt,record->second.pose,std::nullopt},{}});
     walker_->jobs.push(std::move(continuation));
@@ -1345,7 +1368,7 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
         append(TraceKind::combine_committed,product);
         return jt::Step::complete;
     });
-    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
     if(!actor_->walkToContact(contact))return false;
     classicInstall_=ClassicInstallState{contact,action,{},false};
     walker_->jobs.push(std::move(continuation));
@@ -1474,7 +1497,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
             append(TraceKind::combine_committed,point);
             return jt::Step::complete;
         });
-        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,true);
+        auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
         if(!actor_->walkToContact(*reach->approach))return false;
         combineJob_.emplace(std::move(job));
         walker_->jobs.push(std::move(continuation));
@@ -1484,9 +1507,12 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
     } catch(const std::exception&) { return false; }
 }
 void RunSession::queueWalkJob(){
-    if(walker_ && walker_->jobs.size()==0) {
-        walker_->jobs.push(std::make_shared<WalkJob>(*actor_,lastWalk_));
-    }
+    if(!walker_)return;
+    if(walker_->jobs.size()==0)
+        walker_->jobs.push(std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts()));
+    else if(auto* leaf=dynamic_cast<WalkJob*>(walker_->jobs.head().get()))
+        leaf->retarget(); // caller already replaced the old WalkStep input
+
 }
 std::optional<b84::motion::MotionTick> RunSession::advanceWalkOnce() {
     if(!walker_||walker_->jobs.size()==0)return std::nullopt;
@@ -1539,7 +1565,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             if(actor_ && actor_->actor())return Actor{actor_->room(),hideActor_?hideActor_->flags:0};
             return std::nullopt;
         },[this](const auto& packet){captureAnimation(packet);},mailStock_.get(),sofaStock_.get(),classicCampaign_?&*classicCampaign_:nullptr,
-          pieRecords_?&*pieRecords_:nullptr,pieStock_.get());
+          pieRecords_?&*pieRecords_:nullptr,pieStock_.get(),&host_.active()->layout);
     if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
         hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
     // 43f93c / 440392 / 440667 all pass the release bit to 472dc0.

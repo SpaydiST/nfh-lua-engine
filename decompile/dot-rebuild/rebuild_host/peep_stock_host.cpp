@@ -1,4 +1,5 @@
 #include "peep_stock_host.hpp"
+#include "../rebuild_jobs/generic_noise.hpp"
 #include <exception>
 
 namespace nfh::rebuild {
@@ -60,6 +61,8 @@ std::unique_ptr<PeepStockHost> PeepStockHost::bind(const HostSession& session,Li
             host->terminal_=b84::rebuild::PeepTerminal::begin(world,*level,timeLimitEnabled);
             if(!host->terminal_)return {};
         }
+        if(!b84::rebuild::attachGenericNoiseWatches(world.scripts(),text(archive.read("generic/trigger.xml"))))
+            return {};
         return host;
     } catch(const std::exception&) { return {}; }
 }

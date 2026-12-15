@@ -77,6 +77,9 @@ void floorSneak(const std::filesystem::path& data){
     assert(right({530,407})==Result::walk);
     assert((s.actor()->target()==nfh::b84::routing::Point{530,420}));
     assert(live().mode==Pace::normal); // not before first job tick
+    const auto& queue=s.scriptQueue();
+    assert(queue.watches().size()==3 && queue.watches().front().message==u"alarm");
+    assert(queue.sorted().empty());
     const auto clip=[&](const char* name){
         auto update=media->synchronize(scene_media::Alpha::straight);
         assert(update && *update);
@@ -108,10 +111,24 @@ void floorSneak(const std::filesystem::path& data){
     step=s.advanceScene();
     assert(step && step->noise==1 && live().location.position.x==432);
     clip("mg1");
-    assert(right({280,420})==Result::walk);
+    assert(queue.sorted().size()==1 && queue.sorted().front().name==u"room3" &&
+           queue.sorted().front().key==1 && queue.sorted().front().flags==0x100u);
     step=s.advanceScene();
-    assert(step && !step->noise && live().mode==Pace::sneak);
+    assert(step && !step->noise && queue.sorted().size()==1 && queue.pending().empty());
+    assert(right({280,420})==Result::walk);
+    assert(queue.sorted().empty()); // old noise removed before next script tick
+    step=s.advanceScene();
+    assert(step && !step->noise && live().mode==Pace::sneak && queue.sorted().empty());
+    assert(s.clickWalk({530,420},FloorPace::walk));
+    step=s.advanceScene();
+    assert(step && step->noise && !queue.sorted().empty());
+    drain(s);
+    assert(queue.sorted().empty()); // arrival cleanup
+    assert(s.clickWalk({280,420},FloorPace::walk));
+    step=s.advanceScene();
+    assert(step && step->noise && !queue.sorted().empty());
     assert(s.openStage("level_peep")==OpenStage::opened);
+    assert(queue.sorted().empty() && queue.watches().size()==3);
     assert(right({530,420})==Result::unavailable);
     tick(s,33);
     assert(live().mode==Pace::normal && !s.actor()->target());

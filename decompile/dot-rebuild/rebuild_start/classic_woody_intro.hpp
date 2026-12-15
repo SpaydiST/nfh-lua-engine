@@ -5,6 +5,7 @@
 #include "../rebuild_bnd/bnd.hpp"
 #include "../rebuild_motion/interaction_reach.hpp"
 
+namespace nfh::b84::rebuild { class ScriptQueue; }
 namespace nfh::b84::rebuild::startup {
 
 enum class ClassicIntroPhase { placed, route_queued, approaching, waiting_for_door, roomless,
@@ -28,9 +29,9 @@ struct ClassicIntroHooks {
     // Resolved World+0x8b: true is the original live-world default. Unknown
     // or false does not grant audio. Event emission is not playback proof.
     std::optional<bool> eventSfxEnabled;
-    // 0x47cb50 publishes the first positive walk noise with radius 0x100;
-    // this reports the level input without manufacturing triggers.
+    // Optional raw receipt for diagnostics; the stock host also attaches its queue.
     std::function<void(timed::EntityId,routing::Point,std::int32_t)> froWalkNoise;
+    ScriptQueue* scripts=nullptr;
 };
 
 class ClassicIntroJob;
