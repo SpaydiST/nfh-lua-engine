@@ -148,7 +148,40 @@ public:
     }
 };
 using PcmOutput=nfh::b84::audio::SceneOutput<WaveVoice>;
+// The logical canvas does not vary with DPI or window size. Keep its GDI
+// surface across paints instead of creating a bitmap and DC on every pan.
+class PresentationBuffer {
+    HDC dc_{};
+    HBITMAP image_{};
+    HGDIOBJ original_{};
+    void* bits_{};
+public:
+    PresentationBuffer()=default;
+    PresentationBuffer(const PresentationBuffer&)=delete;
+    PresentationBuffer& operator=(const PresentationBuffer&)=delete;
+    ~PresentationBuffer(){
+        if(original_ && original_!=HGDI_ERROR)SelectObject(dc_,original_);
+        if(image_)DeleteObject(image_);
+        if(dc_)DeleteDC(dc_);
+    }
+    HDC copyFrom(HDC destination,const std::vector<std::uint8_t>& pixels){
+        if(!dc_){
+            BITMAPINFO dib{};
+            dib.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+            dib.bmiHeader.biWidth=ui::width;dib.bmiHeader.biHeight=-ui::height;
+            dib.bmiHeader.biPlanes=1;dib.bmiHeader.biBitCount=32;dib.bmiHeader.biCompression=BI_RGB;
+            dc_=CreateCompatibleDC(destination);
+            if(dc_)image_=CreateDIBSection(destination,&dib,DIB_RGB_COLORS,&bits_,nullptr,0);
+            if(image_ && bits_)original_=SelectObject(dc_,image_);
+        }
+        if(!original_ || original_==HGDI_ERROR)throw std::runtime_error("Cannot create GUI back buffer");
+        GdiFlush(); // Complete pending label/blit work before changing DIB bits.
+        std::memcpy(bits_,pixels.data(),pixels.size());
+        return dc_;
+    }
+};
 struct View {
+    PresentationBuffer presentation;
     std::unique_ptr<RunSession> session;
     std::unique_ptr<nfh::rebuild::SceneAssets> art;
     nfh::rebuild::cursor::Win32Set cursors;
@@ -175,7 +208,9 @@ struct View {
     nfh::b84::audio::EventAudio audioEvents;
     nfh::b84::audio::BackgroundMusic music;
     std::optional<nfh::rebuild::GraphicsCadence> graphicsCadence;
-    DWORD theaterStart{};
+    std::optional<nfh::rebuild::GraphicsCadence> uiCadence;
+    std::uint32_t theaterStart{};
+    bool playbackSynced=false;
     PcmOutput audio;
 };
 std::wstring wide(const std::string& s) {
@@ -231,7 +266,7 @@ void advanceWorldMusic(View& v) {
     if(const auto msg=nfh::rebuild::worldMusicTick(v.worldMusic,*v.session))
         (void)v.music.request(*msg,v.media->soundSource().get(),1u);
 }
-void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u) {
+void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,bool cameraOnly=false) {
     v.scenePixels=false;
     if(!v.media || !v.media->boundTo(*v.session))return;
     if(advance)drainSceneEvents(v);
@@ -250,7 +285,11 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u) {
             });
         v.camera.advance(elapsedMs);
     }
-    if(const auto ready=v.media->synchronize(render::Alpha::straight);!ready || !*ready)return;
+    if(!cameraOnly || !v.playbackSynced){
+        const auto ready=v.media->synchronize(render::Alpha::straight);
+        v.playbackSynced=ready && bool(*ready);
+        if(!v.playbackSynced)return;
+    }
     v.bgra.assign(std::size_t{View::canvasWidth}*View::canvasHeight*4,24);
     const render::PlaybackDraw pass{advance,v.camera.adjustment(),
         {View::canvasWidth,View::canvasHeight},{v.bgra.data(),v.bgra.size(),0,View::canvasWidth*4},
@@ -269,6 +308,7 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u) {
 void bindLiveMedia(View& v) {
     v.audio.stop();
     v.media.reset();
+    v.playbackSynced=false;
     v.bgra.clear();
     v.scenePixels=false;
     v.decodedCues=0;
@@ -372,9 +412,8 @@ bool run(HWND,View& v) {
     syncAudioMode(v);
     return true;
 }
-constexpr UINT_PTR episodeTimer=3;
-void disarmEpisodeGate(HWND hwnd,View& v) {
-    KillTimer(hwnd,episodeTimer);
+void disarmEpisodeGate(HWND,View& v) {
+    v.uiCadence.reset();
     (void)v.session->acknowledgeEpisodeIntro(v.session->sceneSerial());
     v.ui.change(ui::Page::play);
 }
@@ -383,7 +422,7 @@ void stepEpisodeIntro(HWND hwnd,View& v,bool skip) {
     auto& clock=v.ui.intro;
     const auto serial=v.session->sceneSerial();
     if(clock.serial!=serial)return;
-    const auto now=GetTickCount();
+    const auto now=presentationClockMs();
     if(v.ui.page==ui::Page::loading){
         if(!clock.readyToPresent(now))return;
         // E:43b238. Do not call refreshLiveMedia(advance=true): only the
@@ -392,7 +431,7 @@ void stepEpisodeIntro(HWND hwnd,View& v,bool skip) {
             if(v.media)drainSceneEvents(v);
             advanceWorldMusic(v);
         }
-        clock.present(GetTickCount());
+        clock.present(presentationClockMs());
         v.ui.change(ui::Page::episodeIntro);
     }else{
         if(v.session->pollEpisodeIntro(serial,now))advanceWorldMusic(v);
@@ -440,11 +479,11 @@ void openEpisode(HWND hwnd,View& v,std::string id) {
                 if(v.media->hasSoundArchive())v.notice.clear();
                 v.worldMusic={}; // first World tick requests a paused bed
                 if(v.session->episodeIntroPending()){
-                    v.ui.intro.loaded(v.session->sceneSerial(),GetTickCount());
+                    v.ui.intro.loaded(v.session->sceneSerial(),presentationClockMs());
                     showLoader(hwnd,v);
                     if(!inPresentation(v))return;
-                    if(SetTimer(hwnd,episodeTimer,16,nullptr))return;
-                    disarmEpisodeGate(hwnd,v); // timer allocation failure must not deadlock gameplay
+                    v.uiCadence.emplace(presentationClockMs());
+                    return;
                 }
                 run(hwnd,v);
             }
@@ -459,11 +498,10 @@ void openEpisode(HWND hwnd,View& v,std::string id) {
     v.ui.change(ui::Page::selection);
     menuMusic(v);
 }
-constexpr UINT_PTR theaterTimer=4;
-void startTheater(HWND hwnd,View& v,ui::Page page){
+void startTheater(HWND,View& v,ui::Page page){
     v.ui.change(page);
-    v.theaterStart=GetTickCount();
-    if(!SetTimer(hwnd,theaterTimer,20,nullptr))v.ui.change(ui::Page::title);
+    v.theaterStart=presentationClockMs();
+    v.uiCadence.emplace(v.theaterStart);
 }
 void transition(HWND hwnd,View& v,const ui::Target& input) {
     using ui::Command;
@@ -491,7 +529,7 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
     case Command::credits:case Command::episodes:case Command::home: {
         const auto old=v.ui.page;
         if(!v.ui.navigate(target.command))break;
-        if(old==Page::credits || old==Page::splash)KillTimer(hwnd,theaterTimer);
+        if(old==Page::credits || old==Page::splash)v.uiCadence.reset();
         if(v.ui.page==Page::credits)startTheater(hwnd,v,Page::credits);
         v.notice.clear();
         if(old==Page::pause || old==Page::result){
@@ -549,12 +587,34 @@ void pumpGameplay(HWND hwnd,View& v) {
         if(!v.scenePixels)loadPreview(v);
         InvalidateRect(hwnd,nullptr,FALSE);
     }else if(elapsed!=0 && v.camera.advance(elapsed)){
-        refreshLiveMedia(v,false);
+        refreshLiveMedia(v,false,0,true);
         InvalidateRect(hwnd,nullptr,FALSE);
     }
     // A finished hardware jingle must not keep the backing track paused.
     if(!v.session->terminalReport())syncAudioMode(v);
     checkTerminal(hwnd,v);
+}
+// Presentation uses wall time independently from world/sprite logic and
+// from WM_TIMER coalescing. A late frame samples the current menu pose.
+bool uiClockRunning(HWND hwnd,const View& v) noexcept {
+    return v.uiCadence && IsWindow(hwnd) && !IsIconic(hwnd) && inPresentation(v) &&
+        (v.ui.page==ui::Page::credits || v.ui.page==ui::Page::splash ||
+         (v.ui.introducing() && GetActiveWindow()==hwnd));
+}
+void pumpUiAnimation(HWND hwnd,View& v){
+    if(!uiClockRunning(hwnd,v))return;
+    const auto now=presentationClockMs();
+    if(!v.uiCadence->poll(now))return;
+    if(v.ui.introducing()){
+        stepEpisodeIntro(hwnd,v,false);
+    }else{
+        v.ui.menuMs=now-v.theaterStart;
+        if(v.ui.page==ui::Page::splash && v.ui.menuMs>=4500){
+            v.ui.menuMs=4500;
+            v.uiCadence.reset();
+        }
+        InvalidateRect(hwnd,nullptr,FALSE);
+    }
 }
 class GameplayWait {
     HANDLE timer_=nullptr;
@@ -607,6 +667,46 @@ void label(HDC dc,const ui::Label& l) {
         DT_SINGLELINE|DT_VCENTER|(l.align==ui::Label::center?DT_CENTER:l.align==ui::Label::right?DT_RIGHT:DT_LEFT);
     const auto family=l.family.empty()?std::wstring{L"Segoe UI"}:wide(l.family);
     const bool bold=l.family.empty()?l.size>=17:l.bold;
+    if(l.fitCell && !text.empty()){
+        // Measure the selected face (including fallback) at the same size
+        // used to paint it. A negative em-height and DT_END_ELLIPSIS can
+        // clip the 17px option row even when DT_CALCRECT appears to fit.
+        const auto count=static_cast<int>(text.size());
+        for(const auto* face:{family.c_str(),L"Segoe UI"}){
+            for(int cell=std::min(l.size,b.h-2);cell>=10;--cell){
+                const auto f=CreateFontW(cell,0,0,0,bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
+                    DEFAULT_CHARSET,OUT_TT_ONLY_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face);
+                if(!f)break;
+                const auto previous=SelectObject(dc,f);
+                if(!previous || previous==HGDI_ERROR){DeleteObject(f);break;}
+                TEXTMETRICW tm{};
+                SIZE extent{};
+                ABC first{},last{};
+                const bool measured=GetTextMetricsW(dc,&tm) &&
+                    GetTextExtentPoint32W(dc,text.c_str(),count,&extent);
+                GetCharABCWidthsW(dc,text.front(),text.front(),&first);
+                GetCharABCWidthsW(dc,text.back(),text.back(),&last);
+                const auto at=measured?l.cellOrigin(extent.cx,std::max(tm.tmHeight,extent.cy),
+                    std::max(0,-first.abcA),std::max(0,-last.abcC)):std::nullopt;
+                if(at){
+                    // The upper-right corner of the original TV has bright
+                    // glare; a one-pixel dark edge keeps green strokes legible.
+                    if(l.rgb){
+                        const auto color=SetTextColor(dc,RGB(12,21,8));
+                        for(const auto d:{ui::Point{-1,0},ui::Point{1,0},ui::Point{0,-1},ui::Point{0,1}})
+                            ExtTextOutW(dc,at->x+d.x,at->y+d.y,ETO_CLIPPED,&rect,text.c_str(),count,nullptr);
+                        SetTextColor(dc,color);
+                    }
+                    ExtTextOutW(dc,at->x,at->y,ETO_CLIPPED,&rect,text.c_str(),count,nullptr);
+                }
+                SelectObject(dc,previous);
+                DeleteObject(f);
+                if(at)return;
+            }
+        }
+        // An oversized custom translation still goes through the host's
+        // general fallback; never silently drop a control caption.
+    }
     for(int size=l.size;size>=10;--size){
         const auto font=CreateFontW(-size,0,0,0,bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,family.c_str());
@@ -628,21 +728,7 @@ void paintScreen(HDC dc,RECT client,View& v){
     const auto area=presentationArea(client,v);
     if(area.right<=area.left||area.bottom<=area.top)return;
     const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),snapshot(v),v.bgra);
-    BITMAPINFO dib{};
-    dib.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-    dib.bmiHeader.biWidth=ui::width;dib.bmiHeader.biHeight=-ui::height;
-    dib.bmiHeader.biPlanes=1;dib.bmiHeader.biBitCount=32;dib.bmiHeader.biCompression=BI_RGB;
-    const auto buffer=CreateCompatibleDC(dc);
-    if(!buffer)throw std::runtime_error("Cannot create GUI DC");
-    void* bits=nullptr;
-    const auto bitmap=CreateDIBSection(dc,&dib,DIB_RGB_COLORS,&bits,nullptr,0);
-    if(!bitmap||!bits){
-        if(bitmap)DeleteObject(bitmap);
-        DeleteDC(buffer);
-        throw std::runtime_error("Cannot create GUI back buffer");
-    }
-    const auto old=SelectObject(buffer,bitmap);
-    std::memcpy(bits,frame.pixels.data(),frame.pixels.size());
+    const auto buffer=v.presentation.copyFrom(dc,frame.pixels);
     SetBkMode(buffer,TRANSPARENT);
     if(frame.modal){
         const auto& b=*frame.modal;
@@ -680,9 +766,6 @@ void paintScreen(HDC dc,RECT client,View& v){
         StretchBlt(dc,area.left,area.top,outputWidth,outputHeight,
                    buffer,0,0,ui::width,ui::height,SRCCOPY);
     }
-    SelectObject(buffer,old);
-    DeleteObject(bitmap);
-    DeleteDC(buffer);
 }
 std::optional<ui::Point> screenPoint(HWND hwnd,LPARAM data){
     RECT rect{};
@@ -877,16 +960,6 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     auto* v=reinterpret_cast<View*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));
     if(!v)return DefWindowProcW(hwnd,message,key,data);
     if(message==WM_SETCURSOR && LOWORD(data)==HTCLIENT && updateGameCursor(hwnd,*v))return TRUE;
-    if(message==WM_TIMER && key==theaterTimer){
-        if(!inPresentation(*v) || (v->ui.page!=ui::Page::splash && v->ui.page!=ui::Page::credits))
-            KillTimer(hwnd,theaterTimer);
-        else if(!IsIconic(hwnd)){
-            v->ui.menuMs=GetTickCount()-v->theaterStart;
-            if(v->ui.page==ui::Page::splash && v->ui.menuMs>=4500)KillTimer(hwnd,theaterTimer);
-            InvalidateRect(hwnd,nullptr,FALSE);
-        }
-        return 0;
-    }
     if(inPresentation(*v) && (v->ui.page==ui::Page::splash || v->ui.page==ui::Page::credits)){
         const bool keyboard=message==WM_KEYDOWN;
         const unsigned changed=message==WM_LBUTTONDOWN || message==WM_LBUTTONUP || message==WM_LBUTTONDBLCLK?1u:
@@ -897,10 +970,6 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 transition(hwnd,*v,{ui::Command::home});
             return 0;
         }
-    }
-    if(message==WM_TIMER && key==episodeTimer){
-        if(!IsIconic(hwnd) && GetActiveWindow()==hwnd)stepEpisodeIntro(hwnd,*v,false);
-        return 0;
     }
     if(inPresentation(*v) && v->ui.introducing()){
         // Consume the release or key here. In particular Escape must not
@@ -1345,12 +1414,17 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
                 }
             }
         }
+        pumpUiAnimation(hwnd,view);
         pumpGameplay(hwnd,view);
+        // Present even when a long input queue would defer WM_PAINT.
+        if(IsWindow(hwnd) && !IsIconic(hwnd))UpdateWindow(hwnd);
         DWORD delay=INFINITE;
         if(gameplayClockRunning(hwnd,view)){
             const auto now=presentationClockMs();
             delay=std::min(view.graphicsCadence->pending_ms(now),view.session->pendingWalkMs(now));
         }
+        if(uiClockRunning(hwnd,view))
+            delay=std::min<DWORD>(delay,view.uiCadence->pending_ms(presentationClockMs()));
         if(!wait.wait(delay))return 5;
     }
 }

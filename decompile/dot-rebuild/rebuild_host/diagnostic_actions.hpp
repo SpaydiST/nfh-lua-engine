@@ -44,16 +44,22 @@ inline std::string diagnosticInventory(const RunSession& s) {
 }
 
 struct DiagnosticActionQuery {
-    static std::vector<DiagnosticAction> collect(const RunSession& s,std::string_view candidateRoom={}) {
+    // A door preview is a read-only preflight in a candidate room. It
+    // never grants a submit() row while the actor queue has the pair open.
+    static std::vector<DiagnosticAction> collect(const RunSession& s,std::string_view candidateRoom={},
+                                                 bool doorPreview=false) {
         namespace cc=nfh84::classic_container;
         using Kind=DiagnosticActionKind;
         using Phase=b84::motion::HidePhase;
         std::vector<DiagnosticAction> actions;
         const auto* room=s.data().observedRoom();
         const auto* actor=s.actor();
-        if(!room || !actor || !actor->actor() || room->name!=actor->room() || actor->target() ||
-           !s.walker_ || s.walker_->jobs.size()!=0 || s.startupPending() || s.terminalReport() ||
-           s.hideCommandPending() || (!s.stock_ && !s.mailStock_ && !s.sofaStock_ && !s.isPieDiagnostic()))return actions;
+        if(!room || !s.walker_ || s.startupPending() || s.terminalReport() || s.hideCommandPending() ||
+           (!s.stock_ && !s.mailStock_ && !s.sofaStock_ && !s.isPieDiagnostic()))return actions;
+        if(doorPreview){
+            if(!s.door_ || candidateRoom.empty() || !s.door_->post.actor())return actions;
+        }else if(!actor || !actor->actor() || room->name!=actor->room() || actor->target() ||
+                 s.walker_->jobs.size()!=0)return actions;
         if(!candidateRoom.empty()){
             // Remote preflight only. Never change which room the host
             // observes; dispatch will independently re-resolve on arrival.
@@ -79,7 +85,7 @@ struct DiagnosticActionQuery {
             if(wardrobe && s.hideActor_)add(Kind::leave,s.hideBinding_->approach().object,"Leave wardrobe");
             return actions;
         }
-        if(s.commandPending())return actions;
+        if(!doorPreview && s.commandPending())return actions;
 
         // Test actual room membership, not the name prefix: Peep's
         // kit/binoculars, for example, is physically in room1.

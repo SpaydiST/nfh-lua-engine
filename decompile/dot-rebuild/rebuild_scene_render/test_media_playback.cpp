@@ -225,6 +225,73 @@ static void limits(const bnd::Archive& archive) {
     CHECK(pass.frames[0].format==nfh::b84::tga::Error::pixel_limit && pass.frames[0].resource==ResourceState::limited);
 }
 
+static void persistentTextures(const bnd::Archive& archive,const bnd::Archive& other) {
+    auto front=actor(),back=table();
+    auto beside=back;beside.anchor->x+=1;
+    MediaPlayback p(fixture_catalog(),{"sfx/cue.wav"});
+    p.cacheTexturesFrom(&archive,1,1);
+    CHECK(p.update({front,beside},{{"front","actor","loop",0},{"back","table","ms",0}}));
+    Canvas canvas;
+    auto pass=p.render(canvas.pass(true),&archive,&archive);
+    // Capacity 1: the table member is evicted before compose. It must still
+    // be valid during the draw; the adjacent red pixel must survive.
+    CHECK(pass && pass.cues.size()==2 && canvas.pixel(1,1)==green && canvas.pixel(2,1)==red);
+    auto stats=p.textureCacheStats();
+    CHECK(stats.members==1 && stats.pixels==1 && stats.hits==0);
+    CHECK(p.update({front},{}));
+    canvas.reset();
+    pass=p.render(canvas.pass(false),&archive,&archive);
+    CHECK(pass && pass.cues.empty() && canvas.pixel(1,1)==green && !pass.frames[0].progressed);
+    CHECK(p.textureCacheStats().hits==1);
+    // A cached source cannot be served via a different or absent archive.
+    canvas.reset();
+    pass=p.render(canvas.pass(false),nullptr,nullptr);
+    CHECK(pass && pass.frames[0].media==MediaError::archive_unavailable && canvas.pixel(1,1)==background);
+    CHECK(p.render(canvas.pass(false),&other).frames[0].media==MediaError::none);
+    CHECK(p.textureCacheStats().hits==1);
+    p.cacheTexturesFrom(&other,2,2);
+    CHECK(!p.textureCacheStats().members && !p.textureCacheStats().hits);
+    CHECK(p.render(canvas.pass(false),&other).frames[0].queued);
+    CHECK(p.textureCacheStats().members==1 && !p.textureCacheStats().hits);
+    CHECK(p.render(canvas.pass(false),&other).frames[0].queued && p.textureCacheStats().hits==1);
+    p.cacheTexturesFrom(nullptr);
+    CHECK(!p.textureCacheStats().members && !p.textureCacheStats().hits);
+
+    PlaybackLimits cap;
+    cap.max_decoded_pixels=2;
+    MediaPlayback capped(fixture_catalog(),{},cap);
+    capped.cacheTexturesFrom(&archive,2,2);
+    CHECK(capped.update({front},{{"front","actor","loop",1}}));
+    canvas.reset();
+    pass=capped.render(canvas.pass(true),&archive);
+    CHECK((pass && pass.frames[0].queued && canvas.pixel(1,1)==std::array<std::uint8_t,4>{75,85,95,128}));
+    // Render the same decoded data with another placement alpha at no cost
+    // to the cache: cached bytes do not bake opacity or position.
+    front.alpha=Alpha::opaque;
+    CHECK(capped.update({front},{}));
+    canvas.reset();
+    pass=capped.render(canvas.pass(false),&archive);
+    CHECK((pass && pass.frames[0].queued && canvas.pixel(1,1)==std::array<std::uint8_t,4>{60,80,100,255}));
+    CHECK(capped.textureCacheStats().hits==1);
+    MediaPlayback budget(fixture_catalog(),{},cap);
+    budget.cacheTexturesFrom(&archive,3,2);
+    CHECK(budget.update({front},{{"front","actor","loop",1}}));
+    CHECK(budget.render(canvas.pass(true),&archive).frames[0].queued);
+    CHECK(budget.update({front,back},{{"back","table","ms",0}}));
+    // Prime the back before the front is reactivated, then sample B.
+    // Cold and warm obey the same limits.
+    CHECK(budget.render(canvas.pass(true),&archive).frames[1].queued);
+    CHECK(budget.update({front,back},{{"front","actor","loop",1}}));
+    canvas.reset();
+    pass=budget.render(canvas.pass(true),&archive);
+    CHECK(pass && pass.frames[1].queued && !pass.frames[0].queued &&
+          pass.frames[0].resource==ResourceState::limited &&
+          pass.frames[0].media==MediaError::unsupported_payload &&
+          pass.frames[0].format==nfh::b84::tga::Error::pixel_limit);
+    CHECK(canvas.pixel(1,1)==red && budget.textureCacheStats().hits>=2);
+    std::puts("TEXTURE_CACHE_OK cap, eviction safety, source and alpha isolation, warm budget, frozen playback");
+}
+
 static void real(const bnd::Archive& archive) {
     const auto read=[&](const char* path) {
         const auto bytes=archive.read(path);return std::string(bytes.begin(),bytes.end());
@@ -300,6 +367,7 @@ int main(int argc,char** argv) {
     cachedBackdrop(archive);
     synthetic(archive,bnd::Archive::open(argv[2]));
     limits(archive);
+    persistentTextures(archive,bnd::Archive::open(argv[2]));
     if (argc==4) real(bnd::Archive::open(argv[3]));
     std::puts("Playback batch, camera/viewport, native order, journal/cadence, alpha, media/limits and phase diagnostics OK.");
 }

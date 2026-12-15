@@ -1,5 +1,5 @@
 #include "run_session.hpp"
-#include "diagnostic_actions.hpp"
+#include "world_pointer.hpp"
 #include "../rebuild_pie/pie_stock.hpp"
 #include "../rebuild_peep/recipe_fingerprint.hpp"
 #include "../rebuild_start/peep_startup.hpp"
@@ -318,6 +318,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     if(result!=OpenStage::opened)return result;
     ++sceneSerial_;
     pointerRoute_.reset();
+    doorPointer_.reset();
     pendingIntro_=gate==IntroGate::waitForPresentation;
     interactionSneak_=false;
     introPacer_.reset();
@@ -697,8 +698,12 @@ std::optional<RunSession::DoorState> RunSession::validatedDoor(std::string_view 
        !walker_ || walker_->jobs.size()!=0 || (peepRecipeSet()!=nfh84::peep::RecipeSet::providedArchive &&
         (!classicIntro_ || classicIntro_->snapshot().phase!=b84::rebuild::startup::ClassicIntroPhase::complete)))
         return std::nullopt;
+    return prepareDoor(*room,departure,roomRoute);
+}
+std::optional<RunSession::DoorState> RunSession::prepareDoor(const nfh84::config::Room& room,
+                                                            std::string_view departure,bool roomRoute) const{
     const nfh84::config::Edge* link=nullptr;
-    for(const auto& edge:room->edges)if(edge.doorIn==departure){
+    for(const auto& edge:room.edges)if(edge.doorIn==departure){
         if(link)return std::nullopt;
         link=&edge;
     }
@@ -707,7 +712,7 @@ std::optional<RunSession::DoorState> RunSession::validatedDoor(std::string_view 
         const auto& archive=host_.levelData();
         const auto& layout=host_.active()->layout;
         const auto defs=nfh84::assets::parseObjectsXml(bytesText(archive.read(host_.activeId()+"/objects.xml")));
-        const auto found=b84::motion::resolveAuthoredDoorGeometry(layout,defs,room->name,link->target,"woody");
+        const auto found=b84::motion::resolveAuthoredDoorGeometry(layout,defs,room.name,link->target,"woody");
         if(!found.leg || found.leg->departure.name!=departure || found.leg->arrival.name!=link->doorOut)return std::nullopt;
         const auto* enterDef=defs.object(departure);
         const auto* leaveDef=defs.object(link->doorOut);
@@ -762,6 +767,7 @@ bool RunSession::scheduleDoor(std::string_view departure,bool roomRoute,FloorPac
             if(door_->poses[0]!=actorName(door_->post.actor()->animation))return jt::Step::complete;
             if(host_.inspectRoom(door_->leg.arrival.room)) {
                 actor_=std::move(door_->post);
+                door_->committed=true;
                 append(TraceKind::door_committed,actor_->actor()->location.position);
             }
             return jt::Step::complete;
@@ -1193,6 +1199,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             // GameOverAnimMsg is consumed at the next input drain. The
             // old actor continuations must not commit inventory or score.
             captureAudio(std::nullopt,terminalReport()->notice.musicCue);
+            doorPointer_.reset();
             door_.reset();arkJob_.reset();classicBox_.reset();combineJob_.reset();
             classicInstall_.reset();hideJob_.reset();
         }
@@ -1251,15 +1258,38 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         }
         if(!caught_ && !report->notice.musicCue.empty())captureAudio(std::nullopt,report->notice.musicCue);
     }
-    if(door_ && walker_->jobs.size()==0)door_.reset();
+    const bool doorFinished=door_ && walker_->jobs.size()==0;
+    const bool doorCommitted=doorFinished && door_->committed;
+    if(doorFinished)door_.reset();
     if(arkJob_ && walker_->jobs.size()==0)arkJob_.reset();
     if(classicBox_ && walker_->jobs.size()==0)classicBox_.reset();
     if(combineJob_ && walker_->jobs.size()==0)combineJob_.reset();
     if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
     if(startup_pending_ && walker_->jobs.size()==0) finishVerifiedIntro();
-    if(terminalReport())pointerRoute_.reset();
-    else if(pointerRoute_ && !door_){
+    if(terminalReport()){
+        pointerRoute_.reset();
+        doorPointer_.reset();
+    }else if(doorFinished && doorPointer_){
+        auto click=std::move(*doorPointer_);
+        doorPointer_.reset();
+        if(doorCommitted){
+            auto previous=std::move(pointerRoute_);
+            pointerRoute_.reset();
+            const bool wasSneaking=interactionSneak_;
+            interactionSneak_=false;
+            if(WorldPointer::afterDoor(*this,click)){
+                // Keep a continuous right-to-right move, but let a plain
+                // floor step own and cancel its pace after this boundary.
+                if(wasSneaking && click.pace==FloorPace::sneak && walker_->jobs.size()!=0)
+                    actor_->interactionSneak(true);
+            }else{
+                pointerRoute_=std::move(previous);
+                interactionSneak_=wasSneaking && pointerRoute_.has_value();
+            }
+        }
+    }
+    if(!terminalReport() && pointerRoute_ && !door_){
         // GoToPos retains its movement mode while traversing its room
         // list. This host rebuilds Woody at each door, so copy the mode
         // onto the replacement actor before this frame's music poll.

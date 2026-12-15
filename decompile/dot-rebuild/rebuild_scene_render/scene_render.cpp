@@ -13,6 +13,7 @@ constexpr auto size_max = std::numeric_limits<std::size_t>::max();
 struct Footprint {
     const std::uint8_t* first;
     const std::uint8_t* last;
+    std::size_t step;
 };
 
 struct Visible {
@@ -40,10 +41,10 @@ std::optional<Footprint> footprint(Extent e, raster::WriteRows r) noexcept {
     const auto delta = n*static_cast<std::size_t>(step);
     if (r.pitch < 0) {
         if (delta > r.first) return std::nullopt;
-        return Footprint{r.data+(r.first-delta),r.data+(r.first+row_bytes)};
+        return Footprint{r.data+(r.first-delta),r.data+(r.first+row_bytes),static_cast<std::size_t>(step)};
     }
     if (delta > r.size-r.first-row_bytes) return std::nullopt;
-    return Footprint{r.data+r.first,r.data+(r.first+delta+row_bytes)};
+    return Footprint{r.data+r.first,r.data+(r.first+delta+row_bytes),static_cast<std::size_t>(step)};
 }
 
 bool overlaps(Footprint a, Footprint b) noexcept {
@@ -79,6 +80,37 @@ const std::uint8_t* source_row(const Sprite& s, PointI pos,
 std::uint8_t premultiply(std::uint8_t c, std::uint8_t a) noexcept {
     return static_cast<std::uint8_t>((unsigned{c}*a+127u)/255u);
 }
+void paint_opaque_row(const std::uint8_t* in,std::uint8_t* out,std::size_t bytes) noexcept {
+    for (std::size_t x=0;x<bytes;x+=4) {
+        out[x]=in[x+2];
+        out[x+1]=in[x+1];
+        out[x+2]=in[x];
+        out[x+3]=255;
+    }
+}
+
+template<bool Straight>
+void paint_alpha_row(const std::uint8_t* in,std::uint8_t* out,std::size_t bytes) noexcept {
+    for (std::size_t x=0;x<bytes;x+=4) {
+        const auto a=in[x+3];
+        // Exactly the same packed words as blend_native_80386. With alpha
+        // 0 the RGB contribution is 0 but X is still overwritten; 255
+        // removes all destination contribution. House and most GUI pixels
+        // take these paths without multiplication or a full-frame scratch.
+        if (a == 255) {
+            out[x]=in[x+2];
+            out[x+1]=in[x+1];
+            out[x+2]=in[x];
+        } else if (a != 0) {
+            const unsigned inv=256u-a;
+            for (unsigned c=0;c<3;++c) {
+                const auto src=Straight?premultiply(in[x+2-c],a):in[x+2-c];
+                out[x+c]=static_cast<std::uint8_t>(src+((inv*out[x+c])>>8));
+            }
+        }
+        out[x+3]=a;
+    }
+}
 } // namespace
 
 Error compose(const std::vector<Sprite>& sprites, const std::vector<Draw>& draws,
@@ -93,8 +125,7 @@ Error compose(const std::vector<Sprite>& sprites, const std::vector<Draw>& draws
     viewport=intersect(viewport,{0,0,target.width,target.height});
 
     std::vector<Visible> plan;
-    std::vector<std::uint8_t> scratch;
-    std::size_t sum = 0, largest = 0;
+    std::size_t sum = 0;
     try {
         plan.reserve(draws.size());
         for (const Draw& draw : draws) {
@@ -107,17 +138,15 @@ Error compose(const std::vector<Sprite>& sprites, const std::vector<Draw>& draws
                 s.alpha != Alpha::premultiplied) return Error::bad_alpha;
             const auto area = visible(draw,s.extent,viewport);
             if (!area) continue;
-            if (overlaps(*to,{s.rgba,s.rgba+*n*4u})) return Error::aliasing;
+            if (overlaps(*to,{s.rgba,s.rgba+*n*4u,0})) return Error::aliasing;
             const auto w = static_cast<std::size_t>(area->right-area->left);
             const auto h = static_cast<std::size_t>(area->bottom-area->top);
             const auto pixel_count = w*h; // Visible area is bounded by the validated target.
             if (pixel_count > limits.max_visible_pixels-sum ||
                 w > std::numeric_limits<std::ptrdiff_t>::max()/4u) return Error::limit;
             sum += pixel_count;
-            largest=std::max(largest,pixel_count);
             plan.push_back(Visible{&draw,*area});
         }
-        scratch.resize(largest*4u);
     } catch (const std::bad_alloc&) {
         return Error::allocation;
     } catch (const std::length_error&) {
@@ -141,26 +170,19 @@ Error compose(const std::vector<Sprite>& sprites, const std::vector<Draw>& draws
         for (const auto& p : plan) {
             if (static_cast<unsigned>(p.draw->bucket) != bucket) continue;
             const auto& s = sprites[p.draw->sprite];
-            const Extent tile{p.rect.right-p.rect.left,p.rect.bottom-p.rect.top};
-            auto* out = scratch.data();
+            const auto row_bytes=static_cast<std::size_t>(p.rect.right-p.rect.left)*4u;
+            const auto column=static_cast<std::size_t>(p.rect.left)*4u;
             for (auto y=p.rect.top;y<p.rect.bottom;++y) {
-                auto* in = source_row(s,p.draw->position,p.rect.left,y);
-                for (auto x=p.rect.left;x<p.rect.right;++x,in+=4,out+=4) {
-                    const auto a = s.alpha == Alpha::opaque ? std::uint8_t{0xff} : in[3];
-                    const bool mul = s.alpha == Alpha::straight;
-                    out[0] = mul ? premultiply(in[2],a) : in[2];
-                    out[1] = mul ? premultiply(in[1],a) : in[1];
-                    out[2] = mul ? premultiply(in[0],a) : in[0];
-                    out[3] = a;
-                }
+                const auto* in = source_row(s,p.draw->position,p.rect.left,y);
+                const auto dy=static_cast<std::size_t>(y)*to->step;
+                auto* out=target_rows.data+(target_rows.pitch<0?target_rows.first-dy:target_rows.first+dy)+column;
+                if (s.alpha==Alpha::opaque)
+                    paint_opaque_row(in,out,row_bytes);
+                else if (s.alpha==Alpha::straight)
+                    paint_alpha_row<true>(in,out,row_bytes);
+                else
+                    paint_alpha_row<false>(in,out,row_bytes);
             }
-            const auto pitch=static_cast<std::ptrdiff_t>(tile.width)*4;
-            const raster::ReadRows view{scratch.data(),scratch.size(),0,pitch};
-            const PointI origin{p.rect.left,p.rect.top};
-            const auto ok = s.alpha == Alpha::opaque
-                ? raster::paint_opaque_xrgb(tile,origin,p.rect,view,target,target_rows)
-                : raster::paint_alpha_native_80386(tile,origin,p.rect,view,target,target_rows);
-            if (!ok) return Error::raster;
         }
     }
     return Error::none;

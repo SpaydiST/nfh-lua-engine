@@ -28,7 +28,10 @@ bool matches(const PlaybackSubject& left,const PlaybackSubject& right) noexcept 
 }
 struct TextureResult {
     ResourceState status = ResourceState::limited;
-    SceneTexture media{{},MediaError::none};
+    MediaError media = MediaError::none;
+    tga::Error format = tga::Error::none;
+    // A pass can still sample a texture just evicted by a later sprite.
+    std::shared_ptr<const tga::Image> pixels;
 };
 struct CueResult {
     ResourceState status = ResourceState::limited;
@@ -41,6 +44,34 @@ PlaybackPass failed(Error error) {return {error,{},{}};}
 MediaPlayback::MediaPlayback(SceneDrawCatalog catalog,
             nfh84::assets::ArchiveNames sounds,PlaybackLimits limits)
     :catalog_(std::move(catalog)),sounds_(std::move(sounds)),limits_(limits) {}
+
+void MediaPlayback::cacheTexturesFrom(const bnd::Archive* mounted,std::size_t maxPixels,
+                                      std::size_t maxMembers) noexcept {
+    cachedTextures_.clear();
+    cachedPixels_=textureHits_=textureClock_=0;
+    mountedGraphics_=maxPixels && maxMembers?mounted:nullptr;
+    maxTexturePixels_=maxPixels;
+    maxTextureMembers_=maxMembers;
+}
+
+void MediaPlayback::rememberTexture(const std::string& member,
+                                 const std::shared_ptr<const tga::Image>& pixels) noexcept {
+    const auto size=pixels->rgba.size()/4u;
+    if (size>maxTexturePixels_) return;
+    try {
+        while (!cachedTextures_.empty() &&
+               (cachedTextures_.size()>=maxTextureMembers_ || cachedPixels_>maxTexturePixels_-size)) {
+            const auto prior=std::min_element(cachedTextures_.begin(),cachedTextures_.end(),
+                [](const auto& a,const auto& b){return a.second.used<b.second.used;});
+            cachedPixels_-=prior->second.pixels->rgba.size()/4u;
+            cachedTextures_.erase(prior);
+        }
+        if (cachedTextures_.try_emplace(member,CachedTexture{pixels,++textureClock_}).second)
+            cachedPixels_+=size;
+    } catch (const std::bad_alloc&) {
+        // Cache insertion is optional; the current pass owns its texture.
+    } catch (const std::length_error&) {}
+}
 
 PlaybackUpdate MediaPlayback::update(std::vector<PlaybackSubject> snapshot,
                                   const std::vector<PlaybackActivation>& journal) {
@@ -178,25 +209,48 @@ PlaybackPass MediaPlayback::render(const PlaybackDraw& request,
             if (p==textures.end() && textures.size()<limits_.max_unique_textures) {
                 TextureResult loaded;
                 if (remaining_pixels || !graphics) {
-                    auto options=limits_.texture;
-                    options.max_pixels=std::min(options.max_pixels,remaining_pixels);
-                    loaded.media=load_world_texture(*plan.value,graphics,*live.alpha,options);
-                    loaded.status=ResourceState::attempted;
-                    if (loaded.media.texture) remaining_pixels-=loaded.media.texture->pixels.rgba.size()/4;
-                    if (loaded.media.format_error==tga::Error::pixel_limit) loaded.status=ResourceState::limited;
+                    const bool cache=graphics && graphics==mountedGraphics_;
+                    const auto hit=cache?cachedTextures_.find(out.member):cachedTextures_.end();
+                    if (hit!=cachedTextures_.end()) {
+                        ++textureHits_;
+                        hit->second.used=++textureClock_;
+                        const auto size=hit->second.pixels->rgba.size()/4u;
+                        if (size<=remaining_pixels) {
+                            loaded.pixels=hit->second.pixels;
+                            loaded.status=ResourceState::attempted;
+                        } else {
+                            loaded.media=MediaError::unsupported_payload;
+                            loaded.format=tga::Error::pixel_limit;
+                        }
+                    } else {
+                        auto options=limits_.texture;
+                        options.max_pixels=std::min(options.max_pixels,remaining_pixels);
+                        auto decoded=load_world_texture(*plan.value,graphics,*live.alpha,options);
+                        loaded.status=decoded.format_error==tga::Error::pixel_limit?
+                                      ResourceState::limited:ResourceState::attempted;
+                        loaded.media=decoded.error;
+                        loaded.format=decoded.format_error;
+                        if (decoded.texture) {
+                            loaded.pixels=std::make_shared<const tga::Image>(std::move(decoded.texture->pixels));
+                            if (cache) rememberTexture(out.member,loaded.pixels);
+                        }
+                    }
+                    // Warm hits still consume the same per-pass resource
+                    // budget as a decode; never paint more content on a hit.
+                    if (loaded.pixels) remaining_pixels-=loaded.pixels->rgba.size()/4u;
                 }
                 p=textures.emplace(out.member,std::move(loaded)).first;
             }
             if (p==textures.end()) {out.resource=ResourceState::limited;continue;}
             const auto& texture=p->second;
             out.resource=texture.status;
-            out.media=texture.media.error;
-            out.format=texture.media.format_error;
-            if (!texture.media.texture) continue;
-            auto sprite=texture.media.texture->sprite();
-            sprite.alpha=*live.alpha; // Pixel decode is shared, never the object's blending policy.
+            out.media=texture.media;
+            out.format=texture.format;
+            if (!texture.pixels) continue;
+            const auto& image=*texture.pixels;
+            // Decoded bytes alone are shared, never alpha, clip or positioning.
             draws.push_back({sprites.size(),static_cast<Bucket>(*live.layer),*out.origin,live.clip});
-            sprites.push_back(sprite);
+            sprites.push_back({{image.width,image.height},image.rgba.data(),image.rgba.size(),*live.alpha});
             out.queued=true;
         }
         const auto status=compose(sprites,draws,request.target,request.target_rows,request.viewport,limits_.compose);

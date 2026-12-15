@@ -40,6 +40,7 @@ std::unique_ptr<HostMedia> HostMedia::bind(const RunSession& run,const std::file
                 if(def.kind==nfh84::assets::DefKind::door)host->doors_.insert(key);
         }
         host->graphics_=bnd::open_media(bnd::MediaRole::graphics,data,graphicsOverride);
+        host->playback_.cacheTexturesFrom(host->graphics_.get());
         host->sound_=bnd::open_media(bnd::MediaRole::sound,data,soundOverride);
         host->bindHouse(run.data().active()->layout);
         return host;
@@ -171,8 +172,8 @@ HostMedia::WorldTarget HostMedia::pickObject(Point point,const Room* restrictRoo
 HostMedia::WorldTarget HostMedia::worldPointerTarget(Point world,bool hasHeld) const {
     using Status=WorldTarget::Status;
     const auto* stage=run_.data().active();
-    const auto* actor=run_.actor();
-    if(!boundTo(run_) || !stage || !actor || !actor->actor() || run_.startupPending() ||
+    const auto actorRoom=run_.worldPointerRoom();
+    if(!boundTo(run_) || !stage || actorRoom.empty() || run_.startupPending() ||
        run_.terminalReport() || run_.episodeIntroPending())return {};
     if(world.x<0 || world.y<0 || world.x>=stage->layout.size.x || world.y>=stage->layout.size.y)
         return {Status::none};
@@ -181,7 +182,7 @@ HostMedia::WorldTarget HostMedia::worldPointerTarget(Point world,bool hasHeld) c
     // 4070a2..40719a: a remote door does not dispatch its use without
     // an item. Keep its parent room even if another region lies below it.
     if(hit.status==Status::object &&
-       (hit.room==actor->room() || hasHeld || !doors_.count(hit.object)))return hit;
+       (hit.room==actorRoom || hasHeld || !doors_.count(hit.object)))return hit;
     for(const auto& room:stage->layout.rooms){
         const auto local=roomLocalPoint(room,world);
         if(!local)continue;
@@ -194,7 +195,7 @@ HostMedia::WorldTarget HostMedia::worldPointerTarget(Point world,bool hasHeld) c
             out.status=Status::floor;
             if(region->hotspot)out.hotspot={region->hotspot->x,region->hotspot->y};
         }else if(hasHeld)out.status=Status::illegal;
-        else if(out.room!=actor->room())out.status=Status::roomGoto;
+        else if(out.room!=actorRoom)out.status=Status::roomGoto;
         return out;
     }
     return {Status::none};

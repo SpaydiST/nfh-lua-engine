@@ -121,6 +121,16 @@ public:
     // an item; composition failure commits neither cursors nor cue events.
     // Caller owns background initialization and both exact archive roles.
     const SceneDrawCatalog& catalog() const noexcept {return catalog_;}
+
+    // Opt in only for one immutable, scene-mounted archive whose contents
+    // and identity the caller keeps stable until unmounted. Other sources
+    // passed solely to render use the per-pass decoder, never these bytes.
+    void cacheTexturesFrom(const bnd::Archive* mounted,std::size_t maxPixels=6u*1024u*1024u,
+                           std::size_t maxMembers=256) noexcept;
+    struct TextureCacheStats {std::size_t members=0,pixels=0,hits=0;};
+    TextureCacheStats textureCacheStats() const noexcept {
+        return {cachedTextures_.size(),cachedPixels_,textureHits_};
+    }
     PlaybackPass render(const PlaybackDraw&, const bnd::Archive* graphics = nullptr,
                         const bnd::Archive* sound = nullptr,
                         std::optional<PlaybackBackdrop> backdrop = std::nullopt);
@@ -134,6 +144,16 @@ private:
     PlaybackLimits limits_;
     std::vector<Entry> entries_;
     std::map<std::string,std::size_t,std::less<>> indices_;
+
+    struct CachedTexture {
+        std::shared_ptr<const tga::Image> pixels;
+        std::uint64_t used;
+    };
+    void rememberTexture(const std::string&,const std::shared_ptr<const tga::Image>&) noexcept;
+    std::map<std::string,CachedTexture,std::less<>> cachedTextures_;
+    const bnd::Archive* mountedGraphics_=nullptr; // never dereferenced outside render
+    std::size_t maxTexturePixels_=0,maxTextureMembers_=0,cachedPixels_=0,textureHits_=0;
+    std::uint64_t textureClock_=0;
 };
 
 } // namespace nfh::b84::scene_render

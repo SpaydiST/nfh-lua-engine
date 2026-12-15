@@ -56,7 +56,7 @@ def main():
                         copy.parent.mkdir(parents=True,exist_ok=True)
                         shutil.copy2(file,copy)
             tool=str(a.cxx.absolute())
-            flags=['-std=c++17','-Wall','-Wextra','-Wpedantic','-Werror',
+            flags=['-std=c++17','-O2','-Wall','-Wextra','-Wpedantic','-Werror',
                    f'-I{a.zlib.resolve()}',f'-ffile-prefix-map={snapshot}=.',
                    '-municode']
             def unit(item):

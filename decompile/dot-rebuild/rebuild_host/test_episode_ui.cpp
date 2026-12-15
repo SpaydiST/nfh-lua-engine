@@ -349,6 +349,28 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     const auto originalPixels=original.pixels;
     assert(has(original,"Time Limit") && has(original,"Overall Volume"));
     assert(has(original,"OK") && has(original,"Cancel"));
+    // Real XML rectangles plus the same overhang/height checks used by GDI.
+    const auto row=[&](const std::string& value)->const ui::Label& {
+        const auto it=std::find_if(original.labels.begin(),original.labels.end(),
+                                   [&](const auto& l){return l.text==value;});
+        assert(it!=original.labels.end());return *it;
+    };
+    for(const auto* name:{"Time Limit","Overall Volume","Cancel","OK"}){
+        const auto& line=row(name);
+        assert(line.fitCell && line.size==14 && !line.bold && line.family=="A.C.M.E. Secret Agent");
+        const auto& b=line.bounds;
+        assert(b.x>=0 && b.y>=0 && b.x+b.w<=800 && b.y+b.h<=600);
+        const auto point=line.cellOrigin(b.w-6,14,2,2);
+        assert(point && point->x==b.x+3 && point->y>=b.y+1 && point->y+14<b.y+b.h);
+        assert(!line.cellOrigin(b.w-5,14,2,2) && !line.cellOrigin(45,b.h,0,0));
+    }
+    const auto& limit=row("Time Limit");
+    assert(limit.bounds.x==320 && limit.bounds.y==388 && limit.bounds.h==17 && limit.bounds.w==221);
+    assert(limit.align==ui::Label::left && limit.cellOrigin(120,15,0,0)->y==389);
+    assert(!limit.cellOrigin(120,16,0,0));
+    assert(row("Overall Volume").bounds.x==410 && row("Overall Volume").bounds.y==249);
+    assert(row("Cancel").bounds.w==137 && row("OK").bounds.h==24);
+    std::cout<<"UI_TEXT_CELLS_OK authored option fonts, button sizes, ink overhang, 17px row\n";
     assert(!has(original,"High Sound Quality") && !has(original,"Music Volume"));
     assert(original.hit({295,388}).command==Command::none);
     assert(original.hit({296,388}).command==Command::toggleTime);
@@ -436,6 +458,32 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
         assert(ui::snapshot(u,s,"").items.empty());
         assert(!s.sceneFrame() && ui::snapshot(u,s,"").time==(u.startedWithLimit?"5:00":"--:--"));
     };
+    // Approach the Neighbor, finish the real caught animation, then use
+    // the same terminal snapshot/render path as Win32. The 550x400 result
+    // panel ends at y=470; the lower HUD must be identical and noninteractive.
+    open("level_mail");
+    for(unsigned i=0;i<100 && s.startupPending();++i)s.advanceScene();
+    assert(s.edgeWalk(false));
+    for(unsigned i=0;i<2000 && !s.terminalReport();++i)s.advanceScene();
+    assert(s.terminalReport() && !s.resultReady() && ui::snapshot(u,s,"").outcome.empty());
+    for(unsigned i=0;i<600 && !s.resultReady();++i)s.advanceScene();
+    assert(s.resultReady() && s.terminalReport()->notice.mode==nfh84::rules::Mode::caught);
+    scene();
+    const auto beforeResult=paint().pixels;
+    const auto frozenFrame=s.sceneFrame();
+    u.change(Page::result);
+    const auto ended=ui::snapshot(u,s,"");
+    assert(ended.outcome=="failed" && ended.bindings==s.bindings() && ended.items==diagnosticItems(s));
+    assert(ended.time==ui::timer(s.sceneTimers().elapsed,s.sceneTimers().limit) && ended.time!="--:--");
+    const auto& failed=paint();
+    assert(has(failed,"FAILED!") && has(failed,ended.time));
+    assert(failed.pixels!=beforeResult && std::equal(beforeResult.begin()+470*ui::width*4,
+        beforeResult.end(),failed.pixels.begin()+470*ui::width*4));
+    for(const auto pos:{ui::Point{30,560},ui::Point{164,555},ui::Point{764,500},ui::Point{80,250}})
+        assert(failed.hit(pos).command==Command::none);
+    assert(failed.hit({355,395}).command==Command::restart && failed.hit({487,398}).command==Command::episodes);
+    assert(s.sceneFrame()==frozenFrame);
+    std::cout<<"UI_FAILED_HUD_OK actual caught, preserved HUD, blocked pointer and live result buttons\n";
     // Pan between rooms without moving the client pointer. Hover must be
     // resolved against the current frame and must not queue movement.
     open("level_peep");
@@ -701,7 +749,10 @@ int main(int argc,char** argv){
     assert(state.gate({Command::home},run.stage,1).command==Command::none && state.confirmation);
     assert(state.gate({Command::confirmNo},run.stage,1).command==Command::none && state.page==Page::pause);
     assert(state.resume());
+    const auto occupied=paint().pixels;
     state.change(Page::result);run.outcome="timeover";const auto& end=paint();
+    assert(std::equal(occupied.begin()+470*ui::width*4,occupied.end(),end.pixels.begin()+470*ui::width*4));
+    assert(has(end,"3:53") && end.hit({165,540}).command==Command::none);
     assert(has(end,"TIME'S UP!") && has(end,"42") && end.hit({764,500}).command==Command::none);
     assert(end.hit({355,395}).command==Command::restart && end.hit({487,398}).command==Command::episodes);
     bool rejected=false;

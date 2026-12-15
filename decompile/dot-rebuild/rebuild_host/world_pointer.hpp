@@ -8,10 +8,11 @@ struct WorldPointer {
     using Status=Hit::Status;
     using Result=DiagnosticPointerResult;
     using Point=b84::routing::Point;
+    using Deferred=RunSession::DoorPointer;
 
     // 475940 (point) / 475a40 (room). Compute one ordered list of rooms
     // using the live 0x20 flags, not proximity, room names or a guessed BFS.
-    static std::vector<std::string> path(const RunSession& s,const Hit& hit){
+    static std::vector<std::string> path(const RunSession& s,const Hit& hit,const ActorLab& actor){
         namespace rt=b84::routing;
         const auto& layout=s.data().active()->layout;
         const auto raw=s.data().levelData().read(s.data().activeId()+"/objects.xml");
@@ -50,11 +51,11 @@ struct WorldPointer {
                edge.cost>std::uint32_t{(std::numeric_limits<std::int32_t>::max)()})continue;
             graph.addLink(*from,{*to,*dep,*arr,static_cast<std::int32_t>(edge.cost)});
         }
-        const auto walk=b84::motion::planWalk(graph,*s.actor_->actor(),{*goal,point});
+        const auto walk=b84::motion::planWalk(graph,*actor.actor(),{*goal,point});
         if(walk.status!=rt::RouteStatus::found || walk.rooms.size()<2)return {};
         std::vector<std::string> rooms;
         for(const auto id:walk.rooms)rooms.push_back(graph.room(id).name);
-        if(rooms.front()!=s.actor_->room() || rooms.back()!=hit.room)return {};
+        if(rooms.front()!=actor.room() || rooms.back()!=hit.room)return {};
         for(std::size_t i=1;i<rooms.size();++i){
             const auto leg=b84::motion::resolveAuthoredDoorGeometry(layout,defs,rooms[i-1],rooms[i],"woody");
             if(!leg.leg)return {};
@@ -72,7 +73,7 @@ struct WorldPointer {
         if(hit.status==Status::object && !row)return rejected;
         if(hit.status!=Status::object && !item.empty())return rejected;
         RunSession::PointerRoute route;
-        try {route.rooms=path(s,hit);}catch(const std::exception&){return rejected;}
+        try {route.rooms=path(s,hit,*s.actor_);}catch(const std::exception&){return rejected;}
         if(route.rooms.empty())return rejected;
         route.pace=pace;
         if(hit.status==Status::floor)route.floor=Point{hit.local.x,0};
@@ -86,36 +87,94 @@ struct WorldPointer {
         return row?DiagnosticPointerDispatch{Result::action,row->label}:
                    DiagnosticPointerDispatch{Result::walk,{}};
     }
+    // Build a value-only request from a release that already passed the
+    // normal world picker. Active time, inventory, and leases are unchanged.
+    static DiagnosticPointerDispatch defer(RunSession& s,const Hit& hit,
+                                             std::string_view item,FloorPace pace){
+        const DiagnosticPointerDispatch rejected{Result::no_action,{}};
+        if(!s.door_ || !s.liveDoors_ || !s.door_->post.actor() ||
+           s.hidePhase()!=b84::motion::HidePhase::free ||
+           (pace==FloorPace::sneak && !s.door_->post.canSneak()) ||
+           (!item.empty() && s.heldItem(item)<=0))return rejected;
+        const auto& post=s.door_->post;
+        const bool sameRoom=hit.room==post.room();
+        const auto kind=hit.status==Status::object?Deferred::Kind::object:
+                        hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
+        std::string label;
+        if(kind==Deferred::Kind::object){
+            const auto row=matchClickAction(DiagnosticActionQuery::collect(s,hit.room,true),hit.object,item);
+            if(row)label=row->label;
+            else if(sameRoom && item.empty()){
+                const auto& rooms=s.data().active()->layout.rooms;
+                const auto room=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return r.name==hit.room;});
+                // A click on a door in the arrival room is an ordinary
+                // use, not a use-with or an arbitrary room route.
+                if(room==rooms.end() || !s.prepareDoor(*room,hit.object,false))return rejected;
+                label="Use door "+hit.object;
+            }else return rejected;
+        }else if(!item.empty() || (sameRoom && kind==Deferred::Kind::room))return rejected;
+        if(!sameRoom){
+            try {if(path(s,hit,post).empty())return rejected;}
+            catch(const std::exception&){return rejected;}
+        }
+        s.doorPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
+            {hit.local.x,hit.local.y},hit.incarnation,pace});
+        return {kind==Deferred::Kind::object?Result::action:Result::walk,std::move(label)};
+    }
+
+    static DiagnosticPointerDispatch deliver(RunSession& s,const Hit& hit,std::string_view item,FloorPace pace){
+        const auto* actor=s.actor();
+        const auto* current=s.data().observedRoom();
+        if(!actor || !actor->actor() || !current || actor->room()!=current->name)
+            return {Result::unavailable,{}};
+        if(hit.room!=actor->room())return remote(s,hit,item,pace);
+        // Keep the accepted world winner, not a second hit-test at the
+        // new camera position or a lower overlap at the release point.
+        if(hit.status==Status::object){
+            const auto row=diagnosticClickAction(s,hit.object,item);
+            if(row && dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
+        }else if(hit.status==Status::floor && item.empty()){
+            if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
+        }
+        return {Result::no_action,{}};
+    }
+
+    static bool afterDoor(RunSession& s,const Deferred& click){
+        if(!click.item.empty() && s.heldItem(click.item)<=0)return false;
+        if(click.kind==Deferred::Kind::object){
+            const auto records=s.drawRecords();
+            if(std::none_of(records.begin(),records.end(),[&](const auto& r){
+                return r.active && r.name==click.object && r.room==click.room &&
+                       r.incarnation==click.incarnation;
+            }))return false;
+        }
+        const Hit target{click.kind==Deferred::Kind::object?Status::object:
+                         click.kind==Deferred::Kind::floor?Status::floor:Status::roomGoto,
+                         click.room,click.object,{click.local.x,click.local.y},{},click.incarnation};
+        const auto result=deliver(s,target,click.item,click.pace).result;
+        return result==Result::walk || result==Result::action;
+    }
+
+    static DiagnosticPointerDispatch dispatch(RunSession& s,const HostMedia& media,scene_media::PointI world,
+                                               std::string_view item,WorldButton button){
+        if(!media.boundTo(s))return {Result::unavailable,{}};
+        const auto hit=media.worldPointerTarget(world,!item.empty());
+        switch(hit.status){
+        case Status::unavailable:return {Result::unavailable,{}};
+        case Status::none:return {Result::no_action,{}};
+        case Status::ambiguous:return {Result::ambiguous,{}};
+        case Status::illegal:return {Result::illegal,{}};
+        case Status::floor:case Status::object:case Status::roomGoto:break;
+        }
+        const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
+        return s.door_?defer(s,hit,item,pace):deliver(s,hit,item,pace);
+    }
 };
 
 // The caller has already mapped physical pixels to the client and applied
 // camera.worldPoint. Never apply the camera again here or mutate inspectRoom.
 inline DiagnosticPointerDispatch dispatchWorldPointer(RunSession& s,const HostMedia& media,
         scene_media::PointI world,std::string_view selectedItem={},WorldButton button=WorldButton::left){
-    using Status=HostMedia::WorldTarget::Status;
-    using Result=DiagnosticPointerResult;
-    const auto* actor=s.actor();
-    const auto* current=s.data().observedRoom();
-    if(!media.boundTo(s) || !actor || !actor->actor() || !current || actor->room()!=current->name)
-        return {Result::unavailable,{}};
-    const auto hit=media.worldPointerTarget(world,!selectedItem.empty());
-    switch(hit.status){
-    case Status::unavailable:return {Result::unavailable,{}};
-    case Status::none:return {Result::no_action,{}};
-    case Status::ambiguous:return {Result::ambiguous,{}};
-    case Status::illegal:return {Result::illegal,{}};
-    case Status::floor:case Status::object:case Status::roomGoto:break;
-    }
-    const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
-    if(hit.room!=actor->room())return WorldPointer::remote(s,hit,selectedItem,pace);
-    // Act on the already selected global winner, without re-picking
-    // overlapping rectangles through the current-room diagnostic filter.
-    if(hit.status==Status::object){
-        const auto row=diagnosticClickAction(s,hit.object,selectedItem);
-        if(row && dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
-    }else if(hit.status==Status::floor && selectedItem.empty()){
-        if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
-    }
-    return {Result::no_action,{}};
+    return WorldPointer::dispatch(s,media,world,selectedItem,button);
 }
 }

@@ -69,6 +69,18 @@ struct Label {
     std::string family{};
     bool italic=false;
     bool bold=false;
+    // A short, fixed-height CRT caption. Its font height is a complete
+    // cell, not a negative Win32 em-height. Keep space for ink on each edge.
+    bool fitCell=false;
+    std::optional<Point> cellOrigin(int advance,int lineHeight,int leftInk,int rightInk) const noexcept {
+        const auto w=bounds.w-2,h=bounds.h-2;
+        if(advance<=0 || lineHeight<=0 || leftInk<0 || rightInk<0 ||
+           advance>w || lineHeight>h || leftInk>w-advance || rightInk>w-advance-leftInk)
+            return std::nullopt;
+        const int room=w-advance-leftInk-rightInk;
+        const int shift=align==left?0:align==right?room:room/2;
+        return Point{bounds.x+1+shift+leftInk,bounds.y+1+(h-lineHeight)/2};
+    }
 };
 struct Frame {
     std::vector<std::uint8_t> pixels;
@@ -664,20 +676,40 @@ class Screen {
             zone(box,{action});
             return box;
         };
-        const auto mute=toggle("mute_master",Command::toggleMute,preview.masterMute);
-        const auto clock=toggle("timelimit",Command::toggleTime,preview.timeLimit);
+        toggle("mute_master",Command::toggleMute,preview.masterMute);
+        toggle("timelimit",Command::toggleTime,preview.timeLimit);
         const bool overSound=s.mouse.hot.command==Command::toggleMute;
         const bool overLimit=s.mouse.hot.command==Command::toggleTime;
-        field(p,"mastervolume_text",text("master volume"),16,overSound?yellow:green);
-        label({mute.x+mute.w+3,mute.y,102,mute.h},preview.masterMute?"M: Off":"M: On",18,green);
-        field(p,"timelimit_text",text("timelimit"),15,overLimit?yellow:green);
-        label({clock.x,clock.y+clock.h+2,clock.w,34},"T: change for the next start or restart",13,green,Label::wrap);
-        button(p,s,"cancel",{Command::cancelOptions},text("option_cancel"),green);
-        button(p,s,"ok",{Command::acceptOptions},text("option_ok"),green);
+        const auto caption=[&](const Node& n,Box box,const std::string& value,unsigned color){
+            authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),color);
+            auto& line=frame_.labels.back();
+            line.align=attr(n,"halign")=="left"?Label::left:Label::center;
+            line.fitCell=true;
+        };
+        const auto fieldText=[&](const char* id,unsigned color,std::string value={}){
+            const auto& n=child(p,"text",id);
+            if(value.empty())value=text(attr(child(n,"caption"),"text"));
+            const auto at=origin(p,n),size=position(n,"size");
+            caption(n,{at.x,at.y,size.x,size.y},value,color);
+        };
+        fieldText("mastervolume_text",overSound?yellow:green);
+        fieldText("timelimit_text",overLimit?yellow:green);
+        const auto choice=[&](const char* id,Command action){
+            const auto& n=child(p,"button",id);
+            const bool hot=s.mouse.hot.command==action;
+            const auto& image=child(n,"image",hot?(s.mouse.pressed.command==action?"down":"hover"):"std");
+            const auto box=stamp(attr(image,"gfx"),origin(p,n));
+            zone(box,{action});
+            caption(n,box,text(attr(image,"text")),hot?yellow:green);
+        };
+        choice("cancel",Command::cancelOptions);
+        choice("ok",Command::acceptOptions);
+        // Keep host shortcuts in the status bar; the authored screen does
+        // not reserve a second line under the 17-pixel Time Limit control.
         const auto status=overSound?text("mute_master","mainmenu/strings.xml","statusbar"):
             overLimit?text("timelimit","mainmenu/strings.xml","statusbar"):
-            "Enter: apply   Esc: cancel   Settings last until you quit.";
-        field(p,"statusbar",status,17);
+            "M: sound    T: time limit    Enter: apply    Esc: cancel";
+        fieldText("statusbar",0u,status);
     }
     void result(const State& s,const Snapshot& run) {
         const auto& p=background("gameover");
@@ -778,8 +810,13 @@ public:
             if(it!=catalog.levels.end())briefing(s,*it,true,true);
             label({469,475,185,69},run.status,14,0x212121,Label::wrap);
         } else if(s.page==Page::result) {
+            // G:1000f230 registers the six HUD panels; 1000e48d appends
+            // gameover via +34 (10009d10), not +38 (10009da0/remove).
+            // Leave no live inventory, portrait, pause or world controls
+            // beneath the result. Status belongs to menu.xml's text field.
+            hud(s,run);
+            frame_.controls.clear();
             result(s,run);
-            label({90,519,620,72},run.status,16,0xffffff,Label::wrap);
         } else hud(s,run);
         if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
         const auto err=draw::compose(sprites_,draws_,{width,height},

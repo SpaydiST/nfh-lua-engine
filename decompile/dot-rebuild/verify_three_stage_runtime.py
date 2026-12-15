@@ -30,6 +30,7 @@ CASES = {
     "engine_time_limit": "rebuild_host/test_real_engine_time_limit.cpp",
     "engine_caught": "rebuild_host/test_real_caught_presentation.cpp",
     "engine_camera": "rebuild_scene_render/test_scene_camera.cpp",
+    "engine_render_perf": "rebuild_host/bench_camera_render.cpp",
     "engine_focus": "rebuild_scene_render/test_camera_focus.cpp",
     "engine_audio": "rebuild_audio/test_event_audio.cpp",
     "engine_music": "rebuild_audio/test_background_music.cpp",

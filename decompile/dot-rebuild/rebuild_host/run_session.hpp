@@ -96,6 +96,13 @@ public:
         return actor_ && actor_->actor() && actor_->actor()->mode==b84::motion::MoveMode::sneak;
     }
     bool inDoorPair() const noexcept { return door_ && door_->started; }
+    // Normal world input can pick a target during a door job even though
+    // actor() deliberately hides Woody between the paired animations.
+    std::string_view worldPointerRoom() const noexcept {
+        if(door_)return door_->leg.arrival.room;
+        const auto* live=actor();
+        return live && live->actor()?std::string_view{live->room()}:std::string_view{};
+    }
     bool doorCommandPending() const noexcept { return door_.has_value(); }
     bool doorBusy(std::string_view name) const noexcept { return liveDoors_ && liveDoors_->busy(name); }
     bool useNamedArk();
@@ -197,6 +204,15 @@ private:
         FloorPace pace=FloorPace::walk;
     };
     std::optional<PointerRoute> pointerRoute_;
+    struct DoorPointer {
+        enum class Kind { floor, room, object };
+        Kind kind;
+        std::string room,object,item;
+        b84::routing::Point local;
+        std::uint64_t incarnation;
+        FloorPace pace;
+    };
+    std::optional<DoorPointer> doorPointer_;
     void continuePointerRoute();
     struct OpenProbe {};
     // Copy only the loaded archive/catalog/inspection snapshot and settings,
@@ -247,7 +263,7 @@ private:
         DoorPair bound;
         ActorLab post;
         std::array<door_timing::Name,3> poses;
-        bool started=false;
+        bool started=false,committed=false;
     };
     std::optional<DoorState> door_;
     std::optional<LiveDoors> liveDoors_;
@@ -331,6 +347,7 @@ private:
     template<class Ready,class Commit> bool queueBoundInstall(const b84::motion::AuthoredApproach&,
         const door_timing::ResolvedAction&,b84::routing::Point,Ready,Commit);
     std::optional<DoorState> validatedDoor(std::string_view departure,bool roomRoute) const;
+    std::optional<DoorState> prepareDoor(const nfh84::config::Room&,std::string_view departure,bool roomRoute) const;
     bool scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace=FloorPace::walk);
     bool interactionSneak_=false;
 

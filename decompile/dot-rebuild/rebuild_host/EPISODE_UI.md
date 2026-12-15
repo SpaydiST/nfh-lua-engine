@@ -42,7 +42,9 @@ launch of the original executable.
   read-only startup flag and optional borderless mode.
 * The result screen offers restart (R) or return to selection (Enter).
   Only the session's terminal report determines the outcome, quota and
-  trick count. Drawing a result does not trigger a save.
+  trick count. Drawing a result does not trigger a save. The result
+  covers the scene but leaves the HUD and its stopped timer visible.
+  Underlying inventory, pause and scene controls cannot receive clicks.
 * F2 toggles the diagnostic view. The isolated Pie probe still starts
   separately in diagnostic mode. A missing or incompatible required dialog
   resource takes the host back to diagnostics instead of inventing content.
@@ -91,10 +93,21 @@ launch of the original executable.
   and `sfx.mastermute` (+0x10). The rebuilt representation is explicitly
   separate. The UI never writes to the world timer; the host passes the
   committed time-limit preference at stage construction.
-* Host decisions, not verified original parity: Segoe UI text, key bindings,
+  The option captions use the control's font entry, a positive Win32 cell
+  height, the measured text width and edge overhangs inside the actual
+  field. Time Limit has only 17 pixels of height. Shortcut hints use the
+  status row. Windows may substitute an unavailable font; neither the
+  exact rasterization nor the host contrast outline is native parity.
+* HUD and result composition: GFXEngine 0x1000f230 attaches six panels;
+  0x1000e48d adds gameover via the same GUI slot +0x34 (0x10009d10),
+  distinct from removal via +0x38. The list walk at 0x10009e40 uses
+  insertion order. The stock 550x400 result panel at (125,70) ends
+  above the 458x89 center HUD at (123,511). Preserving the bottom strip
+  is intentional, not extra text over a black background.
+* Host decisions, not verified original parity: font fallback, key bindings,
   hints, button hit boxes, static portrait, no simulated thoughts, rage or
   bonus meter, no volume sliders, trick camera option, profile reset,
-  credits, medals or previous-best display. The
+  medals or previous-best display. The
   pause button presents the mission and menu together. No new episode
   behavior or saved-game conversion is implied.
 
@@ -110,7 +123,9 @@ The test covers authored briefings, double-click and ordinary launches,
 one-shot ownership, invalidated requests, locked slots, resized viewport bounds,
 real scene composition, clock stop/resume, item selection, scrolling,
 pointer projection, live pickup and use, the Mail result via additional
-named actions, options draft/apply/cancel, active versus restarted timer
+named actions, actual Mail capture through the FAILED panel, unchanged
+HUD pixels from y=470, inactive underlying controls, bounded option
+captions, options draft/apply/cancel, active versus restarted timer
 limits for all three catalog entries, and restart without stale stock. It tests portable labels
 and controls, not Win32 GDI rasterization or hardware input. It asserts an identity
 transform for all 480,000 normal pixels, no desktop-window upscaling up to a
