@@ -13,8 +13,10 @@ using U32 = std::uint32_t;
 
 inline U32 rotate(U32 x, unsigned bits) noexcept { return (x >> bits) | (x << (32u - bits)); }
 
-// SHA-256, with callers bounded to the small recipe members below.
-inline std::array<U32, 8> sha256(std::string_view bytes) noexcept {
+// Fixed-size workspace; each consumer opts into its own input ceiling.
+template<std::size_t Limit>
+inline std::array<U32, 8> sha256Bounded(std::string_view bytes) noexcept {
+    static_assert(Limit<=2*1024*1024,"bounded Build 84 inputs only");
     constexpr std::array<U32, 64> k{{
         0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
         0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -27,7 +29,7 @@ inline std::array<U32, 8> sha256(std::string_view bytes) noexcept {
     }};
     std::array<U32, 8> words{{0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
                              0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19}};
-    if (bytes.size() > 32768) return {}; // explicit bound of this profile guard
+    if (bytes.size() > Limit) return {};
     const auto padded = (bytes.size() + 72) & ~std::size_t(63);
     const auto bitSize = std::uint64_t(bytes.size()) * 8;
     for (std::size_t pos = 0; pos < padded; pos += 64) {
@@ -55,6 +57,9 @@ inline std::array<U32, 8> sha256(std::string_view bytes) noexcept {
         for (unsigned i = 0; i < 8; ++i) words[i] += v[i];
     }
     return words;
+}
+inline std::array<U32, 8> sha256(std::string_view bytes) noexcept {
+    return sha256Bounded<32768>(bytes); // retain the recipe/profile guard
 }
 } // namespace fingerprint_detail
 

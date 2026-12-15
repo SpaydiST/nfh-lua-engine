@@ -523,7 +523,7 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
         v.notice.clear();
         break;
     case Command::options:case Command::toggleMute:case Command::toggleMusicMute:case Command::toggleTime:
-    case Command::acceptOptions:case Command::cancelOptions:
+    case Command::toggleColoredCursors:case Command::acceptOptions:case Command::cancelOptions:
         if(v.ui.optionsCommand(target.command)){
             syncAudioMode(v);
             v.notice.clear();
@@ -870,7 +870,7 @@ bool updateGameCursor(HWND hwnd,const View& v) {
         // A hover allocation/lookup failure must not take down the window.
         shape=Shape::arrow;
     }
-    v.cursors.select(shape);
+    v.cursors.select(shape,v.ui.settings.preview().coloredCursors);
     return true;
 }
 void paint(HWND hwnd,View& v) {
@@ -1426,7 +1426,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     }
     try { view.art=std::make_unique<nfh::rebuild::SceneAssets>(view.data,view.graphics); } catch(const std::exception&) {}
     if(view.art && !pie) {
-        view.cursors.load(*view.art);
+        view.ui.cursorBanksReady=view.cursors.load(*view.art,view.data);
         view.fonts.load(view.session->data().levelData(),view.data);
         view.screen=std::make_unique<ui::Screen>(view.session->data().levelData(),*view.art);
         const auto& catalog=view.session->data().catalog();

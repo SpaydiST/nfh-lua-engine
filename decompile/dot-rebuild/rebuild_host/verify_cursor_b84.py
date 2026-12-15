@@ -31,9 +31,77 @@ class Image:
         self.check(site, b"\xe8"+struct.pack("<i", target-site-5))
 
 
+def verify_resources(e, g):
+    # Live change: dialog byte 27 -> event byte 4 -> handler slot 3c.
+    g.string_push(0x10074ee0, "coloredcursors")
+    g.check(0x10074ee5, "68 c4bd0c10")
+    g.check(0x1001fc3e, "8b0d c4bd0c10")
+    g.check(0x10020fb2, "8a461d 8b4f2c 884126 8b4f2c 884127")
+    g.check(0x1001fc68, "385827 0f94c2 885027")
+    g.call(0x1001fc7a, 0x100215f0)
+    g.call(0x1001fc83, 0x10021e30)
+    g.check(0x10021e3e, "c700 d8210a10")
+    g.check(0x1001fcb2, "8a4827 884e04")
+    g.check(0x1001fcd4, "ff5248")
+    g.check(0x1001fce0, "ff5208")
+    g.check(0x100a21d8+8, struct.pack("<I", 0x1001f780))
+    g.check(0x1001f7ad, "ff503c")
+    for table in (0x4e7ed0, 0x4e8ca0):
+        e.check(table+0x38, struct.pack("<II", 0x402590, 0x402890))
+    e.check(0x4028d3, "8a5104 8b00 88502d")
+    e.call(0x402901, 0x405cc0)
+    e.call(0x40290a, 0x404da0)
+    e.string_push(0x40291f, "arrow")
+    # Cancel restores the saved field. Do not infer the contents of the
+    # temporary cursor event on this path from the regular toggle path.
+    g.string_push(0x10074f20, "cancel")
+    g.check(0x10074f25, "68 d8bd0c10")
+    g.check(0x1001faf9, "8b0d d8bd0c10")
+    g.call(0x1001fb18, 0x10020500)
+    g.check(0x10020532, "8a4826 884827")
+    g.check(0x100206e6, "c700 d8210a10 896808")
+    g.check(0x1002073f, "ff5048")
+    g.check(0x1001fb38, "ff5048")
+    e.check(0x4025f6, "8a4827 884e2d")
+    e.check(0x404e15, "8a482d")
+    e.check(0x404e29, "385c2450 0f84730b0000")
+    for i, (site, group, name) in enumerate((
+        (0x4059c1,147,"hide"), (0x405a02,140,"camera"), (0x405a43,139,"doorup"),
+        (0x405a84,142,"doorright"), (0x405ac5,138,"doordown"), (0x405b06,141,"doorleft"),
+        (0x405b47,115,"arrow"), (0x405b85,120,"use"), (0x405bc3,124,"usewith"),
+        (0x405c01,119,"move"), (0x405c3f,121,"look"), (0x405c7e,127,"nocombine")
+    )):
+        push = struct.pack("<BI",0x68,group) if group > 127 else bytes((0x6a,group))
+        e.check(site, push)
+        e.string_push(site+len(push), name)
+        e.check(site+len(push)+(15 if i==11 else 13), "ff5224" if i % 2 else "ff5024")
+
+    # .rsrc has its own file offset: do not use Image.check's text mapping.
+    def resource(relative, expected):
+        offset = 0x114000 + relative
+        if e.data[offset:offset+len(expected)] != expected:
+            raise ValueError(f"cursor resource mismatch at file offset {offset:#x}")
+        e.count += 1
+
+    resource(0x10, struct.pack("<II", 1, 0x80000038))    # RT_CURSOR
+    resource(0x20, struct.pack("<II", 12, 0x800000f8))   # RT_GROUP_CURSOR
+    for i, group in enumerate((115,119,120,121,123,124,125,127,138,139,140,141,142,147)):
+        data = 0xa98+i*0x150
+        for table, ident, lang, leaf, location, length in (
+            (0x48,i+1,0x1b0,0x528,data,308), (0x108,group,0x390,0x668,data+0x138,20)
+        ):
+            resource(table+8*i, struct.pack("<II",ident,0x80000000+lang+24*i))
+            resource(lang+24*i+16, struct.pack("<II",0,leaf+16*i))
+            resource(leaf+16*i, struct.pack("<II",0x11f000+location,length))
+        resource(data+0x138, struct.pack("<7HIH",0,2,1,32,64,1,1,308,i+1))
+        resource(data+4, struct.pack("<IIIHHI",40,32,64,1,1,0))
+        resource(data+44, struct.pack("<II",0,0xffffff))
+
+
 def verify(root):
     e = Image(root/"game.exe", "21f845de109cb17698a6b55ed3b483cab2c4bcab42f53b5f12a7879c2388560f", 0x400000)
     g = Image(root/"GFXEngine.dll", "d7365ca2fba834a81648b225dc3c78c77ae0cf480204ccb857dd9626b8a7505f", 0x10000000)
+    verify_resources(e, g)
     e.check(0x404a7b, "8b0f 894e04 8b5704 8b4c2400 895608 c6460c00")
     e.check(0x404dc1, "33db")
     e.check(0x404de5, "6a7d")

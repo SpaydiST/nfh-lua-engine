@@ -54,7 +54,7 @@ inline std::string timer(std::uint32_t elapsed,std::uint32_t limit) {
 
 enum class Page { splash, title, credits, selection, play, pause, result, options, loading, episodeIntro };
 enum class Command { none, stage, start, quit, pause, resume, restart, episodes, prev, next, item, world,
-                     options, toggleMute, toggleTime, acceptOptions, cancelOptions,
+                     options, toggleMute, toggleTime, toggleColoredCursors, acceptOptions, cancelOptions,
                      confirmYes, confirmNo, home, credits, neighborPortrait, toggleMusicMute, masterVolume, musicVolume };
 struct Target {
     Command command=Command::none;
@@ -194,6 +194,7 @@ struct State {
     Input mouse;
     InventoryHint inventoryHint;
     Settings settings;
+    bool cursorBanksReady=false; // only when both real sets installed
     Page returnPage=Page::selection;
     bool startedWithLimit=true;
     IntroClock intro;
@@ -292,6 +293,7 @@ struct State {
         if(command==Command::toggleMute)settings.toggleMasterMute();
         else if(command==Command::toggleMusicMute)settings.toggleMusicMute();
         else if(command==Command::toggleTime)settings.toggleTimeLimit();
+        else if(command==Command::toggleColoredCursors && cursorBanksReady)settings.toggleColoredCursors();
         else if(command==Command::acceptOptions || command==Command::cancelOptions){
             if(command==Command::acceptOptions)settings.apply();
             change(returnPage);
@@ -925,7 +927,7 @@ class Screen {
         fieldText("timelimit_text");
         toggle("autoscroll",Command::none,false);
         fieldText("autoscroll_text");
-        toggle("coloredcursors",Command::none,true);
+        toggle("coloredcursors",s.cursorBanksReady?Command::toggleColoredCursors:Command::none,preview.coloredCursors);
         fieldText("coloredcursors_text");
         choice("cancel",Command::cancelOptions);
         choice("ok",Command::acceptOptions);
@@ -936,6 +938,7 @@ class Screen {
         case Command::masterVolume:key="mastervolume";break;
         case Command::musicVolume:key="musicvolume";break;
         case Command::toggleTime:key="timelimit";break;
+        case Command::toggleColoredCursors:key="coloredcursors";break;
         case Command::cancelOptions:key="cancel";break;
         case Command::acceptOptions:key="ok";break;
         case Command::none:

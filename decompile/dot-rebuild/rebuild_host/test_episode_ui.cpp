@@ -552,7 +552,7 @@ void confirmations(ui::Screen& screen,const ui::Catalog& catalog){
 void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets& art){
     ui::Settings draft;
     assert(!draft.editing() && !draft.committed().masterMute && draft.committed().timeLimit);
-    assert(!draft.apply() && !draft.toggleTimeLimit());
+    assert(!draft.apply() && !draft.toggleTimeLimit() && !draft.toggleColoredCursors());
     draft.toggleMasterMute();assert(draft.committed().masterMute);
     assert(draft.begin() && !draft.begin());
     draft.toggleMasterMute();assert(draft.toggleTimeLimit());
@@ -671,6 +671,21 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
     assert(original.hit({296,405}).command==Command::none);
     assert(original.hit({283,342}).command==Command::none); // no reset
     assert(original.hit({322,419}).command==Command::none); // no trick camera
+    assert(!u.optionsCommand(Command::toggleColoredCursors) && u.settings.preview().coloredCursors);
+    u.cursorBanksReady=true; // simulated complete handle installation; PE bank checked separately
+    u.mouse.hot={};
+    const auto checked=paint().pixels;
+    assert(paint().hit({295,430}).command==Command::none);
+    assert(paint().hit({296,430}).command==Command::toggleColoredCursors);
+    assert(paint().hit({545,446}).command==Command::toggleColoredCursors);
+    assert(paint().hit({546,446}).command==Command::none);
+    assert(paint().hit({296,447}).command==Command::none);
+    u.mouse.hot={Command::toggleColoredCursors};
+    assert(has(paint(),"Coloured mouse pointers may slow down the game. "));
+    click({323,440},Command::toggleColoredCursors);
+    u.mouse.hot={};
+    assert(!u.settings.preview().coloredCursors && u.settings.committed().coloredCursors);
+    assert(paint().pixels!=checked);
     u.mouse.hot={Command::toggleTime};
     assert(has(paint(),"The time limit makes the game more challenging."));
     click({340,396},Command::toggleTime);
@@ -680,6 +695,7 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
     assert(u.settings.committed().timeLimit && !u.settings.committed().masterMute);
     click({311,467},Command::cancelOptions);
     assert(u.page==Page::selection && has(paint(),"5:00"));
+    assert(u.settings.preview().coloredCursors && u.settings.committed().coloredCursors);
     assert(u.settings.committed().masterVolume==96 && u.settings.committed().musicVolume==64);
     assert(!u.settings.committed().musicMute && !u.optionsVolume(Command::musicVolume,0));
     assert(!u.settings.editing() && !u.settings.committed().masterMute);
@@ -690,20 +706,26 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
     assert(u.page==Page::options && u.settings.editing());
     assert(!u.optionsCommand(Command::options));
     click({298,389},Command::toggleTime);
+    click({299,435},Command::toggleColoredCursors);
     click({283,253},Command::toggleMute);
     adjust(Command::musicVolume,{399,301});
     click({257,293},Command::toggleMusicMute);
     click({412,460},Command::acceptOptions);
     assert(u.settings.committed().musicVolume==100 && u.settings.committed().musicMute);
     assert(u.settings.committed().masterMute && !u.settings.committed().timeLimit);
+    assert(!u.settings.preview().coloredCursors && !u.settings.committed().coloredCursors);
     assert(u.page==Page::pause && u.startedWithLimit && has(paint(),"5:00"));
     assert(u.resume() && u.selectedItem=="marker" && u.first==1);
     u.change(Page::selection);assert(has(paint(),"--:--"));
     u.open();assert(!u.startedWithLimit);
     u.pause(false);click({60,353},Command::options);
     click({300,390},Command::toggleTime);
+    click({300,435},Command::toggleColoredCursors);
+    assert(u.settings.preview().coloredCursors && !u.settings.committed().coloredCursors);
     u.change(Page::selection); // forcing navigation discards the draft
     assert(!u.settings.editing() && !u.settings.committed().timeLimit);
+    assert(!u.settings.preview().coloredCursors);
+    std::cout<<"UI_CURSOR_OPTION_OK XML hit, hover, draft, accept, cancel, no-bank guard\n";
     assert(!u.optionsCommand(Command::acceptOptions));
     std::cout<<"UI_OPTIONS_OK native XML, hover, mute, limit next launch, apply/cancel and pause ownership\n";
 }

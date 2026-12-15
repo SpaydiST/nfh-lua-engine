@@ -14,7 +14,7 @@ process-local draft: OK accepts it; Cancel/Esc discards it.
 | High Sound Quality | 296/367 | Stock checked state and speaker art; sound mount is not changed. |
 | Time Limit | 296/388 | Initial checked. Applies to a new start/restart, not an already running timer. |
 | Trick Camera | 296/409 | Stock unchecked state. No setting change. |
-| Coloured Mouse Pointers | 296/430 | Stock checked state. No setting change. |
+| Coloured Mouse Pointers | 296/430 | Checked initially. Live preview of both [cursor banks](CURSOR_B84.md) if all 12 pairs installed from gfxdata and the pinned adjacent game.exe. Otherwise checked, noninteractive. |
 | Cancel / OK | 262/455, 402/455 | Revert / accept. |
 
 A noninteractive row can show the authored hover description; it never

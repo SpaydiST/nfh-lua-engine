@@ -25,13 +25,49 @@ hotspot stores, and does not execute either image. See also
   `0x1000ffe0`: inventory hover gives use, otherwise an item selected gives
   nocombine, otherwise arrow. This describes the icon, not action success.
 
+* GFXEngine.dll: the coloredcursors key (0x10074ee0) is read on a click
+  at 0x1001fc3e. 0x10020fb2 duplicates the entry value into saved +0x26
+  and draft +0x27. 0x1001fc68 toggles the latter; 0x1001fc7a updates the
+  button, 0x1001fcb2 also sends the value in event +4. The event vtable
+  0x100a21d8 dispatches via 0x1001f780 to slot +0x3c. Game.exe 0x4028d3
+  copies +4 to options +0x2d, clears and reloads the bank at 0x402901 and
+  0x40290a, then selects arrow. This is a live change, not just an OK flag.
+* Cancel (GFX 0x1001fb18) restores +0x26 to +0x27 at 0x10020532 before
+  returning the settings. Game.exe 0x4025f6 copies +0x27 back to +0x2d.
+  The additional cursor event created at GFX 0x100206e6 does not show
+  the regular explicit +4 payload store before dispatch at 0x1002073f.
+  The restored setting is proven; the exact transient OS icon on Cancel
+  remains unverified. The host restores the prior bank deterministically.
+
 ## Rebuilt behavior and limits
 
-The host loads the **default colored bank only** from the user's graphics
-archive once; no assets or native PE resources are bundled. The alternate
-bank / coloredcursors toggle is not implemented. Missing, malformed or
-fully transparent images fall back to the system arrow; the loading screen
-uses the system wait cursor. Menus use the normal arrow, not a claim of
+The coloured bank comes from the user's graphics archive. The optional
+second bank comes from **game.exe immediately beside the data directory**,
+only if the whole 1,265,664-byte file passes the verifier's Build 84 SHA-256.
+No executable is mapped or run; the host reads bytes into memory once and
+sends only 308-byte RT_CURSOR data blocks to CreateIconFromResourceEx.
+No cursor bits are added to the repository. No other directories are searched.
+The pinned .rsrc file offset is 0x114000, RVA 0x11f000. Starting at 0x114a98
+with stride 0x150, leaf n is at base + (n-1)*stride. The verifier checks the
+RT_GROUP_CURSOR -> RT_CURSOR edges independently of the host.
+
+| Shape | Group | Leaf | Monochrome hotspot |
+|---|---:|---:|---:|
+| hide | 147 | 14 | 15,25 |
+| camera | 140 | 11 | 3,4 |
+| door up / right / down / left | 139 / 142 / 138 / 141 | 10 / 13 / 9 / 12 | 0,0 |
+| arrow / use / move / look | 115 / 120 / 119 / 121 | 1 / 3 / 2 / 4 | 1,1 |
+| usewith | 124 | 6 | 1,3 |
+| nocombine | 127 | 8 | 0,0 |
+| wait (independent of toggle) | 125 | 7 | 16,16 |
+
+With all 12 pairs installed, the authored checkbox previews the selected
+bank immediately. Cancel/Esc discards changes and OK keeps them for this
+process. Handles are cached instead of re-created at every change. If the
+PE is absent or unrecognized, or any of the twelve pairs cannot be created,
+the row stays checked, exposes hover help only and accepts no command.
+A missing coloured sprite falls back to the system arrow; missing wait uses
+the system wait cursor. Menus use the normal arrow, not a claim of
 every native dialog's individual state. Look and hide require unambiguous
 logical definitions; the resolver never invents them from sprite names.
 
@@ -47,3 +83,16 @@ a real scene: a stationary point goes from a door to a remote wall after
 a camera pan, then a different point hits a remote object. Hover issues
 no commands. These portable checks and Win32 cross-compilation do not
 validate OS-level cursor appearance, DPI, or interactive event timing.
+
+For a real layout with GAME_DIR/game.exe and GAME_DIR/data, run:
+```sh
+c++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -fsanitize=undefined \
+  rebuild_host/test_resource_cursors.cpp -o /tmp/nfh84-cursor-test
+/tmp/nfh84-cursor-test GAME_DIR/data
+```
+This verifies all 13 resource signatures, hotspots, selection and rejection
+of modified or truncated images without calling any PE code. The separate
+engine_ui test simulates availability of a complete pair of handle banks
+and checks real options.xml hits, hover, check state and draft rollback.
+On Windows compare the live arrow, hide/usewith hotspots, wait, Cancel/Esc
+and OK both with and without the recognized adjacent file.

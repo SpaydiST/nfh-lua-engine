@@ -8,6 +8,7 @@ namespace nfh::rebuild::ui {
 // Never reads or writes a profile or the game's gameoptions.xml.
 struct Preferences {
     bool timeLimit=true;
+    bool coloredCursors=true;
     bool masterMute=false;
     bool musicMute=false;
     int masterVolume=96;
@@ -49,6 +50,11 @@ public:
     bool toggleTimeLimit() noexcept {
         if(!draft_)return false;
         draft_->timeLimit=!draft_->timeLimit;
+        return true;
+    }
+    bool toggleColoredCursors() noexcept {
+        if(!draft_)return false;
+        draft_->coloredCursors=!draft_->coloredCursors;
         return true;
     }
     bool apply() noexcept {
