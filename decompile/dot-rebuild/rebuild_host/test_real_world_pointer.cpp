@@ -607,5 +607,75 @@ int main(int argc,char** argv){
     assert(s.doorBusy("anc/kit") && s.doorBusy("kit/anc"));
     assert(std::none_of(s.trace().begin(),s.trace().end(),
         [](const auto& t){return t.kind==TraceKind::door_pair_started;}));
+    for(const bool kitchen:{false,true}){
+        RunSession t(data,false); // Observe the producer, independent of catch timing.
+        assert(t.openStage("level_mail")==OpenStage::opened);
+        auto h=HostMedia::bind(t,data,graphics,sound);
+        assert(h && h->hasGraphicsArchive() && h->hasSoundArchive());
+        tick(t,56);
+        const auto click=[&](Point p,std::string_view item={},WorldButton b=WorldButton::left){
+            return dispatchWorldPointer(t,*h,p,item,b).result;
+        };
+        constexpr Point dish{86,546},paper{298,506},toilet{246,486};
+        assert(h->worldPointerTarget(dish).object=="toi/soapbracket");
+        assert(click(dish)==Result::action);
+        drain(t);
+        assert(t.actor()->room()=="toi" && t.heldItem("soap")==1);
+        const Point floor=kitchen?Point{886,286}:Point{126,558};
+        const auto w=h->worldPointerTarget(floor,true);
+        const auto at=kitchen?nfh::b84::routing::Point{347,410}:nfh::b84::routing::Point{496,420};
+        assert(w.status==Status::floor && w.local.x!=at.x &&
+               (w.room==(kitchen?"kit":"toi")) && w.hotspot.x==at.x && w.hotspot.y==at.y);
+        const auto key=kitchen?"kit/groundsoap":"toi/groundsoap";
+        const auto record=[&](std::string_view name){
+            const auto rs=t.drawRecords();
+            const auto row=std::find_if(rs.begin(),rs.end(),[&](const auto& r){return r.name==name;});
+            assert(row!=rs.end());return *row;
+        };
+        const auto events=[&]{return std::count_if(t.soundRequests().begin(),t.soundRequests().end(),
+            [](const auto& a){return a.event==0u;});};
+        const auto before=record(key);
+        const auto count=events();
+        assert(!before.active && !before.room && !before.gfxOrder);
+        assert(click(floor,"soap",WorldButton::right)==Result::action);
+        for(unsigned n=0;n<350 && std::none_of(t.trace().begin(),t.trace().end(),
+                  [](const auto& row){return row.kind==TraceKind::combine_started;});++n){
+            assert(t.heldItem("soap")==1 && !record(key).active);
+            tick(t,1);
+        }
+        assert(t.actor()->room()==w.room && t.actor()->actor()->location.position==at &&
+               t.combineCommandPending() && t.heldItem("soap")==1 && t.playerSneaking());
+        assert(events()==count && !record(key).active && t.activeWrongThought().empty());
+        assert(std::any_of(t.activations().begin(),t.activations().end(),[](const auto& a){
+            return a.packet.object==u"woody" && a.packet.animation==u"laydown";
+        }));
+        tick(t,3);
+        assert(t.heldItem("soap")==1 && !record(key).active);
+        tick(t,1);
+        const auto after=record(key);
+        assert(!t.combineCommandPending() && t.heldItem("soap")==0 && events()==count+1 &&
+               after.id==before.id && after.incarnation==before.incarnation+1 &&
+               after.active && after.room==w.room && after.point==at &&
+               after.layer==1 && after.animation==u"ms" && after.gfxOrder && t.mailNeighbor()->points==0);
+        const auto update=h->synchronize(nfh::b84::scene_render::Alpha::straight);
+        assert(update && *update);
+        assert(click(floor,"soap")==Result::no_action);
+        if(kitchen)continue;
+        assert(h->worldPointerTarget(paper).object=="toi/paperbracket" && click(paper)==Result::action);
+        drain(t);
+        assert(t.heldItem("toiletpaper")==1);
+        const auto old=record("toi/toilet"), newTemplate=record("toi/toiletstuffed");
+        assert(old.active && old.layer==2 && !newTemplate.active);
+        assert(h->worldPointerTarget(toilet,true).object=="toi/toilet" && click(toilet,"toiletpaper")==Result::action);
+        drain(t);
+        const auto replacement=record("toi/toiletstuffed");
+        assert(!record("toi/toilet").active && replacement.id==newTemplate.id &&
+               replacement.incarnation==newTemplate.incarnation+1 && replacement.active &&
+               replacement.room=="toi" && (replacement.point==nfh::b84::routing::Point{0,0}) &&
+               replacement.layer==1 && replacement.gfxOrder && replacement.animation==u"ms" &&
+               t.heldItem("toiletpaper")==0 && events()==count+2 && t.mailNeighbor()->points==0);
+        assert(click(toilet,"toiletpaper")==Result::no_action);
+    }
+    std::cout<<"MAIL_PRODUCERS_OK local+remote authored floor hotspots, real inventory, laydown timing, replacement+event, no award\n";
     std::cout<<"WORLD_POINTER_OK multi-hop=4 take=347 combine=1 floor=sneak wall=room-only rebind=1 mouse+arrow=1 remote-fridge=mail,sofa door-buffer=1 native-reverse=peep,mail,sofa approach-cancel=peep,pie visual-fast-reverse=mail,sofa\n";
 }

@@ -263,9 +263,9 @@ void liveWrongFloor(const std::filesystem::path& data,const std::filesystem::pat
     assert(click(dish)==Result::action);
     for(unsigned n=0;n<200 && (s.doorCommandPending() || s.arkCommandPending());++n)ticks(1);
     assert(s.actor()->room()=="toi" && s.heldItem("soap")==1);
-    // Unsupported positive recipes and unrelated objects cannot produce
-    // wrong_soap. In particular this is NOT a fallback on failed Combine.
-    assert(click(bath,"soap")==Result::no_action && click(kitchen,"soap")==Result::no_action);
+    // Explicit positive recipes are tested separately. The wrong-key
+    // branch cannot match arbitrary or unowned items on an authored floor.
+    assert(click(bath,"egg")==Result::no_action && click(kitchen,"egg")==Result::no_action);
     assert(click({1205,507},"soap")==Result::no_action && !s.lookCommandPending());
     ui::State u;
     u.open();

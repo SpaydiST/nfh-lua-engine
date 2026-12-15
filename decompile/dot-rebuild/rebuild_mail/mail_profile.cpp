@@ -16,11 +16,16 @@ constexpr sv episode = "level_mail";
 constexpr sv player = "woody", stock = "neighbor";
 constexpr sv candle = "kit/candlebox", boom = "kit/candlebox_boom", cake = "kit/cake";
 constexpr sv mailbox = "anc/mailbox", trapped = "anc/mailbox_trap", aid = "toi/firstaid";
-constexpr std::array<Recipe,4> recipes{{
+constexpr std::array<Recipe,5> recipes{{
     {candle,"boom",boom,"kit","anc/ark",{},25,Evaluation::stockCandle},
     {mailbox,"mousetrap",trapped,"anc","anc/ark",{},20,Evaluation::stockMailbox},
     {"anc/mum","marker","anc/mum_smeared","anc","anc/ark",{},10,Evaluation::sharedOnceNear},
     {"kit/microwave","egg","kit/microwavedirty","kit","kit/fridge",2,10,Evaluation::sharedOnceNear},
+    {"toi/toilet","toiletpaper","toi/toiletstuffed","toi","toi/paperbracket",{},10,Evaluation::producerOnly},
+}};
+// Covered by the exact combine and layout fingerprints below.
+constexpr std::array<FloorSoap,2> soap{{
+    {"kit","kit/groundsoap",{347,410},1},{"toi","toi/groundsoap",{496,420},1},
 }};
 
 std::string member(const nfh::bnd::Archive& archive, const std::string& path) {
@@ -50,6 +55,7 @@ struct Binding {
 // a literal 0; this is not a wall-clock duration or a synthetic sleep.
 constexpr Binding bindings[]{
     {player,"start",player,8},{player,"surprise",player,13},{player,"declinetext",player,120},
+    {player,"laydown",player,3},{"toi/toilet","toiletpaper",player,23},
     {"fro/anc","enter",player,18},{"fro/anc","leave",player,23},
     {"anc/fro","enter",player,18},{"anc/fro","leave",player,23},
     {"anc/ark","open",player,0},{"anc/ark","take",player,18},{"anc/ark","close",player,0},
@@ -131,6 +137,16 @@ std::optional<Profile> Profile::bind(const nfh::bnd::Archive& archive) {
                 supply==out.containers_.end() || std::none_of(supply->contents.begin(),supply->contents.end(),
                     [&](const auto& value){return value.first==recipe.ingredient && value.second==1;})) return {};
         }
+        for(const auto& floor:soap){
+            const auto* def=local.object(floor.product);
+            const auto* clip=def && def->gfxKey?extraAnims.find(*def->gfxKey,"ms"):nullptr;
+            const auto r=std::find_if(out.layout_.rooms.begin(),out.layout_.rooms.end(),
+                [&](const auto& row){return row.name==floor.room;});
+            if(!clip || clip->frames.empty() || !local.item("soap") || r==out.layout_.rooms.end() ||
+               std::count_if(r->floors.begin(),r->floors.end(),[&](const auto& f){
+                    return !f.wall.value_or(false) && f.hotspot && f.hotspot->x==floor.hotspot.x && f.hotspot->y==floor.hotspot.y;
+               })!=1)return {};
+        }
         for (const auto& key:bindings) {
             const auto* localTarget=local.object(key.target);
             const auto* genericTarget=generic.object(key.target);
@@ -153,10 +169,14 @@ std::optional<Profile> Profile::bind(const nfh::bnd::Archive& archive) {
     }
 }
 
-const std::array<Recipe,4>& Profile::supportedRecipes() const noexcept { return recipes; }
+const std::array<Recipe,5>& Profile::supportedRecipes() const noexcept { return recipes; }
 const Recipe* Profile::recipe(sv source, sv item) const noexcept {
     const auto it=std::find_if(recipes.begin(),recipes.end(),[&](const auto& r){return r.source==source && r.ingredient==item;});
     return it==recipes.end() ? nullptr : &*it;
+}
+const FloorSoap* Profile::floorSoap(sv room) const noexcept {
+    const auto it=std::find_if(soap.begin(),soap.end(),[&](const auto& r){return r.room==room;});
+    return it==soap.end()?nullptr:&*it;
 }
 sv Profile::wrongFloorKey(sv room,sv item) const noexcept {
     // The pinned combine.xml has exactly these two wrong=true rows. Both

@@ -1073,6 +1073,9 @@ void RunSession::continuePointerRoute(){
         if(const auto row=diagnosticClickAction(*this,route.object,route.item))
             (void)dispatchDiagnosticAction(*this,*row,route.pace);
         else if(route.item.empty())(void)queueLook(route.object,route.incarnation,route.pace);
+    }else if(route.combineHotspot){
+        if(canFloorSoap(actor_->room(),route.item,*route.combineHotspot))
+            (void)queueFloorSoap(*route.combineHotspot,route.pace);
     }else if(!route.item.empty()){
         (void)queueWrongFloor(route.item,route.pace,true);
     }else if(route.floor){
@@ -1347,6 +1350,32 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
     walker_->jobs.push(std::move(continuation));
     walker_->jobs.push(std::move(walk));
     append(TraceKind::path_request,actor_->target());
+    return true;
+}
+bool RunSession::canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point at) const noexcept {
+    return mailStock_ && classicLedger_ && item=="soap" && heldItem(item)>0 &&
+           hidePhase()==b84::motion::HidePhase::free && mailStock_->canPlaceFloorSoap(room,at);
+}
+bool RunSession::queueFloorSoap(b84::routing::Point at,FloorPace pace){
+    const auto* here=host_.observedRoom();
+    if(commandPending() || !here || !actor_ || !actor_->actor() || actor_->room()!=here->name ||
+       !walker_ || walker_->jobs.size()!=0 || (pace==FloorPace::sneak && !actor_->canSneak()) ||
+       !canFloorSoap(here->name,"soap",at) || !bindings_)return false;
+    const auto* use=mailStock_->profile().action("woody","laydown","woody");
+    auto action=use?bindQuietAction(use->definition,debugActorId,use->logicDelay):std::nullopt;
+    if(!action || !use->definition.actorAfter ||
+       !bindings_->frame("woody",*use->definition.actorBegin,0) ||
+       !bindings_->frame("woody",*use->definition.actorAfter,0))return false;
+    action->object.reset();
+    const auto ready=[this,room=here->name,at]{return canFloorSoap(room,"soap",at);};
+    const auto commit=[this,room=here->name,at]{
+        return classicLedger_->spendIf(cc::Item::soap,[&]{return mailStock_->placeFloorSoap(room,at);});
+    };
+    // This is the exact GoToThen contact (both axes); ordinary floor
+    // clicks instead project cursor X and path1.Y.
+    const b84::motion::AuthoredApproach contact{{},here->name,at,std::nullopt,at};
+    if(!queueBoundInstall(contact,*action,at,ready,commit))return false;
+    interactionSneak_=pace==FloorPace::sneak;
     return true;
 }
 bool RunSession::useNamedAntenna(){

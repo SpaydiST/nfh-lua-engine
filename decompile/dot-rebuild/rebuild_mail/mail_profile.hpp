@@ -22,13 +22,18 @@ struct Container {
     std::string_view room;
     std::vector<std::pair<std::string,std::int32_t>> contents;
 };
-enum class Evaluation { stockCandle, stockMailbox, sharedOnceNear };
+enum class Evaluation { stockCandle, stockMailbox, sharedOnceNear, producerOnly };
 struct Recipe {
     std::string_view source, ingredient, product, room, container;
     // Absent means omitted by the archive, not verified equivalent to layer 0.
     std::optional<std::int32_t> authoredProductLayer;
     std::int32_t quota;
     Evaluation evaluation;
+};
+struct FloorSoap {
+    std::string_view room, product;
+    config::Point hotspot;
+    std::int32_t layer;
 };
 struct TimedAction {
     std::string_view target;
@@ -47,8 +52,9 @@ public:
     const Spawn& neighbor() const noexcept { return neighbor_; }
     const std::vector<config::Trick>& allAuthoredTricks() const noexcept { return tricks_; }
     const std::array<Container,4>& containers() const noexcept { return containers_; }
-    const std::array<Recipe,4>& supportedRecipes() const noexcept;
+    const std::array<Recipe,5>& supportedRecipes() const noexcept;
     const Recipe* recipe(std::string_view source, std::string_view item) const noexcept;
+    const FloorSoap* floorSoap(std::string_view room) const noexcept;
     std::string_view wrongFloorKey(std::string_view room,std::string_view item) const noexcept;
     const TimedAction* action(std::string_view target, std::string_view action,
                               std::string_view actor) const noexcept;

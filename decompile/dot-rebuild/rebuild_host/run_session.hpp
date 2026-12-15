@@ -214,6 +214,7 @@ private:
         std::vector<std::string> rooms;
         std::size_t next=1;
         std::optional<b84::routing::Point> floor;
+        std::optional<b84::routing::Point> combineHotspot;
         std::string object,item;
         std::uint64_t incarnation=0;
         FloorPace pace=FloorPace::walk;
@@ -227,6 +228,7 @@ private:
         std::uint64_t incarnation;
         FloorPace pace;
         bool reverse=false;
+        b84::routing::Point hotspot{};
     };
     std::optional<DoorPointer> doorPointer_,protectedPointer_;
     struct LookState {
@@ -243,6 +245,8 @@ private:
     void pushThoughtUse(door_timing::ActorJobQueue&);
     std::string_view wrongFloorKey(std::string_view room,std::string_view item) const;
     bool queueWrongFloor(std::string_view item,FloorPace pace,bool arrived);
+    bool canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point) const noexcept;
+    bool queueFloorSoap(b84::routing::Point,FloorPace);
     void continuePointerRoute();
     bool replacePointerWalk(const std::function<bool()>& submit);
     struct OpenProbe {};

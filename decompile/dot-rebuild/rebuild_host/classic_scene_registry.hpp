@@ -78,13 +78,16 @@ public:
         row.animation.reset();
         return true;
     }
-    bool place(Id id,std::uint64_t generation,std::string_view room,std::int32_t layer) {
+    bool place(Id id,std::uint64_t generation,std::string_view room,std::int32_t layer,
+               std::optional<b84::routing::Point> newAnchor=std::nullopt) {
         const auto key=ids_.find(id);
         if(key==ids_.end() || kinds_.at(key->second)!=nfh84::assets::DefKind::object)return false;
         auto& row=records_.at(key->second);
         if(row.active || row.incarnation!=generation || generation==std::numeric_limits<std::uint64_t>::max() ||
-           room.empty() || !row.room || *row.room!=room || !row.point || layer<0 || layer>4)return false;
+           room.empty() || (row.room && *row.room!=room) ||
+           (!newAnchor && (!row.room || !row.point)) || layer<0 || layer>4)return false;
         auto next=row;
+        if(newAnchor){next.room=room;next.point=newAnchor;}
         next.layer=layer;
         // Native Place (0x4794b0) starts the default ms clip at frame 0.
         next.animation=u"ms";

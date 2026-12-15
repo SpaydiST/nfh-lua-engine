@@ -51,6 +51,8 @@ public:
     void emit(const mail::Notice&) override;
     bool canInstall(const mail::Recipe&,std::string_view) const noexcept;
     bool install(const mail::Recipe&,std::string_view);
+    bool canPlaceFloorSoap(std::string_view,b84::routing::Point) const noexcept;
+    bool placeFloorSoap(std::string_view,b84::routing::Point);
 
 private:
     using Record=PeepSceneRecords::Record;

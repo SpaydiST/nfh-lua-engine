@@ -59,14 +59,14 @@ struct WorldPointer {
 
     // 475940 (point) / 475a40 (room). Compute one ordered list of rooms
     // using the live 0x20 flags, not proximity, room names or a guessed BFS.
-    static std::vector<std::string> path(const RunSession& s,const Hit& hit,const ActorLab& actor){
+    static std::vector<std::string> path(const RunSession& s,const Hit& hit,const ActorLab& actor,bool combine=false){
         namespace rt=b84::routing;
         const auto& layout=s.data().active()->layout;
         const auto [graph,defs]=roomGraph(s);
         std::optional<Point> point;
         for(const auto& room:layout.rooms)
             if(room.name==hit.room && hit.status==Status::floor)
-                point=b84::motion::projectRoomClick({{room.path1.x,room.path1.y},{room.path2.x,room.path2.y}},
+                point=combine?Point{hit.hotspot.x,hit.hotspot.y}:b84::motion::projectRoomClick({{room.path1.x,room.path1.y},{room.path2.x,room.path2.y}},
                                                     {hit.local.x,0});
         if(hit.status==Status::object){
             const auto reach=s.authoredReach(hit.object,"woody");
@@ -90,6 +90,9 @@ struct WorldPointer {
     static bool wrongFloor(const RunSession& s,const Hit& hit,std::string_view item){
         return hit.status==Status::floor && !item.empty() && !s.wrongFloorKey(hit.room,item).empty();
     }
+    static bool floorSoap(const RunSession& s,const Hit& hit,std::string_view item){
+        return hit.status==Status::floor && s.canFloorSoap(hit.room,item,{hit.hotspot.x,hit.hotspot.y});
+    }
     static Hit routeTarget(Hit hit,bool decline){
         // A wrong room recipe uses WalkToRoom, not the successful
         // GoToThenJob's placement coordinates (4367ed..436828).
@@ -107,13 +110,15 @@ struct WorldPointer {
             s.prepareLook(hit.room,hit.object,hit.incarnation).has_value();
         if(hit.status==Status::object && !row && !look)return rejected;
         const bool decline=wrongFloor(s,hit,item);
-        if(hit.status!=Status::object && !item.empty() && !decline)return rejected;
+        const bool soap=floorSoap(s,hit,item);
+        if(hit.status!=Status::object && !item.empty() && !decline && !soap)return rejected;
         RunSession::PointerRoute route;
-        try {route.rooms=path(s,routeTarget(hit,decline),*s.actor_);}catch(const std::exception&){return rejected;}
+        try {route.rooms=path(s,routeTarget(hit,decline),*s.actor_,soap);}catch(const std::exception&){return rejected;}
         if(route.rooms.empty())return rejected;
         route.pace=pace;
-        if(decline)route.item=std::string(item);
-        else if(hit.status==Status::floor)route.floor=Point{hit.local.x,0};
+        if(decline || soap)route.item=std::string(item);
+        if(soap)route.combineHotspot=Point{hit.hotspot.x,hit.hotspot.y};
+        else if(!decline && hit.status==Status::floor)route.floor=Point{hit.local.x,0};
         if(row || look){
             route.object=hit.object;
             route.item=std::string(item);
@@ -121,7 +126,7 @@ struct WorldPointer {
         }
         if(!s.routeToAdjacentRoom(route.rooms[1],pace))return rejected;
         s.pointerRoute_.emplace(std::move(route));
-        if(decline)return {Result::action,{}};
+        if(decline || soap)return {Result::action,{}};
         return row?DiagnosticPointerDispatch{Result::action,row->label}:look?
                    DiagnosticPointerDispatch{Result::action,"Look at "+hit.object}:
                    DiagnosticPointerDispatch{Result::walk,{}};
@@ -140,6 +145,7 @@ struct WorldPointer {
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
         const bool decline=wrongFloor(s,hit,item);
+        const bool soap=floorSoap(s,hit,item);
         std::string label;
         if(kind==Deferred::Kind::object){
             const auto row=matchClickAction(
@@ -156,15 +162,15 @@ struct WorldPointer {
                 if(room==rooms.end() || !s.prepareDoor(*room,hit.object,false))return rejected;
                 label="Use door "+hit.object;
             }else return rejected;
-        }else if(!item.empty() && !decline)return rejected;
+        }else if(!item.empty() && !decline && !soap)return rejected;
         bool reverse=false;
         try {
             reverse=reverseWins(s,hit.room);
-            if(!reverse && !sameRoom && path(s,routeTarget(hit,decline),post).empty())return rejected;
+            if(!reverse && !sameRoom && path(s,routeTarget(hit,decline),post,soap).empty())return rejected;
         }catch(const std::exception&){return rejected;}
         s.doorPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
-            {hit.local.x,hit.local.y},hit.incarnation,pace,reverse});
-        return {kind==Deferred::Kind::object || decline?Result::action:Result::walk,std::move(label)};
+            {hit.local.x,hit.local.y},hit.incarnation,pace,reverse,{hit.hotspot.x,hit.hotspot.y}});
+        return {kind==Deferred::Kind::object || decline || soap?Result::action:Result::walk,std::move(label)};
     }
 
     static DiagnosticPointerDispatch deliver(RunSession& s,const Hit& hit,std::string_view item,FloorPace pace){
@@ -182,6 +188,8 @@ struct WorldPointer {
             }else if(item.empty() && s.queueLook(hit.object,hit.incarnation,pace)){
                 return {Result::action,"Look at "+hit.object};
             }
+        }else if(floorSoap(s,hit,item)){
+            if(s.queueFloorSoap({hit.hotspot.x,hit.hotspot.y},pace))return {Result::action,{}};
         }else if(wrongFloor(s,hit,item)){
             if(s.queueWrongFloor(item,pace,false))return {Result::action,{}};
         }else if(hit.status==Status::floor && item.empty()){
@@ -217,7 +225,8 @@ struct WorldPointer {
         }
         const Hit target{click.kind==Deferred::Kind::object?Status::object:
                          click.kind==Deferred::Kind::floor?Status::floor:Status::roomGoto,
-                         click.room,click.object,{click.local.x,click.local.y},{},click.incarnation};
+                         click.room,click.object,{click.local.x,click.local.y},
+                         {click.hotspot.x,click.hotspot.y},click.incarnation};
         const auto result=deliver(s,target,click.item,click.pace).result;
         return result==Result::walk || result==Result::action;
     }
@@ -230,11 +239,12 @@ struct WorldPointer {
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
         const bool decline=wrongFloor(s,hit,item);
-        if((!item.empty() && ((kind!=Deferred::Kind::object && !decline) || s.heldItem(item)<=0)) ||
+        const bool soap=floorSoap(s,hit,item);
+        if((!item.empty() && ((kind!=Deferred::Kind::object && !decline && !soap) || s.heldItem(item)<=0)) ||
            (pace==FloorPace::sneak && !s.actor_->canSneak()))return {Result::no_action,{}};
         s.protectedPointer_.emplace(Deferred{kind,hit.room,hit.object,std::string(item),
-            {hit.local.x,hit.local.y},hit.incarnation,pace});
-        return {kind==Deferred::Kind::object || decline?Result::action:Result::walk,{}};
+            {hit.local.x,hit.local.y},hit.incarnation,pace,false,{hit.hotspot.x,hit.hotspot.y}});
+        return {kind==Deferred::Kind::object || decline || soap?Result::action:Result::walk,{}};
     }
 
     static DiagnosticPointerDispatch dispatch(RunSession& s,const HostMedia& media,scene_media::PointI world,

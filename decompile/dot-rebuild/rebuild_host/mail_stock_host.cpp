@@ -264,6 +264,23 @@ void MailStockHost::emit(const mail::Notice& e){
     if(audio_ && e.kind==mail::NoticeKind::eventSfx)audio_(e.numeric,{});
     if(audio_ && e.kind==mail::NoticeKind::musicCue)audio_(std::nullopt,e.name);
 }
+bool MailStockHost::canPlaceFloorSoap(std::string_view room,b84::routing::Point hotspot) const noexcept {
+    const auto* recipe=profile_.floorSoap(room);
+    if(!recipe || hotspot!=b84::routing::Point{recipe->hotspot.x,recipe->hotspot.y})return false;
+    const auto* row=records_.find(recipe->product);
+    return row && !row->active && !row->gfxOrder &&
+           (!row->room || *row->room==room) && row->incarnation!=std::numeric_limits<std::uint64_t>::max();
+}
+bool MailStockHost::placeFloorSoap(std::string_view room,b84::routing::Point hotspot){
+    if(!canPlaceFloorSoap(room,hotspot))return false;
+    const auto& recipe=*profile_.floorSoap(room);
+    const auto* row=records_.find(recipe.product);
+    // 44a203..44a243 places the inactive template at the authored
+    // floor point, without removing / replacing any world object.
+    if(!records_.place(row->id,row->incarnation,room,recipe.layer,hotspot))return false;
+    if(visuals_)visuals_({PeepSceneRecords::toName(recipe.product),u"ms",0});
+    return true;
+}
 bool MailStockHost::canInstall(const mail::Recipe& recipe,std::string_view room) const noexcept {
     const auto* canonical=profile_.recipe(recipe.source,recipe.ingredient);
     if(!canonical || recipe.product!=canonical->product || recipe.room!=canonical->room ||
@@ -278,9 +295,13 @@ bool MailStockHost::install(const mail::Recipe& recipe,std::string_view room){
     const auto* before=records_.find(recipe.source),*after=records_.find(recipe.product);
     // Loader 0x10009f8d..0x10009ffa: layer defaults to 1 (Mail's only
     // explicit value is microwave=2). World 0x44a243 -> 0x43ab40 always
-    // starts ms at frame zero; these four recipes have no animation override.
+    // starts ms at frame zero; these recipes have no animation override.
     const auto layer=recipe.authoredProductLayer.value_or(1);
-    if(!records_.replace(before->id,before->incarnation,after->id,after->incarnation,before->point,
+    // Toilet uses the same held-object message as the existing recipes:
+    // supplied offset (0,0), not the authored Woody contact (530,397).
+    const auto point=recipe.evaluation==mail::Evaluation::producerOnly?
+        std::optional{b84::routing::Point{0,0}}:before->point;
+    if(!records_.replace(before->id,before->incarnation,after->id,after->incarnation,point,
                          layer,u"ms"))return false;
     if(visuals_)visuals_({PeepSceneRecords::toName(recipe.product),u"ms",0});
     return true;
