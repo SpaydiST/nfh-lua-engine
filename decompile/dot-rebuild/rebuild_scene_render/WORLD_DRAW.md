@@ -61,8 +61,9 @@ explicit progressing pass. `FrozenFrame` owns its names and index, so
 `DrawSubject` from the current host registry with explicitly known
 activation, residence, anchor and layer. A roomless actor, missing
 placement/layer, unselected frame, or layer outside 0–4 is not turned into
-an invented sprite. The layer-12 antenna and raw layers 5–7 need their
-own native passes.
+an invented sprite. Do not confuse raw special layers 5–7 with a
+combination's authored layer: the latter is resolved before drawing
+(see [room placement](../rebuild_loader/ROOM_PLACEMENT_B84.md)).
 
 `load_world_texture` checks the same native key before exact archive
 lookup and TGA decode. Missing/corrupt members remain visible as typed
@@ -80,11 +81,14 @@ are in the level/world coordinate system, not screenshots:
 | Room3 departure door / woody_enter[0] | `doorleft/w_enter_0006.tga` | 3353/211 |
 | Woody in room3 / start[0] | `woody/w_triumph_0022.tga` | 3442/252 |
 | Neighbor at the recorded room1 contact / burn[0] | `neighbor/n_burn_0000.tga` | 2878/251 |
+| Glued binoculars / ms[0], effective layer 1 | `kit/binoculars_glue/phonebroke.tga` | 2048/312 |
+| Twisted antenna / ms[0], effective layer 3 | `lir/twistedantenna/COLORDOGE.tga` | 432/−27 |
 
 The metadata-only archive has none of those TGA payloads. Ark's empty clip
-still produces no frame; the installed binoculars fixture provides no
-verified effective layer and is withheld. Only the test-generated TGA
-fixture is actually composed.
+still produces no frame. The binoculars use the omitted combination
+layer default (1); the antenna's authored 12 is clamped to 3 in the
+stock profile. Explicit layer zero is not a pointer target. Only the
+test-generated TGA fixture is actually composed.
 
 ```sh
 temp=$(mktemp -d)

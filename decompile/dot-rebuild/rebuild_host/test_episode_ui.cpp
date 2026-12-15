@@ -34,6 +34,55 @@ void geometry(){
     state.mouse.pressed={Command::item,"egg"};
     assert(state.mouse.release({Command::item,"soap"}).command==Command::none);
 }
+void launchBoundary(ui::Screen& screen,ui::Catalog catalog){
+    ui::State u;
+    const auto paint=[&]() -> const ui::Frame& {return screen.render(u,catalog,{},{});};
+    const auto peep=paint().hit({35,208}),sofa=paint().hit({124,208});
+    const auto arrow=paint().hit({729,543});
+    assert(peep.command==Command::stage && sofa.command==Command::stage);
+    assert(arrow.command==Command::start && arrow.name==peep.name);
+    const auto click=[&](const Target& hit,bool twice){
+        u.mouse.press(hit,twice);
+        return u.mouse.release(hit);
+    };
+    assert(click(peep,false)==peep);
+    assert(click(sofa,true)==sofa); // neighbouring tile is not a double activation
+    u.mouse.press(sofa,true);
+    assert(u.mouse.release(peep).command==Command::none);
+    assert(click(peep,true)==peep);
+    u.cancelInput(); // application loses focus in the middle of the sequence
+    assert(click(peep,true)==peep && click(peep,true)==arrow);
+    assert(click({Command::world,"level_peep"},true).command==Command::world);
+    assert(click({Command::item,"egg"},true).command==Command::item);
+    assert(!u.requestOpen({Command::restart},catalog,"level_peep",0));
+    assert(!u.requestOpen({Command::start,sofa.name},catalog,"",0));
+    assert(u.requestOpen(arrow,catalog,"",0) && !u.requestOpen(arrow,catalog,"",0));
+    u.selected=1;
+    assert(!u.takeOpen(catalog,"",0));
+    u.selected=0;
+    assert(u.requestOpen(arrow,catalog,"",0));
+    catalog.sets.at(1).state=nfh::b84::rebuild::SetState::locked;
+    assert(!u.takeOpen(catalog,"",0));
+    assert(!u.requestOpen(arrow,catalog,"",0));
+    assert(click(paint().hit({35,208}),true).command==Command::none);
+    catalog.sets.at(1).state=nfh::b84::rebuild::SetState::playable;
+    assert(u.requestOpen(arrow,catalog,"",0));
+    assert(u.optionsCommand(Command::options) && u.optionsCommand(Command::cancelOptions));
+    assert(!u.takeOpen(catalog,"",0));
+    assert(u.requestOpen(arrow,catalog,"",0));
+    u.cancelInput();
+    assert(!u.takeOpen(catalog,"",0));
+    u.open();u.pause(true);
+    assert(!u.requestOpen(arrow,catalog,"level_peep",1));
+    assert(u.requestOpen({Command::restart},catalog,"level_peep",1));
+    assert(!u.takeOpen(catalog,"level_peep",2));
+    assert(u.requestOpen({Command::restart},catalog,"level_peep",2));
+    assert(!u.takeOpen(catalog,"level_sofa",2));
+    assert(u.requestOpen({Command::restart},catalog,"level_peep",2));
+    assert(u.takeOpen(catalog,"level_peep",2)=="level_peep");
+    assert(!u.takeOpen(catalog,"level_peep",2));
+    std::cout<<"UI_REQUESTS_OK double click, one-shot launch, focus, locks and stale scenes\n";
+}
 void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     ui::Settings draft;
     assert(!draft.editing() && !draft.committed().masterMute && draft.committed().timeLimit);
@@ -52,7 +101,7 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog){
     const auto paint=[&]() -> const ui::Frame& {return screen.render(u,catalog,run,{});};
     const auto click=[&](ui::Point p,Command cmd) {
         const auto hit=paint().hit(p);assert(hit.command==cmd);
-        u.mouse.hot=u.mouse.pressed=hit;
+        u.mouse.press(hit);
         assert(u.optionsCommand(u.mouse.release(paint().hit(p)).command));
     };
     assert(!u.optionsCommand(Command::acceptOptions));
@@ -118,7 +167,7 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
     const auto press=[&](ui::Point p,Command expected){
         const auto hit=paint().hit(p);
         assert(hit.command==expected);
-        u.mouse.hot=u.mouse.pressed=hit;
+        u.mouse.press(hit);
         const auto sent=u.mouse.release(paint().hit(p));
         assert(sent==hit);
         return sent.name;
@@ -150,11 +199,23 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
     };
     for(std::size_t n=0;n<catalog.levels.size();++n){
         u.change(Page::selection);
-        const auto name=press({35+87*static_cast<int>(n),208},Command::stage);
+        const ui::Point tile{35+87*static_cast<int>(n),208};
+        const auto name=press(tile,Command::stage);
         assert(name==catalog.levels[n].name);
         u.selected=n;
-        const auto start=press({729,543},Command::start);
-        assert(name==start);open(start);
+        const auto serial=s.sceneSerial();
+        Target start;
+        if(n==1){
+            u.mouse.press(paint().hit(tile),true);
+            start=u.mouse.release(paint().hit(tile));
+        }else start={Command::start,press({729,543},Command::start)};
+        assert(start.command==Command::start && name==start.name);
+        assert(u.requestOpen(start,catalog,s.data().activeId(),serial));
+        start.name.clear(); // the request must own the name
+        assert(u.page==Page::selection && s.sceneSerial()==serial);
+        const auto posted=u.takeOpen(catalog,s.data().activeId(),s.sceneSerial());
+        assert(posted && name==*posted && !u.takeOpen(catalog,s.data().activeId(),s.sceneSerial()));
+        open(*posted);
     }
     assert(s.data().activeId()=="level_mail");
     const auto until=[&](unsigned frame){
@@ -230,7 +291,11 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
     assert(has(result,"SUCCESS!") && has(result,"71") && has(result,"4"));
     const auto serial=s.sceneSerial();
     press({355,395},Command::restart);
-    open(s.data().activeId());
+    assert(u.requestOpen({Command::restart},catalog,s.data().activeId(),serial));
+    assert(s.terminalReport() && s.sceneSerial()==serial);
+    const auto restart=u.takeOpen(catalog,s.data().activeId(),s.sceneSerial());
+    assert(restart && *restart=="level_mail");
+    open(*restart);
     assert(s.sceneSerial()>serial && !s.terminalReport() && u.selectedItem.empty());
     for(const auto& level:catalog.levels){
         u.change(Page::selection);
@@ -263,6 +328,7 @@ int main(int argc,char** argv){
     auto catalog=readCampaignCatalog({reinterpret_cast<const char*>(data.data()),data.size()});
     const SceneAssets art(dir,argc==3?argv[2]:"");
     ui::Screen screen(bnd,art);
+    launchBoundary(screen,catalog);
     ui::State state;
     ui::Snapshot run;
     const std::vector<std::uint8_t> world(ui::width*ui::worldHeight*4,84);

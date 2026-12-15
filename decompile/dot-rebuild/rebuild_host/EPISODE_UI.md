@@ -7,9 +7,9 @@ launch of the original executable.
 
 ## Controls
 
-* Episode selection: click a playable tile, then the green arrow, or use
-  arrows and Enter. Esc / the cross exits. A dialog tile by itself never
-  adds a level to the game catalog.
+* Episode selection: double-click a playable tile, click it and then the
+  green arrow, or use arrows and Enter. Esc / the cross exits. A dialog
+  tile by itself never adds a level to the game catalog.
 * Play: click an object or the floor. Click an inventory icon to select it,
   again to clear it. Tab cycles items and empty hands. A five-slot strip
   scrolls for additional items. Right-click or F8 offers verified named
@@ -33,6 +33,18 @@ launch of the original executable.
 
 ## Data boundary
 
+* The supplied Lua mod's native notes (`decompile/script-engine-notes/ingame-gui-re.md`,
+  B1–B2) distinguish selection from double-click activation (flag 0x2000).
+  They also trace the retained level name through 0x40ff00 to the later
+  application dispatch at 0x40ff90. The rebuilt host uses one owned request,
+  consumed by the outer message loop after DispatchMessage returns, not
+  inside a button callback or on a world timer. Restart uses this same
+  boundary. Page change, focus loss and minimizing cancel pending input;
+  at dispatch the selection or active episode, scene generation and
+  playability are checked again. Windows supplies double-click timing;
+  both clicks must identify the same enabled tile. This is not a full
+  reproduction of the native message list, frame cadence or confirmation
+  dialogs.
 * The picker reads enabled catalog rows, set state and the actual
   `dialogs/newgameleft.xml` slot order. Briefings use `newgameright`,
   `dialogs/briefing/<stage>.xml` and the matching `gui/main/<stage>.tga`.
@@ -70,7 +82,8 @@ Run the portable target with a private copy of the supported data:
 python3 verify_three_stage_runtime.py /path/to/data --episodes engine_ui
 ```
 
-The test covers authored briefings, locked slots, resized viewport bounds,
+The test covers authored briefings, double-click and ordinary launches,
+one-shot ownership, invalidated requests, locked slots, resized viewport bounds,
 real scene composition, clock stop/resume, item selection, scrolling,
 pointer projection, live pickup and use, the Mail result via additional
 named actions, options draft/apply/cancel, active versus restarted timer

@@ -72,6 +72,10 @@ public:
         if(mailStock_)mailStock_->pollBehaviors();
         if(sofaStock_)sofaStock_->pollBehaviors();
     }
+    // World::tick 0x43b238..0x43b259 posts a separate MP3 before frame 0
+    // advances. Do not infer this music request from SFX event 5.
+    std::function<void()> startMusic;
+    void on_first_frame(wt::WorldTick&) override { if(startMusic)startMusic(); }
     std::int32_t evaluate_terminal_mode(wt::WorldTick& world,std::int32_t previous) override {
         const auto woody=woody_?woody_():std::nullopt;
         if(stock_)return stock_->evaluateTerminal(previous,woody);
@@ -1149,6 +1153,8 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             return std::nullopt;
         },[this](const auto& packet){captureAnimation(packet);},mailStock_.get(),sofaStock_.get(),classicCampaign_?&*classicCampaign_:nullptr,
           pieRecords_?&*pieRecords_:nullptr,pieStock_.get());
+    if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
+        hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
     walkWorld_.advance(hooks);
     // This host presents the result immediately, rather than replaying
     // the original GameOverAnim. Queue its authored cue once at that

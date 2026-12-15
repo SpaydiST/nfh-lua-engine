@@ -7,8 +7,41 @@
 #error Classic order test requires assertions.
 #endif
 
+namespace {
+void placementLayers() {
+    using namespace nfh::rebuild;
+    using Point=nfh::b84::routing::Point;
+    // OffsetFix is a useful differential fixture, NOT the stock policy.
+    // Initial placement can omit layer; an explicit zero on replacement
+    // is not a request to inherit the source layer or its coordinates.
+    const auto layout=nfh84::config::parseLayout(
+        "<level name='sample' size='20/20' angrytime='1'>"
+        "<room name='x' offset='0/0' path1='1/2' path2='3/4'>"
+        "<object name='back'/><object name='base' position='135/-37' layer='2'/>"
+        "</room></level>");
+    const auto local=nfh84::assets::parseObjectsXml(
+        "<object name='back' gfx='bg'/><object name='base' gfx='base'/><object name='variant' gfx='other'/>");
+    auto registry=ClassicSceneRegistry::build(layout,{},local);
+    assert(registry);
+    const auto* back=registry->find("back");
+    const auto* base=registry->find("base");
+    const auto* variant=registry->find("variant");
+    assert(back && back->active && back->layer==0 && back->gfxOrder==1);
+    assert(base && base->layer==2 && base->gfxOrder==2 && variant && !variant->active);
+    assert(registry->replace(base->id,0,variant->id,0,Point{0,0},0,u"ms"));
+    assert((variant->active && variant->layer==0 && variant->point==Point{0,0} && variant->gfxOrder==3));
+    assert((!base->active && base->point==Point{135,-37} && !base->gfxOrder));
+    // The existing restore route reactivates the saved destination marker.
+    assert(registry->replace(variant->id,1,base->id,0,std::nullopt,1,u"ms"));
+    assert((base->active && base->layer==1 && base->point==Point{135,-37} && base->gfxOrder==4));
+    assert(!variant->active && !variant->gfxOrder);
+    std::cout<<"PLACEMENT_LAYERS_OK omitted=0 explicit=0 marker=135/-37 restore=1\n";
+}
+}
+
 int main(int argc,char** argv){
     if(argc!=2)return 2;
+    placementLayers();
     const auto archive=nfh::bnd::Archive::open(std::filesystem::path(argv[1])/"gamedata.bnd");
     const auto xml=[&](const std::string& path){
         const auto bytes=archive.read(path);

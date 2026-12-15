@@ -18,7 +18,7 @@
 #include "../rebuild_scene_render/scene_camera.hpp"
 #include "../rebuild_scene_render/camera_focus.hpp"
 #include "../rebuild_audio/event_audio.hpp"
-#include "../rebuild_audio/background_music.hpp"
+#include "../rebuild_audio/scene_output.hpp"
 #include <algorithm>
 #include <memory>
 #include <limits>
@@ -32,37 +32,34 @@ using nfh::rebuild::RunSession;
 constexpr wchar_t className[]=L"NFH84-Reconstruction-DevHost";
 namespace ui=nfh::rebuild::ui;
 namespace render=nfh::b84::scene_render;
-// Diagnostic device sink: only verified PCM cues, at most eight live voices.
-// Buffers are retained until WOM_DONE/WHDR_DONE or an explicit device reset.
-class PcmOutput {
-    struct Voice {
-        HWAVEOUT device{};
-        WAVEHDR header{};
-        std::shared_ptr<const render::PcmCue> cue;
-        bool prepared=false;
-        ~Voice(){
-            if(!device)return;
-            waveOutReset(device);
-            if(prepared)waveOutUnprepareHeader(device,&header,sizeof(header));
-            waveOutClose(device);
-        }
-    };
-    std::vector<std::unique_ptr<Voice>> voices_;
+// One verified PCM voice. The owning SceneOutput keeps a dedicated jingle
+// slot separate from up to eight effects. Buffers live until WHDR_DONE/reset.
+class WaveVoice {
+    HWAVEOUT device{};
+    WAVEHDR header{};
+    std::shared_ptr<const render::PcmCue> cue;
+    bool prepared=false;
 public:
-    void stop() {voices_.clear();}
-    void retire() {
-        voices_.erase(std::remove_if(voices_.begin(),voices_.end(),[](const auto& voice){
-            return (voice->header.dwFlags & WHDR_DONE)!=0;
-        }),voices_.end());
+    WaveVoice()=default;
+    WaveVoice(const WaveVoice&)=delete;
+    WaveVoice& operator=(const WaveVoice&)=delete;
+    ~WaveVoice(){
+        if(!device)return;
+        waveOutReset(device);
+        if(prepared)waveOutUnprepareHeader(device,&header,sizeof(header));
+        waveOutClose(device);
     }
-    bool play(std::shared_ptr<const render::PcmCue> cue) {
-        if(!cue)return false;
-        retire();
+    bool done() const {return (header.dwFlags & WHDR_DONE)!=0;}
+    bool setPaused(bool paused) {
+        return (paused?waveOutPause(device):waveOutRestart(device))==MMSYSERR_NOERROR;
+    }
+    bool play(std::shared_ptr<const render::PcmCue> sample) {
+        if(!sample || device)return false;
+        cue=std::move(sample);
         const auto pcm=cue->pcm;
-        if(voices_.size()>=8 || !pcm.sample_bytes || pcm.sample_offset>cue->bytes.size() ||
+        if(!pcm.sample_bytes || pcm.sample_offset>cue->bytes.size() ||
            pcm.sample_bytes>cue->bytes.size()-pcm.sample_offset ||
            pcm.sample_bytes>std::numeric_limits<DWORD>::max())return false;
-        // The PCM parser has already validated bits, rate, channel count and block alignment.
         WAVEFORMATEX fmt{};
         fmt.wFormatTag=WAVE_FORMAT_PCM;
         fmt.nChannels=pcm.channels;
@@ -71,18 +68,15 @@ public:
         fmt.nBlockAlign=static_cast<WORD>(pcm.channels*(pcm.bits/8));
         if(!fmt.nBlockAlign || fmt.nSamplesPerSec>std::numeric_limits<DWORD>::max()/fmt.nBlockAlign)return false;
         fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
-        auto voice=std::make_unique<Voice>();
-        voice->cue=std::move(cue);
-        if(waveOutOpen(&voice->device,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR)return false;
-        voice->header.lpData=reinterpret_cast<LPSTR>(const_cast<std::uint8_t*>(voice->cue->bytes.data()+pcm.sample_offset));
-        voice->header.dwBufferLength=static_cast<DWORD>(pcm.sample_bytes);
-        if(waveOutPrepareHeader(voice->device,&voice->header,sizeof(voice->header))!=MMSYSERR_NOERROR)return false;
-        voice->prepared=true;
-        if(waveOutWrite(voice->device,&voice->header,sizeof(voice->header))!=MMSYSERR_NOERROR)return false;
-        voices_.push_back(std::move(voice));
-        return true;
+        if(waveOutOpen(&device,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR)return false;
+        header.lpData=reinterpret_cast<LPSTR>(const_cast<std::uint8_t*>(cue->bytes.data()+pcm.sample_offset));
+        header.dwBufferLength=static_cast<DWORD>(pcm.sample_bytes);
+        if(waveOutPrepareHeader(device,&header,sizeof(header))!=MMSYSERR_NOERROR)return false;
+        prepared=true;
+        return waveOutWrite(device,&header,sizeof(header))==MMSYSERR_NOERROR;
     }
 };
+using PcmOutput=nfh::b84::audio::SceneOutput<WaveVoice>;
 struct View {
     std::unique_ptr<RunSession> session;
     std::unique_ptr<nfh::rebuild::SceneAssets> art;
@@ -155,7 +149,7 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u) {
                      v.session->data().levelData(),v.media->soundSource().get(),v.audioEnabled)){
             if(!hit.pcm)continue;
             if(v.decodedCues<std::numeric_limits<std::size_t>::max())++v.decodedCues;
-            if(!v.audio.play(hit.pcm))v.notice=L"Could not play a sound (device unavailable or voice limit).";
+            if(!v.audio.play(hit))v.notice=L"Could not play a sound (device unavailable or voice limit).";
         }
     }
     const auto* room=v.session->data().observedRoom();
@@ -259,16 +253,18 @@ void printThumb(HDC dc,int x,int y,const nfh::b84::tga::Image& img) {
 }
 bool inPresentation(const View& v) noexcept {return v.screen && !v.diagnostics;}
 void syncAudioMode(View& v) {
-    if(!v.audioEnabled)v.audio.stop();
+    using nfh::b84::audio::OutputMode;
     const auto page=v.ui.page==ui::Page::options?v.ui.returnPage:v.ui.page;
-    if(v.audioEnabled && (page==ui::Page::selection ||
-       (page==ui::Page::play && v.session->walkPacerEnabled())))
-        (void)v.music.resume();
-    else
-        (void)v.music.pause();
+    auto mode=OutputMode::suspended;
+    if(!v.audioEnabled)mode=OutputMode::muted;
+    else if(page==ui::Page::selection)mode=OutputMode::running;
+    else if(page==ui::Page::play && v.session->walkPacerEnabled())
+        mode=v.session->sceneFrame()==0?OutputMode::awaitingFirstTick:OutputMode::running;
+    v.audio.sync(v.music,mode);
 }
 void menuMusic(View& v) {
     using nfh::b84::audio::MusicTrack;
+    v.audio.stop(); // also retire any paused jingle, including failed scene switches
     if(!inPresentation(v) || v.session->isPieDiagnostic()){
         v.music.stop();
     }else if(v.media && v.media->hasSoundArchive()){
@@ -281,8 +277,7 @@ void suspend(HWND hwnd,View& v) {
     v.session->disableWalkPacer();
     KillTimer(hwnd,1);
     v.cameraTimer.reset();
-    v.audio.stop();
-    (void)v.music.pause();
+    v.audio.sync(v.music,nfh::b84::audio::OutputMode::suspended);
 }
 bool run(HWND hwnd,View& v) {
     if(v.session->terminalReport() || !v.session->data().active())return false;
@@ -347,11 +342,10 @@ void transition(HWND hwnd,View& v,const ui::Target& target) {
         for(std::size_t i=0;i<levels.size();++i)if(levels[i].name==target.name)v.ui.selected=i;
         v.notice.clear();
         break;
-    case Command::start:
-        if(v.ui.selected<levels.size() && levels[v.ui.selected].name==target.name)
-            openEpisode(hwnd,v,target.name);
+    case Command::start:case Command::restart:
+        (void)v.ui.requestOpen(target,v.session->data().catalog(),
+            v.session->data().activeId(),v.session->sceneSerial());
         break;
-    case Command::restart:openEpisode(hwnd,v,v.session->data().activeId());break;
     case Command::episodes:
         suspend(hwnd,v);
         v.notice.clear();
@@ -572,8 +566,7 @@ void showSceneMenu(HWND hwnd,View& v,POINT screen) {
         v.session->disableWalkPacer();
         KillTimer(hwnd,1);
         v.cameraTimer.reset();
-        v.audio.stop();
-        (void)v.music.pause();
+        v.audio.sync(v.music,nfh::b84::audio::OutputMode::suspended);
     }
     v.popupOpen=true;
     const auto chosen=static_cast<UINT>(TrackPopupMenuEx(menu,TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTBUTTON,
@@ -607,10 +600,13 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     switch(message){
         case WM_ACTIVATEAPP:
         case WM_SIZE:
-            if(((message==WM_ACTIVATEAPP && !key) || (message==WM_SIZE && key==SIZE_MINIMIZED)) &&
-               !v->popupOpen && v->ui.page==ui::Page::play && v->session->walkPacerEnabled()){
-                if(inPresentation(*v))v->ui.pause(true);
-                suspend(hwnd,*v);
+            if((message==WM_ACTIVATEAPP && !key) || (message==WM_SIZE && key==SIZE_MINIMIZED)){
+                v->ui.cancelInput();
+                if(GetCapture()==hwnd)ReleaseCapture();
+                if(!v->popupOpen && v->ui.page==ui::Page::play && v->session->walkPacerEnabled()){
+                    if(inPresentation(*v))v->ui.pause(true);
+                    suspend(hwnd,*v);
+                }
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             return 0;
@@ -631,6 +627,9 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                     refreshLiveMedia(*v,false);
                     InvalidateRect(hwnd,nullptr,FALSE);
                 }
+                // Poll actual hardware completion even between logic frames.
+                // Never restart the background over a terminal result cue.
+                if(!v->session->terminalReport())syncAudioMode(*v);
                 checkTerminal(hwnd,*v);
             }
             return 0;
@@ -645,19 +644,28 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
                 }
             }
             return 0;
-        case WM_MOUSELEAVE:
         case WM_CAPTURECHANGED:
+            // ReleaseCapture sends this synchronously after a completed click.
+            // Preserve that tile until the second press; cancel interrupted drags.
+            if(v->ui.mouse.pressed.command==ui::Command::none)return 0;
+            [[fallthrough]];
+        case WM_MOUSELEAVE:
             if(inPresentation(*v)){
                 v->ui.mouse.clear();
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             return 0;
+        case WM_CANCELMODE:
+            v->ui.cancelInput();
+            InvalidateRect(hwnd,nullptr,FALSE);
+            return DefWindowProcW(hwnd,message,key,data);
         case WM_LBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:
             if(inPresentation(*v) && !v->popupOpen){
                 UpdateWindow(hwnd);
                 if(!inPresentation(*v))return 0;
                 SetCapture(hwnd);
-                v->ui.mouse.pressed=v->ui.mouse.hot=underMouse(hwnd,*v,data);
+                v->ui.mouse.press(underMouse(hwnd,*v,data),message==WM_LBUTTONDBLCLK);
                 InvalidateRect(hwnd,nullptr,FALSE);
             }
             return 0;
@@ -909,7 +917,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     }
     WNDCLASSEXW cls{};
     cls.cbSize=sizeof(cls);
-    cls.style=CS_HREDRAW|CS_VREDRAW;
+    cls.style=CS_HREDRAW|CS_VREDRAW|CS_DBLCLKS;
     cls.hInstance=instance;
     cls.lpszClassName=className;
     cls.lpfnWndProc=WndProc;
@@ -925,6 +933,20 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
     while((got=GetMessageW(&message,nullptr,0,0))>0){
         TranslateMessage(&message);
         DispatchMessageW(&message);
+        // Consume an owned request only after the control callback unwinds.
+        // Menu pages have no running world timer, so do not wait for WM_TIMER.
+        if(view.ui.pendingOpen){
+            if(!IsWindow(hwnd) || !inPresentation(view) || view.popupOpen || IsIconic(hwnd)){
+                view.ui.cancelInput();
+                continue;
+            }
+            if(GetCapture()==hwnd)ReleaseCapture();
+            if(auto id=view.ui.takeOpen(view.session->data().catalog(),
+                                        view.session->data().activeId(),view.session->sceneSerial())){
+                openEpisode(hwnd,view,std::move(*id));
+                InvalidateRect(hwnd,nullptr,FALSE);
+            }
+        }
     }
     return got<0?5:static_cast<int>(message.wParam);
 }

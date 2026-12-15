@@ -1,4 +1,4 @@
-#include "background_music.hpp"
+#include "scene_output.hpp"
 #include "../rebuild_bnd/media_archives.hpp"
 #include <chrono>
 #include <iostream>
@@ -75,6 +75,127 @@ void mapping() {
     CHECK(music_member(MusicTrack::slow,0)=="music/ingame1_slow.mp3");
     CHECK(music_member(MusicTrack::slow,UINT32_MAX)=="music/ingame2_slow.mp3");
     CHECK(music_member(static_cast<MusicTrack>(100)).empty());
+}
+
+// Exercise the same SceneOutput used by HostWin32. Completion is controlled
+// independently of elapsed time, world frames and the background decoder.
+struct VoiceProbe {
+    static inline VoiceProbe* last=nullptr;
+    static inline bool reject=false;
+    static inline unsigned active=0;
+    bool started=false,ended=false,paused=false,badPause=false;
+    bool play(const std::shared_ptr<const MusicBackend::Cue>& sample) {
+        if(!sample || reject)return false;
+        last=this;
+        ++active;
+        return started=true;
+    }
+    bool done() const {return ended;}
+    bool setPaused(bool value) {
+        if(badPause)return false;
+        paused=value;
+        return true;
+    }
+    ~VoiceProbe(){
+        if(last==this)last=nullptr;
+        if(started)--active;
+    }
+};
+
+void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* mounted) {
+    using Mode=OutputMode;
+    using Track=MusicTrack;
+    const auto game=nfh::bnd::Archive::open(data/"gamedata.bnd");
+    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;};
+    const Request journal[]={{0,{},"music/jingle_levelstart.mp3"},{1,5u,{}},
+                             {500,{},"music/jingle_joke.mp3"}};
+    EventAudio events;
+    auto hits=events.drain(42,std::vector<Request>(std::begin(journal),std::end(journal)),game,mounted,true);
+    CHECK(hits.size()==3 && hits[0].music && hits[1].pcm && !hits[1].music && hits[2].music);
+    // The test double only checks submission/control, never sample content.
+    // Windows codec acceptance is tested separately by test_event_audio.cpp.
+    auto metadataOnly=hits[0];metadataOnly.pcm.reset();
+    if(!hits[0].pcm)hits[0].pcm=hits[1].pcm;
+    if(!hits[2].pcm)hits[2].pcm=hits[1].pcm;
+    auto probe=std::make_unique<Probe>();
+    auto& p=*probe;
+    BackgroundMusic bed(std::move(probe));
+    SceneOutput<VoiceProbe> bus;
+    const auto sync=[&](Mode mode){bus.sync(bed,mode);};
+    p.block=true;
+    CHECK(bed.start(Track::normal,mounted,1,true));
+    waitFor([&]{return p.entered.load();});
+    sync(Mode::awaitingFirstTick);
+    CHECK(bus.play(hits[0]));
+    auto* intro=VoiceProbe::last;
+    CHECK(intro && !intro->paused);
+    sync(Mode::running);
+    p.block=false;
+    waitReady(bed,MusicState::paused);
+    for(unsigned n=0;n<8;++n) CHECK(bus.play(hits[1]));
+    CHECK(!bus.play(hits[1]));
+    for(int n=0;n<1000;++n)sync(Mode::running);
+    CHECK(p.paused && p.resumes==0 && VoiceProbe::active==9);
+    sync(Mode::suspended);
+    CHECK(intro->paused && VoiceProbe::active==1);
+    sync(Mode::running);
+    CHECK(!intro->paused && p.paused && p.resumes==0);
+    intro->ended=true;
+    sync(Mode::running);sync(Mode::running);
+    CHECK(!VoiceProbe::active && p.resumes==1 && p.starts==1 && !p.paused);
+
+    // Failure to obtain a sample/device does not stop or strand music.
+    CHECK(!bus.play(metadataOnly));
+    VoiceProbe::reject=true;
+    CHECK(!bus.play(hits[0]));
+    sync(Mode::running);
+    CHECK(!p.paused && p.pauses==0);
+    VoiceProbe::reject=false;
+    CHECK(bus.play(hits[2]));
+    sync(Mode::running);
+    CHECK(p.paused && p.pauses==1);
+    VoiceProbe::reject=true;
+    CHECK(!bus.play(hits[0]) && VoiceProbe::active==1);
+    VoiceProbe::reject=false;
+    CHECK(bus.play(hits[0]) && VoiceProbe::active==1);
+    sync(Mode::suspended);
+    VoiceProbe::last->badPause=true;
+    sync(Mode::running);
+    CHECK(!VoiceProbe::active && p.resumes==2 && !p.paused);
+
+    CHECK(bus.play(hits[2]));sync(Mode::running);
+    sync(Mode::muted);
+    CHECK(!VoiceProbe::active && p.paused);
+    sync(Mode::running);
+    CHECK(!VoiceProbe::active && !p.paused && p.starts==1);
+    CHECK(bus.play(hits[2]));sync(Mode::running);
+    VoiceProbe::last->ended=true;
+    sync(Mode::suspended);
+    CHECK(!VoiceProbe::active && p.paused);
+    sync(Mode::running);
+    CHECK(!p.paused);
+
+    // A restart drops any outstanding voice. A fast-completing intro must
+    // also release a background that has not finished decoding yet.
+    CHECK(bus.play(hits[0]));sync(Mode::running);
+    bus.stop();bed.stop();
+    CHECK(!VoiceProbe::active && !p.running);
+    p.entered=false;p.block=true;
+    CHECK(bed.start(Track::normal,mounted,1,true));
+    waitFor([&]{return p.entered.load();});
+    CHECK(bus.play(hits[0]));sync(Mode::running);
+    VoiceProbe::last->ended=true;
+    sync(Mode::running);
+    p.block=false;
+    waitReady(bed,MusicState::playing);
+    CHECK(!VoiceProbe::active && p.starts==2 && !p.paused);
+    CHECK(bed.start(Track::normal,mounted,1,true));
+    waitReady(bed,MusicState::paused);
+    sync(Mode::awaitingFirstTick);
+    CHECK(!bus.play(metadataOnly));
+    sync(Mode::running);
+    CHECK(!p.paused && bed.state()==MusicState::playing);
+    std::cout<<"JINGLE_GATE_OK held=1 late_decode=1 pause_resume=1 muted=1 failed=1 restart=1\n";
 }
 
 void exercise(const std::filesystem::path& data,const std::filesystem::path& sound,
@@ -171,6 +292,7 @@ int main(int argc,char** argv) try {
         return 0;
     }
     exercise(argv[1],argv[2],source.get());
+    jingle_gate(argv[1],source.get());
     std::cout<<"Background: 7 distinct frame chains, transition/pause/cancel/error tests with probe passed\n";
     if (argc==4) {
         CHECK(std::string(argv[3])=="device");

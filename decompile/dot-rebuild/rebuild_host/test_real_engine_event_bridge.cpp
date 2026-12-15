@@ -1,6 +1,7 @@
 #include "diagnostic_pointer.hpp"
 #include "../rebuild_audio/event_audio.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <iostream>
@@ -18,6 +19,45 @@ int main(int argc,char** argv){
     if(argc!=2 && argc!=4)return 2;
     const std::filesystem::path data=argv[1], graphics=argc==4?argv[2]:"", sound=argc==4?argv[3]:"";
     RunSession s(data,true);
+    {
+        EventAudio campaign;
+        const auto start=[&](const char* id,bool enabled){
+            const auto prior=s.sceneSerial();
+            assert(s.openStage(id)==OpenStage::opened && s.sceneSerial()!=prior);
+            auto source=HostMedia::bind(s,data,graphics,sound);
+            assert(source && source->boundTo(s) && source->soundSource().get());
+            const auto drain=[&](bool play){
+                return campaign.drain(s.sceneSerial(),s.soundRequests(),s.data().levelData(),
+                                      source->soundSource().get(),play);
+            };
+            assert(s.sceneFrame()==0 && drain(true).empty());
+            s.enableWalkPacer(1000);
+            assert(!s.pollWalk(1001) && s.sceneFrame()==0 && drain(true).empty());
+            (void)s.pollWalk(1084);
+            assert(s.sceneFrame()==1 && !s.soundRequests().empty());
+            const auto& cue=s.soundRequests().front();
+            assert(cue.logicFrame==0 && !cue.event && cue.exactMusic=="music/jingle_levelstart.mp3");
+            const auto heard=drain(enabled);
+            if(enabled){
+                assert(!heard.empty() && heard[0].logicFrame==0 && heard[0].music &&
+                       heard[0].member=="music/jingle_levelstart.mp3");
+            }else assert(heard.empty());
+            assert(drain(true).empty());
+            s.disableWalkPacer();
+            assert(!s.pollWalk(6500) && s.sceneFrame()==1 && drain(true).empty());
+            for(unsigned i=0;i<60;++i)s.advanceScene();
+            const auto& journal=s.soundRequests();
+            assert(std::count_if(journal.begin(),journal.end(),[](const auto& r){
+                return r.exactMusic=="music/jingle_levelstart.mp3";})==1);
+            assert(std::count_if(journal.begin(),journal.end(),[](const auto& r){
+                return r.event==5u;})==1);
+        };
+        start("level_mail",true);
+        start("level_mail",true); // restart, new scene serial
+        start("level_sofa",false);
+        start("level_peep",true);
+        std::cout<<"CAMPAIGN_AUDIO_START_OK normal=3 muted=1 duplicate=0 late=0\n";
+    }
     assert(s.openDiagnosticPie()==OpenStage::opened);
     auto media=HostMedia::bind(s,data,graphics,sound);
     assert(media && media->soundSource().get());

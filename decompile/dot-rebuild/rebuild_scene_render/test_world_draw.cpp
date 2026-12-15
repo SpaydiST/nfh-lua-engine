@@ -138,11 +138,30 @@ static void real(const bnd::Archive& archive) {
     CHECK(!clock.render_pass(true).frame && scene.plan(from(*ark),{"anc/ark","open",0},{}).error==DrawBindError::no_frame);
     CHECK(registry->installGlue("room1",{0,0}));
     const auto* glue=registry->find("kit/binoculars_glue");
-    CHECK(glue && glue->active && !glue->layer);
+    CHECK(glue && glue->active && glue->layer==1);
     CHECK(clock.activate(scene,"kit/binoculars_glue","ms",0)==SelectionError::none);
-    CHECK(scene.plan(from(*glue),*clock.render_pass(true).frame,{}).error==DrawBindError::missing_layer);
+    const auto glueFrame=clock.render_pass(true);
+    CHECK(glueFrame.frame);
+    plan=scene.plan(from(*glue),*glueFrame.frame,{});
+    CHECK(plan && plan.value->layer==1 && plan.value->member=="kit/binoculars_glue/phonebroke.tga");
+    CHECK(plan.value->origin.x==2048 && plan.value->origin.y==312);
+    CHECK(scene.hit_region(from(*glue),"ms",{710,355}));
+    auto background=from(*glue);
+    background.layer=0;
+    CHECK(!scene.hit_region(background,"ms",{710,355}));
     CHECK(!registry->find("kit/binoculars")->active);
-    std::puts("Real Peep draw records: exact scoped member paths, room origins, actor/door pivots; empty Ark, unknown product layer and missing payloads fail closed.");
+    // The pinned combination authors layer 12, but the stock loader caps
+    // combination layers at 3. This is not a raw layer-12 draw request.
+    CHECK(registry->placeVariant(nfh::rebuild::PeepSceneRecords::Trap::antenna,"lir",{0,0}));
+    const auto* antenna=registry->find("lir/twistedantenna");
+    CHECK(antenna && antenna->active && antenna->layer==3);
+    CHECK(clock.activate(scene,antenna->name,"ms",0)==SelectionError::none);
+    const auto antennaFrame=clock.render_pass(true);
+    CHECK(antennaFrame.frame);
+    plan=scene.plan(from(*antenna),*antennaFrame.frame,{});
+    CHECK(plan && plan.value->layer==3 && plan.value->member=="lir/twistedantenna/COLORDOGE.tga");
+    CHECK(plan.value->origin.x==432 && plan.value->origin.y==-27);
+    std::puts("Real Peep draw records: exact keys, room origins, actor/door pivots, combination layers 1/3 and layer-zero hit exclusion; empty Ark and missing payloads fail closed.");
 }
 
 int main(int argc,char** argv) {

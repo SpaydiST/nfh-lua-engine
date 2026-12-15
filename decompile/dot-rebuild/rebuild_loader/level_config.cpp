@@ -279,6 +279,16 @@ std::optional<bool> maybeBool(const Xml& n, std::string_view key) {
     }
     return std::nullopt;
 }
+Placement readPlacement(const Xml& n, Placement::Kind kind) {
+    // Loader.dll 0x10008b80..98 passes a missing attribute to the integer
+    // converter, which returns 0 for null (0x1000c6a2..be). Do not apply
+    // combine.xml's separate default/clamp, or silently accept bad text.
+    const auto layer = maybeNumber<std::int32_t>(n, "layer");
+    std::optional<std::string> animation;
+    if (const auto* a = attr(n, "animation")) animation = *a;
+    return {kind, required(n, "name"), layer.value_or(0), maybePoint(n, "position"),
+            std::move(animation), maybeBool(n, "visible"), layer.has_value()};
+}
 void distinct(std::set<std::string>& names, const std::string& value, const char* category) {
     if (!names.insert(value).second) throw Error(std::string("Duplicate ") + category + ": " + value);
 }
@@ -340,13 +350,7 @@ Layout parseLayout(std::string_view xml) {
         // root child as proof of a global placement, or guess between two.
         if (n.tag == "object" && attr(n, "name") && *attr(n, "name") == "house") {
             if (houseSeen || !out.rooms.empty()) out.globalHouse.reset();
-            else {
-                std::optional<std::string> animation;
-                if (const auto* a = attr(n, "animation")) animation = *a;
-                out.globalHouse = Placement{Placement::Kind::object, "house",
-                    number<std::int32_t>(n, "layer"), maybePoint(n, "position"),
-                    std::move(animation), maybeBool(n, "visible")};
-            }
+            else out.globalHouse = readPlacement(n, Placement::Kind::object);
             houseSeen = true;
         }
         if (n.tag != "room") continue;
@@ -360,14 +364,10 @@ Layout parseLayout(std::string_view xml) {
                 room.floors.push_back({point(child, "offset"), point(child, "size"),
                                        maybePoint(child, "hotspot"), maybeBool(child, "wall")});
             } else if (child.tag == "actor" || child.tag == "door" || child.tag == "object") {
-                if (required(child, "name") == "house") out.globalHouse.reset();
                 const auto k = child.tag == "actor" ? Placement::Kind::actor :
                                child.tag == "door" ? Placement::Kind::door : Placement::Kind::object;
-                auto p = maybePoint(child, "position");
-                std::optional<std::string> anim;
-                if (const auto* a = attr(child, "animation")) anim = *a;
-                room.placements.push_back({k, required(child, "name"), number<std::int32_t>(child, "layer"),
-                                           p, std::move(anim), maybeBool(child, "visible")});
+                room.placements.push_back(readPlacement(child, k));
+                if (room.placements.back().name == "house") out.globalHouse.reset();
             }
         }
         out.rooms.push_back(std::move(room));

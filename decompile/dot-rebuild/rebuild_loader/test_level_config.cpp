@@ -113,12 +113,34 @@ void synthetic() {
     const std::string bg="<object name='house' layer='0'/>";
     const std::string room="<room name='x' offset='0/0' path1='1/2' path2='3/4'>";
     const auto placed=house(bg+"<object name='shadow' layer='5'/>"+room+"</room>");
-    assert(placed && placed->name=="house" && placed->kind==Placement::Kind::object);
+    assert(placed && placed->layerAuthored && placed->name=="house" && placed->kind==Placement::Kind::object);
+    const auto inferred=house("<object name='house'/>");
+    assert(inferred && !inferred->layerAuthored && initializeRoomPlacement(*inferred).layer==0);
     const auto initial=initializeRoomPlacement(*placed);
     assert(initial.layer==0 && initial.visible && initial.animation=="ms" &&
            initial.position.x==0 && initial.position.y==0);
     assert(!house("") && !house(bg+bg) && !house(room+"</room>"+bg));
     assert(!house(room+bg+"</room>") && !house(bg+room+bg+"</room>"));
+    rejects([&] { house("<object name='house' layer=''/>"); });
+    const auto layerLayout=[&](const std::string& children){
+        return parseLayout("<level name='sample' size='20/20' angrytime='1'>"+room+children+"</room></level>");
+    };
+    const auto layered=layerLayout("<!-- layer='7' -->"
+        "<actor name='a'/><door name='d'/><object name='b' position='135/-37'/>"
+        "<object name='c' layer='0'/><object name='s' layer=' +7 '/>");
+    const auto& records=layered.rooms.at(0).placements;
+    assert(records.size()==5);
+    for (std::size_t i=0; i<4; ++i) {
+        assert(records[i].layerAuthored==(i==3));
+        assert(initializeRoomPlacement(records[i]).layer==0);
+    }
+    assert(records[2].position && records[2].position->y==-37);
+    assert(records[4].layerAuthored && initializeRoomPlacement(records[4]).layer==7);
+    for (const std::string bad : {"", " ", "+-1", "1.5", "0x2", "7x", "2147483648", "-2147483649"})
+        rejects([&] { layerLayout("<object name='b' layer='"+bad+"'/>"); });
+    rejects([&] { layerLayout("<object name='b' layer='0' layer='1'/>"); });
+    rejects([&] { layerLayout("<door position='1/2'/>"); });
+    rejects([&] { layerLayout("<actor name='a' position='12/bad'/>"); });
     const auto custom=house("<object name='house' layer='2' visible='false' position='1/-2' animation='new'/>");
     assert(custom && custom->layer==2 && custom->visible==false && custom->animation=="new" &&
            custom->position && custom->position->y==-2);

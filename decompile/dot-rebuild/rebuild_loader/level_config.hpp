@@ -28,11 +28,15 @@ struct Edge {
 struct Placement {
     enum class Kind { door, actor, object } kind;
     std::string name;
+    // Effective AddObjectMsg layer; missing level.xml layer is zero.
     std::int32_t layer;
     std::optional<Point> position;
     std::optional<std::string> animation;
     // Authored level.xml only; absence is not a resolved AddObjectMsg value.
     std::optional<bool> visible = std::nullopt;
+    // Preserve the difference between omission and an explicit layer="0".
+    // An aggregate constructed with a layer by hand is explicit by default.
+    bool layerAuthored = true;
 };
 struct InitialRoomPlacement {
     Point position;

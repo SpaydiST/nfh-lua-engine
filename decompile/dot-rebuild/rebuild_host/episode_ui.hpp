@@ -10,9 +10,11 @@
 #include "../rebuild_scene_render/scene_render.hpp"
 #include <algorithm>
 #include <charconv>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace nfh::rebuild::ui {
@@ -73,14 +75,27 @@ struct Frame {
 };
 struct Input {
     Target hot{},pressed{};
-    void clear(){hot={};pressed={};}
+    std::string lastTile;
+    bool activateTile=false;
+    void clear(){hot={};pressed={};lastTile.clear();activateTile=false;}
+    void press(const Target& under,bool doubleClick=false) {
+        // Windows recognises a double click by position, not by dialog control.
+        // Only a second press on the same enabled tile may activate a level.
+        activateTile=doubleClick && under.command==Command::stage &&
+            !lastTile.empty() && under.name==lastTile;
+        lastTile.clear();
+        pressed=hot=under;
+    }
     // A changed stage/item under the same point must not receive the old click.
     Target release(const Target& under) {
-        const auto sent=pressed==under?pressed:Target{};
+        auto sent=pressed==under?pressed:Target{};
+        if(activateTile && sent.command==Command::stage)sent.command=Command::start;
         clear();
+        if(sent.command==Command::stage)lastTile=sent.name;
         return sent;
     }
 };
+inline bool allowed(const Catalog& c,const Level& l);
 struct State {
     Page page=Page::selection;
     std::size_t selected=0,first=0;
@@ -90,9 +105,42 @@ struct State {
     Settings settings;
     Page returnPage=Page::selection;
     bool startedWithLimit=true;
+    // Build 84 MenuState posts a retained level name to the application.
+    // Never open a stage while dispatching its source control.
+    struct OpenRequest { Page source; std::string id; std::uint64_t serial; };
+    std::optional<OpenRequest> pendingOpen;
+    void cancelInput(){mouse.clear();pendingOpen.reset();}
+    bool canOpen(const Catalog& catalog,const std::string& id,const std::string& active) const {
+        if(id.empty())return false;
+        if(page==Page::selection)
+            return selected<catalog.levels.size() && catalog.levels[selected].name==id &&
+                allowed(catalog,catalog.levels[selected]);
+        return (page==Page::pause || page==Page::result) && active==id &&
+            std::any_of(catalog.levels.begin(),catalog.levels.end(),[&](const auto& level){
+                return level.name==id && allowed(catalog,level);
+            });
+    }
+    bool requestOpen(const Target& hit,const Catalog& catalog,const std::string& active,std::uint64_t serial){
+        if(pendingOpen)return false;
+        if(page==Page::selection ? hit.command!=Command::start : hit.command!=Command::restart)
+            return false;
+        const auto& id=page==Page::selection?hit.name:active;
+        if(!canOpen(catalog,id,active))return false;
+        pendingOpen=OpenRequest{page,id,serial};
+        mouse.clear();
+        return true;
+    }
+    std::optional<std::string> takeOpen(const Catalog& catalog,const std::string& active,std::uint64_t serial){
+        if(!pendingOpen)return std::nullopt;
+        auto request=std::move(*pendingOpen);
+        pendingOpen.reset();
+        if(page!=request.source || serial!=request.serial || !canOpen(catalog,request.id,active))
+            return std::nullopt;
+        return std::move(request.id);
+    }
     void change(Page next){
         if(page==Page::options && next!=Page::options)settings.cancel();
-        page=next;mouse.clear();
+        page=next;cancelInput();
     }
     bool optionsCommand(Command command) {
         if(command==Command::options){

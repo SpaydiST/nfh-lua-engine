@@ -41,7 +41,7 @@ void check(const nfh::bnd::Archive& archive) {
             const auto initial = initializeRoomPlacement(p);
             if (initial.visible) ++emittedVisible;
             assert(initial.visible == (!p.visible || *p.visible));
-            assert(initial.layer == p.layer);
+            assert(p.layerAuthored && initial.layer == p.layer);
             if (p.position) assert(initial.position.x == p.position->x && initial.position.y == p.position->y);
             else assert(initial.position.x == 0 && initial.position.y == 0);
             if (p.animation) assert(initial.animation == *p.animation);
