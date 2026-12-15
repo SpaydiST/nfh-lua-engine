@@ -44,7 +44,7 @@ struct Bridge final:mtick::TickHost {
         return host.routeBehavior(id,message,target,flags);
     }
 };
-enum class Case { retry, paused, noScript, stale };
+enum class Case { retry, paused, noScript, removed, replaced };
 void run(const HostSession& session,Case test){
     auto doors=LiveDoors::load(session.active()->layout);
     assert(doors);
@@ -95,26 +95,34 @@ void run(const HostSession& session,Case test){
     const auto at=host->observation().actor;
     assert(at.room=="kit" && !within_gate_distance(at.position.x,target->x));
     const auto blocked=bridge.deliveries;
-    if(test==Case::stale){
+    if(test==Case::removed || test==Case::replaced){
         const auto dirty=host->observe(recipe->product)->identity;
         const auto clean=host->observe(recipe->source)->identity;
         assert(host->restore({actor->id,recipe->product,recipe->source,dirty,clean,1}));
-        assert(host->install(*recipe,"kit") && host->observe(recipe->product)->identity!=dirty);
+        if(test==Case::replaced)
+            assert(host->install(*recipe,"kit") && host->observe(recipe->product)->identity!=dirty);
+        // Keep a blocker for one more drain: don't consume, change jobs or
+        // score simply because the canonical target was removed/replaced.
+        actor->jobs.push(std::make_shared<Block>());
         tick();
         assert(bridge.deliveries==blocked+1 && pending.size()==1 && !host->observation().count);
-        return;
     }
+    const auto tries=bridge.deliveries;
     tick();
-    assert(bridge.deliveries==blocked+1 && pending.empty() && !host->observation().count);
+    assert(bridge.deliveries==tries+1 && pending.empty() && !host->observation().count);
+    // A once rule consumed with no active target is never rearmed.
+    if(test==Case::removed)assert(host->install(*recipe,"kit"));
     for(unsigned i=0;i<600;++i)tick();
-    assert(bridge.deliveries==blocked+1 && host->observation().count==1 &&
-           host->observation().points==10 && !host->observe(recipe->product)->active);
+    assert(bridge.deliveries==tries+1 && pending.empty());
+    const bool removed=test==Case::removed;
+    assert(host->observation().count==(removed?0:1) && host->observation().points==(removed?0:10));
+    assert(host->observe(recipe->product)->active==removed);
 }
 }
 int main(int argc,char** argv){
     if(argc!=2)return 2;
     HostSession session{std::filesystem::path(argv[1])};
     assert(session.openStage("level_mail")==OpenStage::opened);
-    for(auto c:{Case::retry,Case::paused,Case::noScript,Case::stale})run(session,c);
-    std::cout<<"MAIL_QUEUE_OK blocked deferred; retry outside range; paused and absent consume; stale denied\n";
+    for(auto c:{Case::retry,Case::paused,Case::noScript,Case::removed,Case::replaced})run(session,c);
+    std::cout<<"MAIL_QUEUE_OK blocked deferred; retry outside range; paused/missing receiver consume; removed target drops; same-name replacement reacts once\n";
 }

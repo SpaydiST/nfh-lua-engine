@@ -168,8 +168,12 @@ ScriptQueue, not a separate pre-input poll. The neighbor hotspot is
 resolved against the live replacement. At frame 276 the actor is at
 (295,420), versus the target (298,395): the next update consumes the
 watch despite the different Y. Delivery can retire only the verified
-beer-walk prefix or use the bare script, and never transfers to another
-incarnation on retry. The native Sofa vtable 0x4e4f90 routes acceptance
+beer-walk prefix or use the bare script. While waiting it retains the
+name, not a generation: it binds the active same-name microwave when
+the prefix can yield, without a second nearobj test. The resulting job
+guards that concrete incarnation. No active same-room target means a
+consumed ticket and no repair in the bounded host; that fallback is not
+a claim about the original. See [queued-target evidence](../../recreation_b84/QUEUED_TARGET_B84.md). The native Sofa vtable 0x4e4f90 routes acceptance
 through 0x46f450 → 0x47d410 and delivery through 0x46f2d0 → 0x47e120
 → 0x47d780. This does not generalize to other stages or other messages.
 The session regression verifies the fourth rule before tick 277, only

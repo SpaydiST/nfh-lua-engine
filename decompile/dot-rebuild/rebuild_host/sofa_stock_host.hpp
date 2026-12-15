@@ -89,9 +89,8 @@ private:
     PaperCount paperReader_{};
     std::weak_ptr<Script> script_;
     std::weak_ptr<door_timing::ActorJob> beerApproach_,beerWalk_;
-    enum class Once { armed, pending, spent };
+    enum class Once { armed, spent };
     Once microwave_=Once::armed;
-    std::optional<shs::LiveObject> latchedMicrowave_;
     std::weak_ptr<shtick::TickActor> scheduled_;
     std::optional<shs::LiveObject> used_{};
     shs::episodes::Sofa state_{};

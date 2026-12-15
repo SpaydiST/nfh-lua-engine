@@ -201,9 +201,7 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
             return true;
         }
     }
-    // Capture identities on first dispatch, even if a prefix blocks it.
-    // On retry prepare() checks those incarnations but never samples dx.
-    if(rule->status()==mail::TriggerStatus::armed && !rule->poll(actorId(),*this))return false;
+    const bool resolveAtDelivery=activeKind==mail::SharedTrick::mum || activeKind==mail::SharedTrick::microwave;
     const auto actor=world_.find_actor(actorId());
     const auto script=script_.lock();
     // 448199..4481a8 (actor paused) / 447dd1..447e33 (no acceptor):
@@ -212,6 +210,7 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
         rule->consumeUnhandled();
         return true;
     }
+    if(!resolveAtDelivery && rule->status()==mail::TriggerStatus::armed && !rule->poll(actorId(),*this))return false;
     if(script->fault()!=mail::Fault::none || used_)return false; // preserve the actual mailbox Leave
     auto& q=actor->jobs;
     const auto state=script->state();
@@ -228,6 +227,14 @@ bool MailStockHost::routeBehavior(Id recipient,const jt::Name& message,const jt:
         q.size()==3 && q.head()==walkLeaf_.lock() && q.has_interruptible_prefix(approachOwner_.lock(),1) &&
         q.has_interruptible_prefix(script,2);
     if(!bare && !walking)return false;
+    // 47e120 -> 47d520/47d780: the message holds names, not an
+    // incarnation. Resolve the current active object only on acceptance.
+    // For a missing/off-room target the bounded reconstruction preserves
+    // the old jobs and drops the ticket, rather than inventing a repair.
+    if(resolveAtDelivery && !rule->bindQueuedName(actorId(),*this)){
+        rule->consumeUnhandled();
+        return true;
+    }
     auto ready=rule->prepare(actorId(),*this,scorer());
     if(!ready || (walking && (!actor_.interruptLocalWalk(q.head()) ||
                               !q.discard_interruptible_prefix(script,2))))return false;

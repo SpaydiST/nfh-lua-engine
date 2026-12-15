@@ -142,10 +142,14 @@ animations). Both swaps restore the ordinary object's retained position
 and idle `ms`, independent of the replacement's installation layer.
 
 `OnceNear::prepare` only prepares a ticketed job and never scores. The host
-must observe a verified stock queue boundary before `accept`, then
-restore the stock state and queue it. No pending-distance resample
-occurs; unlike the original's possible remote movement no-op, this
-bounded adapter rejects different-room dispatch or a stale incarnation.
+must observe a verified stock queue boundary before `accept`, then restore
+the stock state and queue it. A queued portrait or microwave message is
+keyed by names. At delivery, after the prefix can yield, the host binds the
+currently active same-name object, without checking nearobj a second time.
+Only then does the accepted job pin a generation to guard against later
+changes. A missing/inactive or off-room target on delivery is consumed
+without repair or score as a bounded host policy, not native parity.
+See [queued-target evidence](../../recreation_b84/QUEUED_TARGET_B84.md).
 `BehaviorRuntime` must observe the exact target flags/rooms/points and
 provide successful actual local movement, real Uses and atomic restores.
 Cross-room dispatch parity is not asserted. The active World ScriptQueue

@@ -52,6 +52,9 @@ public:
     // Call before the actor update. Native once rule is removed on spatial
     // match (pending), not when the stock job first accepts the message.
     bool poll(jt::EntityId actor,const BehaviorRuntime&);
+    // Only the authenticated queue delivery boundary may bypass nearobj.
+    // The native portrait/microwave receiver resolves the current name.
+    bool bindQueuedName(jt::EntityId actor,const BehaviorRuntime&);
 
     class Prepared {
     public:
@@ -72,7 +75,7 @@ public:
     // proving and removing a safely interruptible prefix (or empty prefix).
     // Restore stock's state from resume and push this non-immediate job.
     [[nodiscard]] jt::ActorJobQueue::Job accept(Prepared&&);
-    // Native paused/no accepting job consumes a pending message.
+    // Call only after the ScriptQueue once watch has been removed.
     void consumeUnhandled() noexcept;
 
 private:

@@ -66,7 +66,7 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
         return Motion{neighbor,v,room,std::string(spec.room),point,contact,flag4,mode,*animation(actorId)};
     }
     Job makeBehaviorMove(const BehaviorMove& m) override {
-        assert(m.actor==actorId && m.target==variant && m.targetName==spec.variant && m.room==room);
+        assert(m.actor==actorId && m.target==observe(spec.variant)->identity && m.targetName==spec.variant && m.room==room);
         moves.push_back(m);
         return std::make_shared<Fn>([this,m,first=true](auto&,auto&) mutable {
             if(first){first=false;return Step::running;}
@@ -92,7 +92,7 @@ struct TestWorld final : BehaviorRuntime, jt::TimingHost {
     }
     bool restore(const RestoreRequest& req) override {
         assert(req.layer==1 && req.outgoing==spec.variant && req.incoming==spec.normal &&
-               req.replaced==variant && req.ordinary==base);
+               req.replaced==observe(spec.variant)->identity && req.ordinary==observe(spec.normal)->identity);
         restores.push_back(req);
         records.at(std::string(req.outgoing)).active=false;
         auto& next=records.at(std::string(req.incoming));
@@ -199,6 +199,27 @@ int main(int argc,char** argv) {
         assert(scorer.distinctCount()==1 && scorer.score().progress==13 && scorer.score().dirty);
         assert(w.at(K::useCompleted,"doubletake3") && w.at(K::useCompleted,"shout2_extra") &&
                w.numeric(K::eventSfx)==4 && w.restores.size()==1);
+    }
+    {
+        TestWorld w(SharedTrick::mum);
+        OnceNear near(*p,w.kind);
+        ReactionScorer scorer(p->allAuthoredTricks());
+        assert(near.poll(actorId,w));
+        auto& current=w.records.at(std::string(w.spec.variant));
+        ++current.identity.incarnation;
+        w.point.x=w.contact.x+47;
+        assert(!near.prepare(actorId,w,scorer)); // old identity cannot be passed to a job
+        assert(near.bindQueuedName(actorId,w));   // authenticated delivery resolves the name
+        const auto generation=current.identity.incarnation;
+        auto candidate=near.prepare(actorId,w,scorer);
+        assert(candidate && scorer.distinctCount()==0);
+        jt::ActorJobQueue q;
+        auto job=near.accept(std::move(*candidate));
+        assert(job && !near.bindQueuedName(actorId,w));
+        q.push(job);
+        drive(w,q);
+        assert(scorer.distinctCount()==1 && scorer.score().progress==10 && w.restores.size()==1 &&
+               w.restores[0].replaced.incarnation==generation);
     }
     for (int failure=0;failure<4;++failure) {
         TestWorld w(SharedTrick::microwave);

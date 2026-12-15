@@ -485,18 +485,15 @@ bool SofaStockHost::routeBehavior(Id recipient,const jt::Name& message,
     // 472620 -> 448180 -> 447d90. Only dispatch a genuine pending message
     // from this world's authenticated once watch, not a direct UI request.
     if(!world_.updates_enabled() || recipient!=actorId() || message!=u"dirty_microwave" ||
-       targetName!=u"kit/microwavedirty" || flags!=0x1002u || !fault_.empty() ||
-       microwave_==Once::spent || !world_.scripts().contains_pending(
-            {message,u"neighbor",u"neighbor",targetName,-1,flags}))return false;
-    // The watch was removed before this delivery. If a prefix blocks us,
-    // retry the same occurrence without re-testing distance or relatching.
-    const auto dirty=object(pmw::dirtyObject);
-    if(!dirty || !dirty->active || !dirty->incarnation)return false;
-    if(microwave_==Once::armed){
-        latchedMicrowave_=dirty;
-        microwave_=Once::pending;
-    }
-    if(!(latchedMicrowave_==dirty))return false;
+       targetName!=u"kit/microwavedirty" || flags!=0x1002u || !fault_.empty())return false;
+    const auto& scripts=world_.scripts();
+    const auto matches=[&](const b84::rebuild::BehaviorRecord& row){
+        return row.message==message && row.route_actor==u"neighbor" && row.probe_actor==u"neighbor" &&
+               row.probe_target==targetName && row.key==-1 && row.flags==0x1002u;
+    };
+    if(std::any_of(scripts.watches().begin(),scripts.watches().end(),matches) ||
+       std::none_of(scripts.pending().begin(),scripts.pending().end(),matches))return false;
+    if(microwave_==Once::spent)return true;
     const auto actor=scheduled_.lock();
     const auto script=script_.lock();
     // 448199..4481a8 consumes a message on a paused actor.
@@ -504,13 +501,12 @@ bool SofaStockHost::routeBehavior(Id recipient,const jt::Name& message,
     // blocked prefix before a live accepting script should defer delivery.
     if(!actor || actor->jobs.paused() || !actor->jobs.contains(script)){
         microwave_=Once::spent;
-        latchedMicrowave_.reset();
         return true;
     }
     if(used_)return false;
     auto& q=actor->jobs;
     const auto at=actor_.snapshot();
-    if(at.room!="kit" || at.failure!=nm::StockNeighborFailure::none)return false;
+    if(at.failure!=nm::StockNeighborFailure::none)return false;
     const bool bare=q.size()==1 && q.has_interruptible_prefix(script,0) &&
                     (!pending_ || pending_->status==RuntimeStatus::completed);
     // Only the verified case-2 Approach and its own immediate walking child
@@ -521,6 +517,15 @@ bool SofaStockHost::routeBehavior(Id recipient,const jt::Name& message,
         q.size()==3 && q.head()==beerWalk_.lock() && q.has_interruptible_prefix(beerApproach_.lock(),1) &&
         q.has_interruptible_prefix(script,2);
     if(!bare && !walking)return false;
+    // 47d780 resolves its canonical target against the world at dispatch.
+    // A replacement may be live under the same name; do not re-test nearobj
+    // or bind a generation until we can deliver. Missing targets are
+    // consumed without a repair or score as a bounded safety policy.
+    const auto dirty=object(pmw::dirtyObject);
+    if(!dirty || !dirty->active || !dirty->incarnation || at.room!="kit"){
+        microwave_=Once::spent;
+        return true;
+    }
     auto p=shs::prepareAcceptedMicrowave(profile_,state_,actorId(),*this);
     if(p.plan.status!=shs::episodes::Status::modeled || !p.job)return false;
     if(walking && (!actor_.interruptLocalWalk(q.head()) || !q.discard_interruptible_prefix(script,2)))return false;

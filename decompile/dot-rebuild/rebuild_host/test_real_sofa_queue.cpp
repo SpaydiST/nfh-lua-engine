@@ -37,7 +37,7 @@ struct SofaBridge final:shtick::TickHost {
 struct Block final:jt::ActorJob {
     jt::Step run(jt::ActorJobQueue&,jt::TimingHost&) override { return jt::Step::complete; }
 };
-enum class Mode{control,paused,noScript,blocked};
+enum class Mode{control,paused,noScript,blocked,removed,replaced};
 static void dispatch(const std::filesystem::path& data,Mode mode) {
     HostSession s(data);
     assert(s.openStage("level_sofa")==OpenStage::opened);
@@ -74,7 +74,7 @@ static void dispatch(const std::filesystem::path& data,Mode mode) {
     JobQueue detached;
     if(mode==Mode::paused)q.set_paused(true);
     if(mode==Mode::noScript)q.swap_orders(detached);
-    if(mode==Mode::blocked){
+    if(mode==Mode::blocked || mode==Mode::removed || mode==Mode::replaced){
         do {
             // Non-interruptible prefix that completes only after ScriptQueue dispatch.
             q.push(std::make_shared<Block>());
@@ -84,14 +84,27 @@ static void dispatch(const std::filesystem::path& data,Mode mode) {
         assert(host->observation().actor.room=="kit" &&
                !within_gate_distance(host->observation().actor.position.x,target->x));
     }
+    if(mode==Mode::removed || mode==Mode::replaced){
+        const auto dirty=host->object(recipe->result), clean=host->object(recipe->base);
+        assert(dirty && clean && host->restore(recipe->result,*dirty,recipe->base,*clean,1));
+        if(mode==Mode::replaced){
+            assert(host->install(*recipe,"kit"));
+            assert(host->object(recipe->result)->incarnation!=dirty->incarnation);
+        }
+        const auto before=bridge.seen;
+        q.push(std::make_shared<Block>());
+        tick();
+        assert(bridge.seen==before+1 && pending()==1 && !host->observation().count);
+    }
     const auto tries=bridge.seen;
     tick();
     assert(bridge.seen==tries+1 && pending()==0 && world.scripts().watches().size()==3);
-    const bool consumed=mode==Mode::paused || mode==Mode::noScript;
+    const bool consumed=mode==Mode::paused || mode==Mode::noScript || mode==Mode::removed;
     assert(host->observation().state.state==(consumed?3:2) && !host->observation().count);
     if(mode==Mode::paused)q.set_paused(false);
     if(mode==Mode::noScript)q.swap_orders(detached);
-    for(unsigned i=0;i<210;++i)tick();
+    if(mode==Mode::removed)assert(host->install(*recipe,"kit"));
+    for(unsigned i=0;i<400;++i)tick();
     assert(bridge.seen==tries+1 && pending()==0 && host->observation().fault.empty());
     const auto after=host->observation();
     assert(after.points==(consumed?0:10) && after.count==(consumed?0:1));
@@ -99,7 +112,7 @@ static void dispatch(const std::filesystem::path& data,Mode mode) {
 }
 int main(int argc,char** argv){
     if(argc!=2)return 2;
-    for(auto mode:{Mode::control,Mode::paused,Mode::noScript,Mode::blocked})dispatch(argv[1],mode);
-    std::cout<<"SOFA_QUEUE_OK paused and absent acceptor consume; blocker defers, retries outside range; control credits once\n";
+    for(auto mode:{Mode::control,Mode::paused,Mode::noScript,Mode::blocked,Mode::removed,Mode::replaced})dispatch(argv[1],mode);
+    std::cout<<"SOFA_QUEUE_OK paused/missing receiver consume; blocker defers; removed target drops; same-name replacement reacts once\n";
 }
 

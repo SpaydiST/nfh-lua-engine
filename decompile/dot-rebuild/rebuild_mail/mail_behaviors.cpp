@@ -271,6 +271,21 @@ bool OnceNear::poll(jt::EntityId actor,const BehaviorRuntime& rt) {
     s.status=TriggerStatus::pending;
     return true;
 }
+bool OnceNear::bindQueuedName(jt::EntityId actor,const BehaviorRuntime& rt) {
+    auto& s=*state_;
+    if(s.status==TriggerStatus::spent || !actor ||
+       (s.kind!=SharedTrick::mum && s.kind!=SharedTrick::microwave))return false;
+    const auto& spec=descriptor(s.kind);
+    const auto guy=rt.observe(neighbor), target=rt.observe(spec.variant);
+    if(!guy || !guy->active || guy->identity.id!=actor ||
+       !target || !target->active || !target->identity.id || target->identity.id==actor)return false;
+    const auto motion=rt.motionFor(actor,s.kind,target->identity);
+    if(!motion || motion->actor!=guy->identity || !matches(*motion,actor,target->identity,spec))return false;
+    s.actor=guy->identity;
+    s.target=target->identity;
+    s.status=TriggerStatus::pending;
+    return true;
+}
 std::optional<OnceNear::Prepared> OnceNear::prepare(jt::EntityId actor,BehaviorRuntime& rt,ReactionScorer& scorer) const {
     const auto& s=*state_;
     if(s.status!=TriggerStatus::pending || s.actor.id!=actor) return {};
@@ -329,6 +344,6 @@ Job OnceNear::accept(Prepared&& handoff) {
     return std::move(handoff.job_);
 }
 void OnceNear::consumeUnhandled() noexcept {
-    if(state_->status==TriggerStatus::pending) state_->status=TriggerStatus::spent;
+    state_->status=TriggerStatus::spent;
 }
 } // namespace nfh84::mail
