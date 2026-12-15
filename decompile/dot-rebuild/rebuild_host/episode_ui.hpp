@@ -404,6 +404,21 @@ inline std::string slotKey(const Catalog& c,std::size_t index) {
         return "level_"+l.set.substr(4)+"_"+std::to_string(n);
     throw std::runtime_error("No native picker slot for this set");
 }
+// Keep the failing archive member visible when the Windows host falls
+// back to its inspection screen. Do not guess substitutes for unknown XML.
+inline Node requireDialogRoot(std::string_view path,std::string_view expected,std::string_view bytes){
+    std::vector<Node> nodes;
+    try {
+        nodes=nfh84::assets::parseAttributeXml(bytes);
+    } catch(const std::runtime_error& e) {
+        throw std::runtime_error(std::string(path)+": invalid XML: "+e.what());
+    }
+    const auto prefix=std::string(path)+": expected <"+std::string(expected)+">, found ";
+    if(nodes.size()!=1)throw std::runtime_error(prefix+std::to_string(nodes.size())+" root elements");
+    if(nodes.front().tag!=expected)
+        throw std::runtime_error(prefix+"<"+nodes.front().tag.substr(0,64)+">");
+    return std::move(nodes.front());
+}
 class Screen {
     const bnd::Archive& game_;
     const SceneAssets& art_;
@@ -417,11 +432,12 @@ class Screen {
         const auto existing=xml_.find(path);
         if(existing!=xml_.end())return existing->second;
         if(xml_.size()>=40)throw std::runtime_error("Dialog cache limit");
-        const auto bytes=game_.read(path);
-        if(bytes.size()>512u*1024u)throw std::runtime_error("Dialog XML too large");
-        auto nodes=nfh84::assets::parseAttributeXml(std::string(bytes.begin(),bytes.end()));
-        if(nodes.size()!=1||nodes.front().tag!=expected)throw std::runtime_error("Unexpected dialog XML root");
-        return xml_.emplace(path,std::move(nodes.front())).first->second;
+        bnd::Bytes bytes;
+        try { bytes=game_.read(path); }
+        catch(const std::exception& e){throw std::runtime_error(path+": "+e.what());}
+        if(bytes.size()>512u*1024u)throw std::runtime_error(path+": dialog XML too large");
+        auto root=requireDialogRoot(path,expected,std::string(bytes.begin(),bytes.end()));
+        return xml_.emplace(path,std::move(root)).first->second;
     }
     const Node& panel(const std::string& id) {
         return xml("dialogs/"+id+".xml","dialog");

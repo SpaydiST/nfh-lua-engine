@@ -19,6 +19,20 @@ using ui::Command;
 using ui::Page;
 using ui::Target;
 namespace {
+void dialogDiagnostics(){
+    constexpr std::string_view path="dialogs/levelintro.xml";
+    assert(ui::requireDialogRoot(path,"dialog","<dialog/>").tag=="dialog");
+    const auto error=[&](std::string_view xml){
+        try {
+            (void)ui::requireDialogRoot(path,"dialog",xml);
+        } catch(const std::runtime_error& e){return std::string(e.what());}
+        return std::string{};
+    };
+    assert(error("<layout/>")=="dialogs/levelintro.xml: expected <dialog>, found <layout>");
+    assert(error("<dialog/><dialog/>")=="dialogs/levelintro.xml: expected <dialog>, found 2 root elements");
+    assert(error("<dialog>").find("dialogs/levelintro.xml: invalid XML:")==0);
+    std::cout<<"UI_DIALOG_ERROR_OK archive member, expected/actual root, malformed XML\n";
+}
 void persistentSettings(){
     namespace fs=std::filesystem;
     const auto folder=fs::current_path()/"settings-roundtrip-test";
@@ -1149,6 +1163,7 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
 }
 int main(int argc,char** argv){
     if(argc!=2 && argc!=3)return 2;
+    dialogDiagnostics();
     persistentSettings();
     geometry();
     const std::filesystem::path dir=argv[1];

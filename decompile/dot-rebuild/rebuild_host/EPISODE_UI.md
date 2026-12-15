@@ -162,3 +162,12 @@ test profile. Keep the original program and saves out of that test.
   clicks, or sneak-use on objects. See `test_real_pointer.cpp` (portable
   `--episodes pointer`) and `test_actor_lab.cpp`; native window input still
   needs manual verification.
+
+
+### Dialog resources from other archives
+
+The developer screen is a fallback if the presentation cannot bind.
+A root error now names the archive member, the expected XML tag, and the
+actual tag or root count. These XML members come from `gamedata.bnd`,
+not the graphics archive. This diagnostic does not automatically accept an
+unknown document shape or promise gameplay for every modified catalog.
