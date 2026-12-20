@@ -28,7 +28,7 @@ static ModResources::Reader* open() {
     }
     return archive&&archive->ready?archive.get():nullptr;
 }
-// Mod folder names under mods/ (once).
+// Mod folder names under mods/ for this mount (requires lock).
 static const std::vector<std::string>& mods() {
     if(namesOverride) { static std::vector<std::string> fixed; fixed=namesOverride(); return fixed; }
     if(!scanned) {
@@ -48,6 +48,20 @@ static const std::vector<std::string>& mods() {
     }
     return names;
 }
+// A caller may retain the snapshot while a reload replaces the mount.
+static inline std::vector<std::string> modNames() {
+    std::lock_guard<std::mutex> guard(lock);
+    return mods();
+}
+// Keep the previous archive alive through level_end, then invalidate both the
+// selected handle and discovery result before scripts start again.
+static inline void invalidate() {
+    std::lock_guard<std::mutex> guard(lock);
+    archive.reset();
+    names.clear();
+    scanned=false;
+    tried=false;
+}
 // A clean relative path with forward slashes, or empty.
 static std::string clean(const char* path) {
     std::string out;
@@ -56,30 +70,48 @@ static std::string clean(const char* path) {
     if(out.empty()||out.size()>200||out[0]=='/'||out.find("..")!=std::string::npos||out.find(':')!=std::string::npos)return {};
     return out;
 }
+// Read one member while the mount is locked. Missing or unusable entries
+// allow ordinary fallback to a lower-priority source.
+static bool readMember(const std::string& key,std::vector<BYTE>& out,std::string* from) {
+    if(readOverride) {
+        auto bytes=readOverride(key);
+        if(bytes.empty())return false;
+        out=std::move(bytes);
+    } else {
+        ModResources::Reader* r=open();
+        if(!r)return false;
+        const int index=mz_zip_reader_locate_file(&r->zip,key.c_str(),nullptr,0);
+        mz_zip_archive_file_stat info{};
+        if(index<0||!mz_zip_reader_file_stat(&r->zip,static_cast<mz_uint>(index),&info)||
+           info.m_is_directory||info.m_is_encrypted||!info.m_is_supported||
+           info.m_uncomp_size>64u*1024u*1024u)return false;
+        std::vector<BYTE> bytes(static_cast<size_t>(info.m_uncomp_size));
+        if(!bytes.empty()&&!mz_zip_reader_extract_to_mem(&r->zip,info.m_file_index,bytes.data(),bytes.size(),0))return false;
+        out=std::move(bytes);
+    }
+    if(from)*from=key;
+    return true;
+}
 // kind = "gamedata", "gfxdata", "sfxdata", "sfxdatahigh" ...; path as the game asks for it.
 static bool read(const char* kind,const char* path,std::vector<BYTE>& out,std::string* from=nullptr) {
     const std::string rel=clean(path);
     if(rel.empty())return false;
     std::lock_guard<std::mutex> guard(lock);
     const auto& list=mods();
+    for(size_t i=list.size();i-->0;)
+        if(readMember("mods/"+list[i]+"/"+kind+"/"+rel,out,from))return true;
+    return false;
+}
+// Quality preference is local to a mod; it must never reorder different mods.
+static bool readSound(const char* path,std::vector<BYTE>& out,std::string* from=nullptr) {
+    const std::string rel=clean(path);
+    if(rel.empty())return false;
+    std::lock_guard<std::mutex> guard(lock);
+    const auto& list=mods();
     for(size_t i=list.size();i-->0;) {
-        const std::string key="mods/"+list[i]+"/"+kind+"/"+rel;
-        if(readOverride) {
-            auto bytes=readOverride(key);
-            if(!bytes.empty()) { out=std::move(bytes); if(from)*from=key; return true; }
-            continue;
-        }
-        ModResources::Reader* r=open();
-        if(!r)return false;
-        const int index=mz_zip_reader_locate_file(&r->zip,key.c_str(),nullptr,0);
-        mz_zip_archive_file_stat info{};
-        if(index<0||!mz_zip_reader_file_stat(&r->zip,static_cast<mz_uint>(index),&info)||info.m_is_directory||info.m_is_encrypted||!info.m_is_supported
-            ||info.m_uncomp_size>64u*1024u*1024u)continue;
-        std::vector<BYTE> bytes(static_cast<size_t>(info.m_uncomp_size));
-        if(!bytes.empty()&&!mz_zip_reader_extract_to_mem(&r->zip,info.m_file_index,bytes.data(),bytes.size(),0))continue;
-        out=std::move(bytes);
-        if(from)*from=key;
-        return true;
+        const std::string prefix="mods/"+list[i]+"/";
+        if(readMember(prefix+"sfxdatahigh/"+rel,out,from)||
+           readMember(prefix+"sfxdata/"+rel,out,from))return true;
     }
     return false;
 }

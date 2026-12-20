@@ -1,8 +1,16 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat" >nul
+if /i "%VSCMD_ARG_TGT_ARCH%"=="x86" goto compiler
+set "NFH_VS_INSTALL="
+for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "NFH_VS_INSTALL=%%I"
+if not defined NFH_VS_INSTALL (
+    echo Visual Studio with MSVC x86 tools is required. 1>&2
+    exit /b 1
+)
+call "%NFH_VS_INSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x86 -host_arch=x64 >nul
 if errorlevel 1 exit /b 1
+:compiler
 python gen_builtin.py
 if errorlevel 1 exit /b 1
 set LUA=..\vendor\lua\lua-5.4.7\src

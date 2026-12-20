@@ -6,17 +6,23 @@ to ship them. Other entries already in the archive (neighbor_path.json, videos,
 sounds, level XML) are kept byte for byte; entries with the same name are replaced.
 
   python pack_mod.py <source folder> <modloader.bnd> [--dry-run] [--prune]
-  --prune also removes entries of the packed folders that are not in the source folder (the archive then mirrors it)
+  --prune mirrors only the supplied root directories and named mods.
+  For an episode shipped under scripts/levels/, it also removes the old
+  <level>/script.lua alias unless both scripts are explicitly supplied.
 
 <source folder> holds the files with their archive layout, for example
   src\\scripts\\init.lua  src\\scripts\\levels\\level_peep.lua  src\\cursor\\ghost.tga
 
 Close the game first. A backup  modloader.bnd.bak-<time>  is made beside the archive.
 """
-import os, shutil, sys, time, zipfile
+import os, re, shutil, sys, time, zipfile
 
-FOLDERS = ("scripts", "dialogs", "cursor", "docs", "mods")           # top-level folders that are packed whole
-LEVEL_FILE = "script.lua"                            # also <level>/script.lua
+ROOT_FOLDERS = ("scripts", "dialogs", "cursor", "docs")
+NAME = re.compile(r"[a-zA-Z0-9_-]{1,120}\Z")
+
+
+def is_level_script(parts):
+    return len(parts) == 2 and parts[1] == "script.lua" and NAME.fullmatch(parts[0])
 
 
 def collect(src):
@@ -25,10 +31,36 @@ def collect(src):
         for n in names:
             full = os.path.join(root, n)
             rel = os.path.relpath(full, src).replace("\\", "/")
-            top = rel.split("/")[0]
-            if top in FOLDERS or rel.endswith("/" + LEVEL_FILE):
+            parts = rel.split("/")
+            if parts[0] in ROOT_FOLDERS or parts[0] == "mods" or is_level_script(parts):
                 files[rel] = full
     return files
+
+
+def prune_scope(src, files):
+    root_folders = {name for name in ROOT_FOLDERS if os.path.isdir(os.path.join(src, name))}
+    mods_dir = os.path.join(src, "mods")
+    named_mods = set()
+    if os.path.isdir(mods_dir):
+        with os.scandir(mods_dir) as children:
+            named_mods = {child.name for child in children if child.is_dir(follow_symlinks=False)}
+    episodes = set()
+    for name in files:
+        parts = name.split("/")
+        if len(parts) == 3 and parts[:2] == ["scripts", "levels"] and parts[2].endswith(".lua"):
+            episode = parts[2][:-4]
+            if NAME.fullmatch(episode):
+                episodes.add(episode)
+
+    def manages(name):
+        parts = name.split("/")
+        if parts[0] in root_folders:
+            return True
+        if parts[0] == "mods":
+            return len(parts) >= 3 and parts[1] in named_mods
+        return bool(is_level_script(parts) and parts[0] in episodes)
+
+    return manages
 
 
 def main(argv):
@@ -46,11 +78,16 @@ def main(argv):
     if not files:
         print("nothing to pack: no scripts/, dialogs/, cursor/ or <level>/script.lua under", src)
         return 2
+    manages = prune_scope(src, files) if prune else lambda _name: False
     with zipfile.ZipFile(archive) as old:
-        keep = [i for i in old.infolist() if i.filename not in files
-                and not (prune and i.filename.split("/")[0] in FOLDERS)]
-        replaced = [i.filename for i in old.infolist() if i.filename in files]
-        pruned = [i.filename for i in old.infolist() if prune and i.filename not in files and i.filename.split("/")[0] in FOLDERS]
+        keep, replaced, pruned = [], [], []
+        for info in old.infolist():
+            if info.filename in files:
+                replaced.append(info.filename)
+            elif manages(info.filename):
+                pruned.append(info.filename)
+            else:
+                keep.append(info)
     print("pack %d file(s), replace %d, keep %d other entries" % (len(files), len(replaced), len(keep)))
     for rel in sorted(files):
         print("  %s %s" % ("~" if rel in replaced else "+", rel))
