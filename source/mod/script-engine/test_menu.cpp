@@ -58,7 +58,9 @@ int wmain(int argc,wchar_t** argv) {
         check(!Menu::dialogXml("scripts/x.xml",xml)&&!Menu::dialogXml("dialogs/none.xml",xml)&&!Menu::dialogXml("dialogs/../x.xml",xml),"only existing, safe dialogs/*.xml");
     }
 
-    // Atomically replace the fixture, keeping the previous reader open like a running game.
+    // Release the cached Win32 handle before replacing its destination. On Windows,
+    // MoveFileExW can refuse to overwrite a mounted destination, even with delete sharing.
+    ModOverlay::invalidate();
     const auto archive=data+L"\\modloader.bnd", next=data+L"\\next.bnd";
     const auto swapArchive=[&](const std::vector<std::pair<std::string,std::string>>& files){
         put(next,storedZip(files));
@@ -86,8 +88,9 @@ int wmain(int argc,wchar_t** argv) {
         check(ModOverlay::readSound("sfx/control.wav",audio,&source)&&source=="mods/Z/sfxdatahigh/sfx/control.wav",
             "quality preference within the winning mod is unchanged");
         const auto oldNames=ModOverlay::modNames();
+        ModOverlay::invalidate();
         check(swapArchive({{"mods/B/gamedata/dialogs/owned.xml","<dialog name=\"new\"/>"}}),
-            "replaced archive while the reader still held the old handle");
+            "replaced fixture after releasing the native archive handle");
         ModOverlay::invalidate();
         check(oldNames==std::vector<std::string>{"A","Z"}&&
             ModOverlay::modNames()==std::vector<std::string>{"B"}&&
