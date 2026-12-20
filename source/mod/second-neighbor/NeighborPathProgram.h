@@ -651,6 +651,44 @@ static bool programNeedsCompletedJobs(const PathXml::Step& step) {
     default:return false;
     }
 }
+// Resolve authored action names against the same live object and active
+// actor that an ordinary JSON Use would use. No custom native job or Lua veto.
+static const ReactRules::Choices* programReactOptions(const PathXml::Step& step) {
+    if(step.kind!=PathXml::Kind::React||!step.action.empty()||!step.source.empty())return nullptr;
+    return ReactRules::find(pathStore.reacts,step.anger,step.mode);
+}
+static bool programConfiguredReact(const PathXml::Step& step,const ReactRules::Choices& choices,
+                                   PathActorState& state,void* world,void* actor,PathXml::Step& resolved) {
+    if(!programCondition(world,actor,state,step))return false;
+    const auto object=programValue(state,step.object,actor);
+    Ref target;pathLookup(target,world,object);
+    if(!pathLive(world,target.value))return false;
+    const auto available=[&](const std::wstring& action) {
+        for(const auto& child:step.children)
+            if(child.kind==PathXml::Kind::Use&&programCondition(world,actor,state,child)
+               &&programValue(state,child.object,actor)==object&&programValue(state,child.action,actor)==action)
+                return false; // a pre-existing identical child must not run twice
+        Ref name;programName(name,action);
+        return name.value&&pathHasAction(target.value,actor,name.value);
+    };
+    const auto uniform=[](unsigned count) {
+        static thread_local std::mt19937 rng(static_cast<std::mt19937::result_type>(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+        return std::uniform_int_distribution<unsigned>(0,count-1)(rng);
+    };
+    const auto* choice=ReactRules::pick(choices,available,uniform);
+    if(!choice) {
+        if(pathStore.reactWarnings<32) { ++pathStore.reactWarnings;
+            pathLog("reacts.xml: no eligible extra action for "+PathXml::utf8(object)+"; original reaction retained."); }
+        return false;
+    }
+    PathXml::Step use;
+    use.kind=PathXml::Kind::Use;use.object=step.object;use.action=choice->action;
+    ReactRules::project(resolved,step,std::move(use));
+    pathLog("reacts.xml: "+PathXml::utf8(object)+" ("+std::to_string(step.anger)+","+
+            std::to_string(step.mode)+") -> "+PathXml::utf8(choice->action));
+    return true;
+}
 static bool runExpandedPath(size_t route,void* job,void* world,void* actor,int who) {
     Scope scope(world,actor);
     auto& program=pathStore.config.actors[who];auto& state=pathStore.actors[who];
@@ -693,10 +731,15 @@ static bool runExpandedPath(size_t route,void* job,void* world,void* actor,int w
             state.cursor=0;state.phase=0;
         }
         size_t before=state.cursor;
-        auto kind=program.steps[state.cursor].kind;
-        if(programNeedsCompletedJobs(program.steps[state.cursor])&&programFlush(state,world,actor))return false;
-        state.collecting=kind!=PathXml::Kind::Visit;
-        if(runPathInstruction(program.steps[state.cursor],state,job,world,actor,who,route))return true;
+        const auto& original=program.steps[state.cursor];
+        const auto* react=programReactOptions(original);
+        // Wait for earlier authored jobs before drawing; the object and
+        // actor may have changed since that earlier batch was constructed.
+        if((react||programNeedsCompletedJobs(original))&&programFlush(state,world,actor))return false;
+        state.collecting=original.kind!=PathXml::Kind::Visit;
+        PathXml::Step resolved;
+        const auto& step=react&&programConfiguredReact(original,*react,state,world,actor,resolved)?resolved:original;
+        if(runPathInstruction(step,state,job,world,actor,who,route))return true;
         if(state.phase||state.cursor==before) { programFlush(state,world,actor,state.phase);state.collecting=false;return false; }
         if(state.cursor<program.steps.size()&&program.steps[state.cursor].kind==PathXml::Kind::Label
             &&(program.steps[state.cursor].entry!=~0u||program.steps[state.cursor].boundary)) {

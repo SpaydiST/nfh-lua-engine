@@ -1,0 +1,69 @@
+name: Build 84 runtime reacts validation
+
+on:
+  push:
+    branches: [dot/reacts-runtime-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-x86:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Find the x86 MSVC developer environment
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $install = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or !$install) { throw 'MSVC x86 toolchain is missing' }
+          "NFH_VSDEVCMD=$(Join-Path $install 'Common7\Tools\VsDevCmd.bat')" >> $env:GITHUB_ENV
+
+      - name: Test rules, Lua core and script host; build the x86 DLL
+        shell: cmd
+        env:
+          CL: /utf-8
+        run: |
+          call "%NFH_VSDEVCMD%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4505 /O2 /MT source\mod\second-neighbor\test_react_rules.cpp /Fe:react_rules_test.exe
+          if errorlevel 1 exit /b 1
+          react_rules_test.exe
+          if errorlevel 1 exit /b 1
+          call source\mod\script-engine\build.cmd test
+          if errorlevel 1 exit /b 1
+          call source\mod\script-engine\build.cmd
+          if errorlevel 1 exit /b 1
+          dumpbin /headers source\mod\script-engine\ScriptEnginemod.dll > DLL-HEADERS.txt
+          if errorlevel 1 exit /b 1
+          dumpbin /exports source\mod\script-engine\ScriptEnginemod.dll > DLL-EXPORTS.txt
+          if errorlevel 1 exit /b 1
+
+      - name: Verify architecture and package only the patched module
+        shell: pwsh
+        run: |
+          $dll = 'source/mod/script-engine/ScriptEnginemod.dll'
+          if (-not (Select-String DLL-HEADERS.txt -Pattern '14C machine \(x86\)' -Quiet)) { throw 'Not an x86 DLL' }
+          foreach ($sym in 'ModInit','ScriptEngineLevelStart','ScriptEngineClock') {
+            if (!(Select-String DLL-EXPORTS.txt -Pattern "\b$sym\b" -Quiet)) { throw "Missing export $sym" }
+          }
+          $dir = 'nfh-reacts-artifact'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          Copy-Item $dll, DLL-HEADERS.txt, DLL-EXPORTS.txt, source/mod/script-engine/README.md -Destination $dir
+          Copy-Item source/mod/script-engine/examples/reacts/level_peep/reacts.xml -Destination "$dir/EXAMPLE-reacts.xml"
+          $hash = (Get-FileHash $dll -Algorithm SHA256).Hash.ToLowerInvariant()
+          @("source_commit=$env:GITHUB_SHA", "sha256=$hash", "windows=x86", "game_run=not_run") |
+            Set-Content -Encoding utf8 -LiteralPath "$dir/BUILD.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFH-Build84-Reacts-DLL
+          path: nfh-reacts-artifact
+          if-no-files-found: error
+          retention-days: 7

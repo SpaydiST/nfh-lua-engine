@@ -121,6 +121,52 @@ action.get / action.set(object, action, {time = 46, noise = 2}, actor)     -- ch
 
 Events `actor_action(actor, object, action)` and `actor_trigger(actor, behaviour, source)` can be cancelled. `actor.trigger` sends a trigger as the game does. Commands to a neighbour wait for his protected actions and resume his route afterwards.
 
+## Weighted reactions with reacts.xml
+
+Build 84 can read `<level>/reacts.xml` alongside the ordinary JSON schedule. Search order:
+
+1. `mods/<mod>/gamedata/<level>/reacts.xml` inside `data/modloader.bnd` (normal named-mod priority: the last name in alphabetical order wins).
+2. `<level>/reacts.xml` directly in `data/modloader.bnd` (or the configured schedule directory).
+3. `<level>/reacts.xml` in `data/gamedata.bnd`.
+
+Files are read at level setup. A selected malformed or unreadable file is logged and disables only the extension for that level; it does not fall back to another config or replace the route. Use UTF-8 (a BOM, XML declaration and comments are optional). There is no Lua registration and no offline compiler required with this DLL. If migrating an earlier compiler-generated route, restore its original JSON and remove the old generated Lua add-on before using `reacts.xml`.
+
+### Copy-paste example: Peep, glued binoculars
+
+Put this in `level_peep/reacts.xml`:
+
+```xml
+<reacts>
+  <react anger="4" mode="0">
+    <action name="shout_custom" score="3"/>
+    <action name="shout_custom2" score="1"/>
+  </react>
+</reacts>
+```
+
+In the effective `level_peep/objects.xml`, **add** these actions inside the existing `<object name="kit/binoculars_glue" ...>`; keep its other actions. The stock Peep neighbor uses both of these animations:
+
+```xml
+<action name="shout_custom" actor="neighbor" actoranim="shout2_extra" actornextanim="ms3" time="auto" noise="0"/>
+<action name="shout_custom2" actor="neighbor" actoranim="shout2" actornextanim="ms2" time="auto" noise="0"/>
+```
+
+In the first neighbor’s `use_binoculars_or_window` path in `level_peep/neighbor_path.json`, change only the existing reaction to:
+
+```json
+{"do":"react","object":"kit/binoculars_glue","anger":4,"mode":0}
+```
+
+Leave `peep_glue`, removal and all surrounding steps in place. Start Peep again, set up the glued binoculars prank and look for `reacts.xml: kit/binoculars_glue (4,0) -> …` in the NeighborPath log. Put the two `<action>` records on each actor/object that should use them; an action of the same name elsewhere is not selected.
+
+- `anger` and `mode` are exact integer keys `0..100`, including values such as `4,0` or `17,5`. The alias `trick / shout_dir / flags` is supported through the JSON parser. This does not register new native emotion types. The original reaction still accounts for the prank, combo and jingle.
+- `score` is an integer **weight** `1..10000`, not game points. `3 + 1` is 75% / 25% when both actions are available. At most 256 distinct rules and 32 actions per rule, with no duplicate pair or action name. Limit: 128 KiB. An invalid definition leaves original behavior in place.
+- The interpreter waits for earlier queued steps before it chooses, then draws once per newly queued reaction attempt. It keeps existing `react.steps` and appends exactly one ordinary action on that reaction’s object. The action keeps its real name and action events. An interrupted attempt that is queued again can draw again.
+- Unconfigured pairs and the special `react` form with an explicit `action`/`target` stay unchanged. Missing actions and actions already present as an identical authored child are excluded; the remaining weights are reused. With no eligible action, keep the original reaction. A later interruption or removal is handled by the existing queue, not by resubmitting the action.
+- For a selected action the built-in second shout and its separate shout cue are suppressed. The original low mode bit governing the result check is preserved. Ordinary score and combo processing, the prank jingle, the authored steps and the route stay in the native reaction.
+
+Pack a test build from an **x86** Visual Studio developer prompt with `source\mod\script-engine\build.cmd`; the Windows validation branch also runs the pure reaction tests (`source/mod/second-neighbor/test_react_rules.cpp`) and produces the x86 DLL separately. Close the game and back up the old `bin/ScriptEnginemod.dll` before replacing it. The original game files and existing releases are not modified by the build.
+
 ## Score and level end
 
 ```lua

@@ -18,6 +18,9 @@
 #include "../ModLog.h"
 #include "../ModResources.h"
 #include "XmlAliases.h"
+#include "ReactRules.h"
+#include <chrono>
+#include <random>
 #include "NativeHooks.h"
 #include "NeighborPathXml.h"
 #include "NeighborPathJson.h"

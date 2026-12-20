@@ -57,7 +57,8 @@ static std::string clean(const char* path) {
     return out;
 }
 // kind = "gamedata", "gfxdata", "sfxdata", "sfxdatahigh" ...; path as the game asks for it.
-static bool read(const char* kind,const char* path,std::vector<BYTE>& out,std::string* from=nullptr) {
+static bool read(const char* kind,const char* path,std::vector<BYTE>& out,std::string* from=nullptr,
+                 size_t limit=64u*1024u*1024u) {
     const std::string rel=clean(path);
     if(rel.empty())return false;
     std::lock_guard<std::mutex> guard(lock);
@@ -66,7 +67,7 @@ static bool read(const char* kind,const char* path,std::vector<BYTE>& out,std::s
         const std::string key="mods/"+list[i]+"/"+kind+"/"+rel;
         if(readOverride) {
             auto bytes=readOverride(key);
-            if(!bytes.empty()) { out=std::move(bytes); if(from)*from=key; return true; }
+            if(!bytes.empty()&&bytes.size()<=limit) { out=std::move(bytes); if(from)*from=key; return true; }
             continue;
         }
         ModResources::Reader* r=open();
@@ -74,7 +75,7 @@ static bool read(const char* kind,const char* path,std::vector<BYTE>& out,std::s
         const int index=mz_zip_reader_locate_file(&r->zip,key.c_str(),nullptr,0);
         mz_zip_archive_file_stat info{};
         if(index<0||!mz_zip_reader_file_stat(&r->zip,static_cast<mz_uint>(index),&info)||info.m_is_directory||info.m_is_encrypted||!info.m_is_supported
-            ||info.m_uncomp_size>64u*1024u*1024u)continue;
+            ||info.m_uncomp_size>limit)continue;
         std::vector<BYTE> bytes(static_cast<size_t>(info.m_uncomp_size));
         if(!bytes.empty()&&!mz_zip_reader_extract_to_mem(&r->zip,info.m_file_index,bytes.data(),bytes.size(),0))continue;
         out=std::move(bytes);
