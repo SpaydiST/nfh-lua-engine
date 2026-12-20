@@ -79,6 +79,7 @@ int main() {
         check(f.engine.start(h),"profile reload after retry");
         f.engine.console(R"(log("profile read",#store.get("a"),store.get("b")))");
         check(f.logged("profile read 2300000 nil"),"accepted profile reloads without an oversized key");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     { // One-frame shots can be first observed already on their last frame.
         Fixture f;
@@ -97,6 +98,7 @@ int main() {
         check(f.engine.start(h)&&f.engine.init(),"single-frame VM created");
         f.engine.tick();f.engine.tick();
         check(f.count("one end")==1&&f.count("one done")==1&&f.sent("object_anim bed/camera ms")==1&&!f.errors(),"one-frame clip completes exactly once and proceeds");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     { // Fades, following objects, and bubble-placement/timers belong to the correct level.
         Fixture f;
@@ -128,6 +130,7 @@ int main() {
         check(f.logged("stale follow nil")&&bool(std::any_of(f.commands.begin(),f.commands.end(),
             [](const auto& cmd){return cmd.find("bubble_place woody")==0;}))&&!f.errors(),
             "object follow is retired and newly shown via-bubble is repositioned");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     { // paths
         check(safePath("scripts/init.lua"),"path ok");
@@ -1481,7 +1484,7 @@ raw *x*
         auto h=f.host();
         auto command=h.command;
         bool ticking=false,moved=false,actorFromUi=false;
-        h.command=[&](const std::string& op,const std::vector<Value>& args) {
+        h.command=[&,command](const std::string& op,const std::vector<Value>& args) {
             if(op=="actor_walk"||op=="actor_room"||op=="actor_x"||op=="actor_y") {
                 if(!ticking) { actorFromUi=true;return Value(); }
                 if(op=="actor_walk") { moved=true;return Value(true); }
@@ -1507,6 +1510,7 @@ raw *x*
                   &&f.sent("cutscene_scene_done move")==1,"changing level cancels wait and releases only the scene lease");
         const auto again=f.engine.emit("cutscene_scene",{Value("move"),Value(""),Value(false),Value(true)});
         check(again.type==Value::Bool&&again.flag,"a fresh scene can run after level change");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     { // Level audio before GUI readiness belongs to the current level only.
         Fixture f;
@@ -1521,7 +1525,7 @@ raw *x*
         auto h=f.host();
         auto command=h.command;
         bool ready=false,ticking=false;
-        h.command=[&](const std::string& op,const std::vector<Value>& args) {
+        h.command=[&,command](const std::string& op,const std::vector<Value>& args) {
             if(op=="sound_ready")return Value(ready);
             if(op=="world_music"&&!ticking)return Value();
             return command(op,args);
@@ -1544,6 +1548,7 @@ raw *x*
         check(f.sent("world_music script:music/ingame2_slow.mp3")==1&&f.sent("world_music script:music/ingame1_fast.mp3")==2
                 &&f.sent("cutscene_scene_done music")==1,
               "a completed cutscene restores only the music override it still owns");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     std::cout<<(bad?"FAIL ":"PASS ")<<total-bad<<"/"<<total<<"\n";
     return bad!=0;
