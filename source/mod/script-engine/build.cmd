@@ -22,10 +22,16 @@ lib /nologo /OUT:lua54.lib luaobj\*.obj
 if errorlevel 1 exit /b 1
 :built
 if not "%1"=="test" goto dll
-cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /I%LUA% test_core.cpp lua54.lib /Fe:test_core.exe
-if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /I%LUA% test_core.cpp lua54.lib /Fe:test_core.exe /link /STACK:8388608
+set "NFH_RESULT=%errorlevel%"
+echo test_core compile exit: %NFH_RESULT%
+if not "%NFH_RESULT%"=="0" exit /b %NFH_RESULT%
+if not exist ".\test_core.exe" exit /b 2
+echo Running test_core.exe
 .\test_core.exe
-if %errorlevel% neq 0 exit /b 1
+set "NFH_RESULT=%errorlevel%"
+echo test_core run exit: %NFH_RESULT%
+if not "%NFH_RESULT%"=="0" exit /b %NFH_RESULT%
 if not exist testroot\bin mkdir testroot\bin
 cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT /I%LUA% /DSCRIPT_ENGINE_TEST /DMOD_STORAGE_TEST test_host.cpp lua54.lib user32.lib /Fotestroot\ /Fe:testroot\bin\test_host.exe
 if %errorlevel% neq 0 exit /b 1

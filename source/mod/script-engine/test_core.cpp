@@ -8,7 +8,7 @@
 #include <map>
 using namespace ScriptCore;
 static int total=0,bad=0;
-static void check(bool ok,const char* label) { ++total; if(!ok) { ++bad; std::cout<<"FAIL "<<label<<"\n"; } }
+static void check(bool ok,const char* label) { ++total; if(!ok) { ++bad; std::cout<<"FAIL "<<label<<"\n"; } else if (total % 25 == 0) std::cout<<"CHECK "<<total<<": "<<label<<"\n"; }
 struct Fixture {
     std::map<std::string,std::string> files;
     std::vector<std::string> log;
@@ -34,6 +34,7 @@ struct Fixture {
     size_t sent(const std::string& line) const { size_t n=0;for(const auto& c:commands)if(c==line)++n; return n; }
 };
 int main() {
+    std::cout<<std::unitbuf<<"Running ScriptCore regression suite\n";
     { // Nested deliveries must not resume a coroutine's *new* wait using a stale snapshot.
         Fixture f;
         f.files["scripts/init.lua"]=R"(
