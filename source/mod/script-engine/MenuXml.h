@@ -5,10 +5,42 @@
 //              button="yes" state="std|hover|down">
 //       <image gfx=".." time="400" sfx="sfx/but2.wav" offset="x/y" event="name"/>
 //   <button name=".." draw="x/y">       graphic drawn away from the hit area
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace MenuXml {
+// Analyze a UTF-8 copy. The native XML loader must still receive the original bytes.
+inline std::string normalize(const std::string& bytes) {
+    if(bytes.size()>=3 && bytes.compare(0,3,"\xef\xbb\xbf")==0)return bytes.substr(3);
+    const bool little=bytes.size()>=2 && bytes.compare(0,2,"\xff\xfe")==0;
+    const bool big=bytes.size()>=2 && bytes.compare(0,2,"\xfe\xff")==0;
+    if(!little && !big)return bytes;
+    const auto unit=[&](size_t i)->std::uint32_t {
+        const auto a=static_cast<unsigned char>(bytes[i]), b=static_cast<unsigned char>(bytes[i+1]);
+        return little?a|(std::uint32_t{b}<<8):(std::uint32_t{a}<<8)|b;
+    };
+    const auto byte=[](std::uint32_t c) { return static_cast<char>(static_cast<unsigned char>(c)); };
+    std::string out;
+    out.reserve(bytes.size()/2);
+    for(size_t i=2;i+1<bytes.size();i+=2) {
+        auto cp=unit(i);
+        if(cp>=0xd800 && cp<=0xdbff && i+3<bytes.size()) {
+            const auto low=unit(i+2);
+            if(low>=0xdc00 && low<=0xdfff) { cp=0x10000+((cp-0xd800)<<10)+(low-0xdc00);i+=2; }
+        }
+        if(cp>=0xd800 && cp<=0xdfff)cp=0xfffd;
+        if(cp<0x80)out+=byte(cp);
+        else if(cp<0x800) { out+=byte(0xc0|(cp>>6));out+=byte(0x80|(cp&63)); }
+        else {
+            if(cp>=0x10000) { out+=byte(0xf0|(cp>>18));out+=byte(0x80|((cp>>12)&63)); }
+            else out+=byte(0xe0|(cp>>12));
+            out+=byte(0x80|((cp>>6)&63));out+=byte(0x80|(cp&63));
+        }
+    }
+    if(bytes.size()%2)out+="\xef\xbf\xbd";
+    return out;
+}
 enum Mode { Loop=0,OneShot=1,PingPong=2 };
 enum State { Std=0,Hover=1,Down=2 };
 struct Animation {
@@ -103,7 +135,8 @@ struct Loading {
     bool placed=false;int x=214,y=473;
     std::vector<std::string> problems;
 };
-inline Loading scanLoading(const std::string& xml) {
+inline Loading scanLoading(const std::string& bytes) {
+    const auto xml=normalize(bytes);
     Loading out;bool bar=false;
     auto picture=[&](const Tag& tag,const char* key,std::string& into,const char* where) {
         if(auto* v=attribute(tag,key)) {
@@ -128,7 +161,8 @@ inline Loading scanLoading(const std::string& xml) {
     }
     return out;
 }
-inline Extras scan(const std::string& xml) {
+inline Extras scan(const std::string& bytes) {
+    const auto xml=normalize(bytes);
     Extras out;
     Animation current;bool inside=false;
     auto finish=[&] {

@@ -15,6 +15,7 @@ local dbg = {}
 local PAGE = "debug_overlay"
 local layers = { actors = true, objects = true, tracers = true, hitboxes = true }
 local on_now, opened, anchored, timer = false, false, false, nil
+local end_id, generation
 local labels = {}             -- id -> { text, x, y }
 local marks = {}              -- actor -> vector handle
 local shapes = {}             -- actor -> { dir, handle, seen }
@@ -59,13 +60,20 @@ local function label(id, text, x, y, color)
   local l = labels[id]
   if not l then
     if not menu.add_text(PAGE, id, { x = x, y = y, w = 220, h = 14, font = FONT, color = color or { 255, 255, 160 }, text = text, align = "left" }) then return end
-    labels[id] = { text = text, x = x, y = y }
+    labels[id] = { text = text, x = x, y = y, visible = true }
     return
   end
+  if not l.visible then menu.show(PAGE, id, true) l.visible = true end
   if l.text ~= text then menu.text(PAGE, id, text) l.text = text end
   if l.x ~= x or l.y ~= y then menu.move(PAGE, id, x, y) l.x, l.y = x, y end
 end
-local function hide_label(id) if labels[id] then menu.hide(PAGE, id) labels[id].x = nil end end
+local function hide_label(id)
+  local l = labels[id]
+  if l and l.visible then menu.hide(PAGE, id) l.visible = false end
+end
+local function hide_labels(prefix)
+  for id in pairs(labels) do if id:sub(1, #prefix) == prefix then hide_label(id) end end
+end
 
 local function cone_shape(t, dir, hot)
   local R = t.range
@@ -92,12 +100,13 @@ local function draw_tracers()
   local tracer = require("tracer")
   local alive = {}
   for _, name in ipairs(tracer.list()) do
-    alive[name] = true
     local t = tracer.get(name)
     local sx, sy = camera.screen(name)
     if t and sx then
+      alive[name] = true
       local dir = tracer.facing(name) or 1
       if t.shape == "room" then
+        drop_shape(name)
         label("trc_" .. name, "tracer " .. name .. " (room)" .. (t.sees and " SEEN" or ""), sx - 40, sy - 190, t.sees and { 255, 80, 80 } or { 120, 220, 255 })
       else
         local s = shapes[name]
@@ -109,28 +118,32 @@ local function draw_tracers()
           s = { dir = dir, hot = hot, x0 = x0, y0 = y0, handle = menu.vector(PAGE, "trc" .. serial .. "_" .. name, spec, { x = 0, y = 0, w = w, h = h }) }
           shapes[name] = s
         end
+        s.handle.show(true)
         s.handle.move(sx + t.eye.x * dir + s.x0, sy + t.eye.y + s.y0)
         label("trc_" .. name, "tracer " .. t.shape .. " " .. name .. (hot and " SEEN" or ""), sx + t.eye.x * dir, sy + t.eye.y - 16, hot and { 255, 80, 80 } or { 120, 220, 255 })
       end
     end
   end
   for name in pairs(shapes) do if not alive[name] then drop_shape(name) end end
+  for id in pairs(labels) do if id:sub(1, 4) == "trc_" and not alive[id:sub(5)] then hide_label(id) end end
 end
 
 local function draw_actors()
+  local alive = {}
   for _, name in ipairs(actor.list()) do
     local sx, sy = nil, nil
     if name:match("^[%w_]+$") then sx, sy = camera.screen(name) end
     if sx then
+      alive[name] = true
       local m = marks[name]
       if not m then marks[name] = menu.vector(PAGE, "mark_" .. name, "cross", { x = sx - 5, y = sy - 5, w = 10, color = { 255, 60, 60 } })
-      else m.move(sx - 5, sy - 5) end
+      else m.show(true) m.move(sx - 5, sy - 5) end
       local x, y = actor.pos(name)
       label("act_" .. name, name .. "  " .. tostring(actor.room(name)) .. "  " .. tostring(x) .. "," .. tostring(y), sx + 8, sy - 6)
-    else
-      if marks[name] then marks[name].show(false) end
-      hide_label("act_" .. name)
     end
+  end
+  for name, m in pairs(marks) do
+    if not alive[name] then m.show(false) hide_label("act_" .. name) end
   end
 end
 
@@ -196,28 +209,43 @@ end
 
 local last_error
 local function frame()
-  if not menu.is_open(PAGE) then return end
+  local current = menu._generation(PAGE)
+  if not current then
+    if generation then
+      generation = nil
+      opened = menu.open(PAGE, "dialogs/overlay.xml") == true
+    end
+    return
+  end
+  if current ~= generation then
+    generation, anchored = current, false
+    labels, marks, shapes, boxes = {}, {}, {}, {}
+  end
   local ok, err = pcall(function()
     ensure_font()
     if not anchored then menu.hide(PAGE, "anchor") anchored = true end
     local now = game.ticks()
-    if layers.actors then draw_actors() end
-    if layers.tracers then draw_tracers() end
-    if layers.objects then draw_objects(now) end
-    if layers.hitboxes then draw_hitboxes() end
+    if layers.actors then draw_actors()
+    else for _, mark in pairs(marks) do mark.show(false) end hide_labels("act_") end
+    if layers.tracers then draw_tracers()
+    else for _, s in pairs(shapes) do s.handle.show(false) end hide_labels("trc_") end
+    if layers.objects then draw_objects(now) else hide_labels("obj_") end
+    if layers.hitboxes then draw_hitboxes()
+    else for name, h in pairs(boxes) do h.remove() boxes[name] = nil end end
   end)
   if not ok and err ~= last_error then last_error = err log("debug.mode: " .. tostring(err)) end
 end
 
 local function clear()
   if timer then off(timer) timer = nil end
+  if end_id then off(end_id) end_id = nil end
   for name in pairs(shapes) do drop_shape(name) end
   for _, m in pairs(marks) do m.remove() end
   for _, h in pairs(boxes) do h.remove() end
   boxes, regions = {}, nil
   marks, labels, objects, objects_at = {}, {}, {}, -100
-  if opened and menu.is_open(PAGE) then menu.close(PAGE) end
-  opened, anchored = false, false
+  if opened then menu.close(PAGE) end
+  opened, anchored, generation = false, false, nil
 end
 
 function dbg.mode(arg)
@@ -234,6 +262,7 @@ function dbg.mode(arg)
   if on_now then
     opened = menu.open(PAGE, "dialogs/overlay.xml") == true
     timer = every(3, frame)
+    end_id = on("level_end", function() clear() on_now = false end)
     log("debug.mode on: actors, objects and tracers are drawn over the level")
   else
     clear()
@@ -243,7 +272,6 @@ function dbg.mode(arg)
 end
 function dbg.is_on() return on_now end
 
-on("level_end", function() if on_now then clear() on_now = false end end)
 return dbg
 
 )LUA";
@@ -269,7 +297,17 @@ local draw = {}
 local BLOCK = "\226\150\136"          -- U+2588 FULL BLOCK
 local SIZE = 4
 local metrics = {}                    -- font name -> { cw, ch }
-local made = {}                       -- page -> name -> { rows = { element names }, shown = n }
+local pages = {}                      -- page -> { native generation, row registries, shape groups }
+local function page_data(page, create)
+  local generation = menu._generation(page)
+  local data = pages[page]
+  if data and data.generation ~= generation then pages[page], data = nil, nil end
+  if not data and create and generation then
+    data = { generation = generation, made = {}, groups = {} }
+    pages[page] = data
+  end
+  return data
+end
 
 local PALETTE = { {230,60,60}, {240,190,40}, {70,190,90}, {70,140,230}, {170,90,210}, {240,130,40}, {60,200,200}, {200,200,200} }
 draw.palette = PALETTE
@@ -303,9 +341,10 @@ local function cell(page)
 end
 
 local function registry(page, name)
-  made[page] = made[page] or {}
-  local r = made[page][name]
-  if not r then r = { rows = {}, pos = {}, used = 0 } made[page][name] = r end
+  local data = page_data(page, true)
+  if not data then error("draw: page '" .. page .. "' is not open", 3) end
+  local r = data.made[name]
+  if not r then r = { rows = {}, pos = {}, used = 0 } data.made[name] = r end
   return r
 end
 
@@ -322,12 +361,12 @@ local function put(page, r, name, x, y, w, color, m, f)
   local el = name .. "#" .. r.used
   local text = string.rep(BLOCK, cols)
   r.pos[r.used] = { math.floor(x), math.floor(y) }
-  if r.rows[r.used] then
-    menu.show(page, el, true) menu.move(page, el, math.floor(x), math.floor(y))
+  if r.rows[r.used] and menu.show(page, el, true) then
+    menu.move(page, el, math.floor(x), math.floor(y))
     menu.text(page, el, text) menu.color(page, el, color[1], color[2], color[3])
   else
-    menu.add_text(page, el, { x = math.floor(x), y = math.floor(y), w = math.ceil(cols * m.cw) + 6, h = m.ch,
-      font = f, text = text, color = color })
+    if not menu.add_text(page, el, { x = math.floor(x), y = math.floor(y), w = math.ceil(cols * m.cw) + 6, h = m.ch,
+      font = f, text = text, color = color }) then error("draw: cannot add '" .. el .. "' to page '" .. page .. "'", 3) end
     r.rows[r.used] = el
   end
 end
@@ -337,7 +376,8 @@ local function finish(page, r)
 end
 
 function draw.clear(page, name)
-  local r = made[page] and made[page][name]
+  local data = page_data(page, false)
+  local r = data and data.made[name]
   if not r then return false end
   r.used = 0 finish(page, r)
   return true
@@ -510,34 +550,57 @@ local function flatten(d)
   local function cubic(x1, y1, x2, y2, x3, y3)
     local x0, y0 = x, y
     for i = 1, 12 do
-      local t = i / 12 local u = 1 - t
+)LUA" R"LUA(      local t = i / 12 local u = 1 - t
       line(u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3, u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3)
     end
+  end
+  local previous, control_x, control_y
+  local function quad(qx, qy, ex, ey)
+    cubic(x + 2/3 * (qx - x), y + 2/3 * (qy - y), ex + 2/3 * (qx - ex), ey + 2/3 * (qy - ey), ex, ey)
+    previous, control_x, control_y = "q", qx, qy
   end
   for cmd, args in d:gmatch("([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)") do
     local n, c = nums(args), cmd:lower()
     local rel = cmd == c
     local function bx() return rel and x or 0 end
     local function by() return rel and y or 0 end
+    if c ~= "c" and c ~= "s" and c ~= "q" and c ~= "t" then previous = nil end
     if c == "z" then
       if cur then cur.closed = true end
       x, y, cur = sx, sy, nil
     elseif c == "m" then
-)LUA" R"LUA(      for i = 1, #n - 1, 2 do
+      for i = 1, #n - 1, 2 do
         if i == 1 then start(n[i] + bx(), n[i + 1] + by()) else line(n[i] + bx(), n[i + 1] + by()) end
       end
-    elseif c == "l" or c == "t" then for i = 1, #n - 1, 2 do line(n[i] + bx(), n[i + 1] + by()) end
+    elseif c == "l" then for i = 1, #n - 1, 2 do line(n[i] + bx(), n[i + 1] + by()) end
     elseif c == "h" then for i = 1, #n do line(n[i] + bx(), y) end
     elseif c == "v" then for i = 1, #n do line(x, n[i] + by()) end
     elseif c == "c" then
-      for i = 1, #n - 5, 6 do local ax, ay = bx(), by() cubic(n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay, n[i+4] + ax, n[i+5] + ay) end
+      for i = 1, #n - 5, 6 do
+        local ax, ay = bx(), by()
+        local x2, y2 = n[i+2] + ax, n[i+3] + ay
+        cubic(n[i] + ax, n[i+1] + ay, x2, y2, n[i+4] + ax, n[i+5] + ay)
+        previous, control_x, control_y = "c", x2, y2
+      end
     elseif c == "s" then
-      for i = 1, #n - 3, 4 do local ax, ay = bx(), by() cubic(x, y, n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay) end
+      for i = 1, #n - 3, 4 do
+        local ax, ay = bx(), by()
+        local x2, y2 = n[i] + ax, n[i+1] + ay
+        local x1, y1 = x, y
+        if previous == "c" then x1, y1 = 2*x-control_x, 2*y-control_y end
+        cubic(x1, y1, x2, y2, n[i+2] + ax, n[i+3] + ay)
+        previous, control_x, control_y = "c", x2, y2
+      end
     elseif c == "q" then
       for i = 1, #n - 3, 4 do
         local ax, ay = bx(), by()
-        local qx, qy, ex, ey = n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay
-        cubic(x + 2/3 * (qx - x), y + 2/3 * (qy - y), ex + 2/3 * (qx - ex), ey + 2/3 * (qy - ey), ex, ey)
+        quad(n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay)
+      end
+    elseif c == "t" then
+      for i = 1, #n - 1, 2 do
+        local qx, qy = x, y
+        if previous == "q" then qx, qy = 2*x-control_x, 2*y-control_y end
+        quad(qx, qy, n[i] + bx(), n[i+1] + by())
       end
     elseif c == "a" then for i = 1, #n - 6, 7 do line(n[i+5] + bx(), n[i+6] + by()) end
     end
@@ -686,17 +749,21 @@ local function resolve(src)
 end
 
 -- Groups: everything drawn under one name, so it can be moved, hidden and removed as one thing.
-local groups = {}
+local function group(page, name)
+  local data = page_data(page, false)
+  return data and data.groups[name]
+end
 
 function draw.shape(page, name, src, o)
   o = o or {}
   local prims, view = resolve(src)
   local scale = (o.w and o.w / view[3]) or (o.h and o.h / view[4]) or 1
   local ox, oy = o.x or 0, o.y or 0
-  local old = groups[page .. "\0" .. name]
-  if old then draw.remove(page, name) end
+  local data = page_data(page, true)
+  if not data then error("draw: page '" .. page .. "' is not open", 2) end
+  if data.groups[name] then draw.remove(page, name) end
   local g = { page = page, name = name, shapes = {}, x = ox, y = oy, w = view[3] * scale, h = view[4] * scale }
-  groups[page .. "\0" .. name] = g
+  data.groups[name] = g
   local function Tp(ring)
     local out = { closed = ring.closed }
     for i, p in ipairs(ring) do out[i] = { ox + (p[1] - view[1]) * scale, oy + (p[2] - view[2]) * scale } end
@@ -732,15 +799,17 @@ function draw.shape(page, name, src, o)
 end
 
 local function each_row(g, fn)
+  local data = page_data(g.page, false)
+  if not data then return end
   for _, sn in ipairs(g.shapes) do
-    local r = made[g.page] and made[g.page][sn]
+    local r = data.made[sn]
     if r then for i = 1, r.used do fn(r, i) end end
   end
 end
 
 -- draw.move(page, name, x, y): the picture's top-left corner goes to (x, y).
 function draw.move(page, name, x, y)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return false end
   local dx, dy = math.floor(x - g.x + 0.5), math.floor(y - g.y + 0.5)
   if dx == 0 and dy == 0 then return true end
@@ -754,23 +823,23 @@ function draw.move(page, name, x, y)
 end
 
 function draw.show(page, name, visible)
-  local g = groups[page .. "\0" .. name]
-  if not g then return false end
+  local g = group(page, name)
+)LUA" R"LUA(  if not g then return false end
   each_row(g, function(r, i) menu.show(g.page, r.rows[i], visible ~= false) end)
   g.shown = visible ~= false
   return true
 end
 
 function draw.remove(page, name)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return false end
   for _, sn in ipairs(g.shapes) do draw.clear(page, sn) end
-  groups[page .. "\0" .. name] = nil
+  pages[page].groups[name] = nil
   return true
 end
 
 function draw.info(page, name)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return nil end
   return g.x, g.y, g.w, g.h
 end
@@ -813,11 +882,25 @@ local tracer = {}
 local list = {}               -- actor -> tracer
 local order = {}              -- actor names, attach order
 local hiding = {}             -- object name -> true
-local last = {}               -- actor -> { x, dir }
+local last = {}               -- actor -> { room, x, dir }
 local owner_level            -- level the lists belong to
 tracer.shapes = { cone = true, ray = true, box = true, room = true }
 
-function tracer.hidden_in(...) for _, name in ipairs({ ... }) do hiding[name] = true end end
+local tick_id, end_id
+local function reset()
+  list, order, last, hiding, owner_level = {}, {}, {}, {}, nil
+  if tick_id then off(tick_id) tick_id = nil end
+  if end_id then off(end_id) end_id = nil end
+end
+local function ensure_level()
+  if owner_level ~= game.level then reset() owner_level = game.level end
+  if not end_id then end_id = on("level_end", reset) end
+end
+
+function tracer.hidden_in(...)
+  ensure_level()
+  for _, name in ipairs({ ... }) do hiding[name] = true end
+end
 
 local function hidden(target)
   local using = actor.using(target)
@@ -830,21 +913,28 @@ local function hidden(target)
   return anim:find("^hide") ~= nil or anim:find("hidden", 1, true) ~= nil
 end
 
-local function direction(name, t)
+local function direction(name, t, sampled)
   if type(t.facing) == "function" then
     local ok, d = pcall(t.facing, name)
     if ok and (d == 1 or d == -1) then return d end
   elseif t.facing == "left" then return -1
   elseif t.facing == "right" then return 1 end
-  local x = actor.pos(name)
-  local s = last[name]
-  if x == nil then return s and s.dir or 1 end
-  if not s then s = { x = x, dir = 1 } last[name] = s end
-  if x > s.x then s.dir = 1 elseif x < s.x then s.dir = -1 end
-  s.x = x
-  return s.dir
+  return sampled and sampled.dir or 1
 end
-function tracer.facing(name) local t = list[name] return t and direction(name, t) or (last[name] and last[name].dir) end
+local function sample(name, room, x)
+  local s = last[name] or { dir = 1 }
+  if room and x and s.room == room and s.x then
+    if x > s.x then s.dir = 1 elseif x < s.x then s.dir = -1 end
+  end
+  s.room, s.x = room, x
+  last[name] = s
+  return s
+end
+function tracer.facing(name)
+  local t = list[name]
+  local s = last[name]
+  return t and (t.dir or direction(name, t, s)) or (s and s.dir)
+end
 
 -- Is the target point inside the shape? Pure geometry: the eye (ex, ey), facing dir, target (tx, ty).
 function tracer.inside(shape, t, ex, ey, dir, tx, ty)
@@ -870,17 +960,19 @@ local function blocked(name, target, t)
 end
 
 local function look(name, t)
-  if not actor.exists(name) or not actor.exists(t.target) then return false end
+  if not actor.exists(name) then sample(name, nil, nil) return false end
   local room = actor.room(name)
-  if room == nil or room ~= actor.room(t.target) then return false end
+  local x, y = actor.pos(name)
+  -- Facing tracks the watcher, even if the target is hidden or far away.
+  local s = sample(name, room, x)
+  t.dir = direction(name, t, s)
+  if room == nil or not actor.exists(t.target) or room ~= actor.room(t.target) then return false end
   if t.rooms and not t.rooms[room] then return false end
   if blocked(name, t.target, t) then return false end
   if t.shape == "room" then return true end
-  local x, y = actor.pos(name)
   local tx, ty = actor.pos(t.target)
   if x == nil or tx == nil then return false end
-  local dir = direction(name, t)
-  return tracer.inside(t.shape, t, x + t.eye.x * dir, y + t.eye.y, dir, tx, ty + t.aim)
+  return tracer.inside(t.shape, t, x + t.eye.x * t.dir, y + t.eye.y, t.dir, tx, ty + t.aim)
 end
 
 local function react(handler, name, target)
@@ -909,7 +1001,6 @@ local function step()
     end
   end
 end
-local tick_id
 
 function tracer.attach(name, def)
   if type(name) ~= "string" or type(def) ~= "table" then error("tracer.attach(actor, { shape = \"cone\", range = 400, ... }) expected", 2) end
@@ -923,18 +1014,15 @@ function tracer.attach(name, def)
     blockers = def.blockers or { "hidden" }, on_spot = def.on_spot, on_lost = def.on_lost, rooms = rooms,
     aim = def.aim or -80, sees = false, count = 0 }
   t.eye = { x = t.eye.x or 0, y = t.eye.y or 0 }
-  if owner_level ~= game.level then list, order, last, owner_level = {}, {}, {}, game.level end
+  ensure_level()
   if not list[name] then order[#order + 1] = name end
   list[name] = t
-  -- This module is cached for the whole session but its handlers live in the scope that first loaded it; when that was a
-  -- level, they are gone after the level. So every attach re-registers the tick and drops state left by an older level.
-  if tick_id then off(tick_id) end
-  tick_id = on("tick", step)
+  if not tick_id then tick_id = on("tick", step) end
   return t
 end
 function tracer.detach(name)
   if not list[name] then return false end
-  list[name] = nil
+  list[name], last[name] = nil, nil
   for i, n in ipairs(order) do if n == name then table.remove(order, i) break end end
   return true
 end
@@ -965,10 +1053,6 @@ function tracer.xml()
   xml.on("actor", from_xml)
 end
 
-on("level_end", function()
-  list, order, last = {}, {}, {}
-  if tick_id then off(tick_id) tick_id = nil end
-end)
 return tracer
 
 )LUA";

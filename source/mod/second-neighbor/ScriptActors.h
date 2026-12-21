@@ -15,6 +15,7 @@ struct Plan {
     std::wstring object,action;
     int phase=0;                     // 0 waiting for a room, 1 moving/approaching, 2 using
     void* child=nullptr;             // retained
+    bool useCompleted=false;         // set only by the actual Use hook
     // A move/approach job replaces itself with path jobs, so "the job left the
     // queue" does not mean "arrived". The plan ends on arrival, or when the
     // queue has stayed at its earlier length for a while without arriving.
@@ -51,15 +52,18 @@ struct PlanHolder {
     bool leftSeat=false;
     unsigned retries=0;
     void* first=nullptr;             // retained: the job built by the command
+    void* useChild=nullptr;          // retained: the exact Use job, not an earlier approach
+    bool useCompleted=false;
     void* room=nullptr; POINT point{};
     std::wstring name,object,action;
     // A virtual destructor would add a seventh slot to the engine ABI.
-    ~PlanHolder() { release(first); }
+    ~PlanHolder() { release(first);release(useChild); }
 };
 static_assert(offsetof(PlanHolder,interruptible)==4&&offsetof(PlanHolder,priority)==8,"native job prefix");
 // `updating` (declared in SecondNeighbor.cpp): the actor whose own jobs are running now.
 static void* world;
 static int liveDepth;
+static int noWorldDepth;              // end callbacks cannot touch the next world's objects
 static int ownDepth;                 // jobs queued by a script command
 static std::vector<Seen> seen;
 static std::vector<Plan> plans;
@@ -113,13 +117,26 @@ static void forgetPuppets() {
 }
 static bool isPuppet(const std::wstring& name) { for(const auto& p:puppets)if(p.name==name)return true; return false; }
 static bool announced;
+static unsigned runGeneration;
+static void clearOutcomeRequests() { catchRequested=winRequested=loseRequested=false; }
+// Called on every native run boundary, including reuse of the World pointer.
+static void reset(void* current) {
+    for(auto& plan:plans) {
+        if(plan.held)static_cast<PlanHolder*>(plan.child)->cancelled=true;
+        release(plan.child);
+    }
+    forgetPuppets();
+    plans.clear();seen.clear();locked.clear();announced=false;
+    clearOutcomeRequests();goalOverride=-1;
+    world=current;++runGeneration;
+}
+struct NoWorld {
+    NoWorld() { ++noWorldDepth; }
+    ~NoWorld() { --noWorldDepth; }
+};
 struct Live {
     Live(void* current) {
-        if(world!=current) {
-            for(auto& plan:plans)release(plan.child);
-            forgetPuppets();
-            plans.clear();seen.clear();locked.clear();announced=false;world=current;
-        }
+        if(world!=current)reset(current);
         ++liveDepth;
     }
     ~Live() { --liveDepth; }
@@ -166,11 +183,24 @@ static bool playAnimation(void* target,const std::wstring& animation) {
 }
 static bool isLocked(const std::wstring& name) { for(const auto& l:locked)if(l==name)return true; return false; }
 static const wchar_t* kindName(int kind) { return kind==1?L"walk":kind==2?L"go":L"use"; }
+static void emitFinished(const std::wstring& name,int kind,bool ok) {
+    if(ScriptBridge::emitEvent)ScriptBridge::emitEvent("actor_done",name.c_str(),kindName(kind),ok?1.0:0.0);
+}
 static void finish(size_t index,bool ok) {
-    Plan plan=plans[index];
+    Plan plan=std::move(plans[index]);
     plans.erase(plans.begin()+index);
     release(plan.child);
-    if(ScriptBridge::emitEvent)ScriptBridge::emitEvent("actor_done",plan.name.c_str(),kindName(plan.kind),ok?1.0:0.0);
+    emitFinished(plan.name,plan.kind,ok);
+}
+static void useFinished(void* current,void* actor,void* job) {
+    if(current!=world)return;
+    for(auto& plan:plans)if(plan.actor==actor) {
+        if(plan.held) {
+            auto* holder=static_cast<PlanHolder*>(plan.child);
+            if(holder->phase==2&&holder->useChild==job)holder->useCompleted=true;
+        } else if(plan.phase==2&&plan.child==job)plan.useCompleted=true;
+        return;
+    }
 }
 // Runs when the holder is at the head of the queue, i.e. its last child has
 // finished or was dropped. Returns true when the command is over.
@@ -186,9 +216,12 @@ bool PlanHolder::run(void* current,void* actor) {
         if(phase==0) {
             // Sitting or lying on something else: get up first, as the routine does.
             void* used=field<void*>(actor,0x30);
-            if(!leftSeat&&used&&!self&&pathString(field<void*>(used,4))!=object) { leftSeat=true;if(pathLeave(current,actor))return false; }
+            if(!leftSeat&&used&&!self&&pathString(used)!=object) { leftSeat=true;if(pathLeave(current,actor))return false; }
             phase=self?2:1;
-            if(first) { queueChild(first);release(first);first=nullptr;return false; }
+            if(first) {
+                if(self) { useChild=first;retain(useChild); }
+                queueChild(first);release(first);first=nullptr;return false;
+            }
         }
         if(phase==1) {
             Ref target;
@@ -207,7 +240,8 @@ bool PlanHolder::run(void* current,void* actor) {
                 if(!act.value||!pathHasAction(target.value,actor,act.value)) { log("no action "+PathXml::utf8(action));return true; }
                 native<void**(__cdecl*)(void**,void*,void*,bool,bool)>(0x46f1b0)(&use.value,field<void*>(target.value,4),act.value,false,false);
                 if(!use.value)return true;
-                phase=2;queueChild(use.value);return false;
+                phase=2;useChild=use.value;retain(useChild);
+                queueChild(useChild);return false;
             }
             if(!field<void*>(actor,0x1c))return false;          // in a doorway: wait for the room
             if(retries>=3) { log("did not arrive after 3 attempts");return true; }
@@ -220,7 +254,7 @@ bool PlanHolder::run(void* current,void* actor) {
             queueChild(again.value);
             return false;
         }
-        if(phase==2) { ok=true;phase=3; }
+        if(phase==2) { ok=useCompleted;phase=3; }
         return true;
     } catch(const std::bad_alloc&) { return true; }
 }
@@ -270,7 +304,7 @@ static void advance(void* actor) {
             plan.lastRoom=nowRoom;plan.lastX=nowX;plan.lastY=nowY;
         }
         const unsigned still=plan.stillKnown?clock-plan.stillSince:0;
-        if(plan.phase==2) { if(still>=12)finish(i,true);return; }
+        if(plan.phase==2) { if(still>=12)finish(i,plan.useCompleted);return; }
         Ref object;
         bool arrived;
         // The game snaps a walk target to the floor line, so only x is compared, with some slack.
@@ -290,7 +324,7 @@ static void advance(void* actor) {
         if(!action.value||!pathHasAction(object.value,actor,action.value)) { finish(i,false);return; }
         native<void**(__cdecl*)(void**,void*,void*,bool,bool)>(0x46f1b0)(&use.value,field<void*>(object.value,4),action.value,false,false);
         if(!use.value) { finish(i,false);return; }
-        release(plan.child);plan.child=use.value;retain(plan.child);plan.phase=2;plan.stillKnown=false;
+        release(plan.child);plan.child=use.value;retain(plan.child);plan.phase=2;plan.useCompleted=false;plan.stillKnown=false;
         Own own;queueOriginal(actor,use.value,world,false);
         return;
     }
@@ -530,7 +564,7 @@ static int answer(const std::wstring& value,wchar_t* out,unsigned capacity) {
 }
 // Results: -1 not inside level code, -2 unknown actor, 0 no, 1 yes, 2 text, 3 number.
 static int command(const char* what,const wchar_t* a,const wchar_t* b,const wchar_t* c,double x,double y,int flag,double* number,wchar_t* out,unsigned capacity) {
-    if(!liveDepth||!world||!what||!a||!*a)return -1;
+    if(noWorldDepth||!liveDepth||!world||!what||!a||!*a)return -1;
     const std::string name=what;
     const std::wstring first=a,second=b?b:L"",third=c?c:L"";
     announce();
@@ -656,8 +690,16 @@ static int command(const char* what,const wchar_t* a,const wchar_t* b,const wcha
         if(!pathLive(world,object.value))return 0;
         if(name=="object_room")return answer(pathString(field<void*>(field<void*>(object.value,0x1c),4)),out,capacity);
         if(name=="object_move") {
-            field<LONG>(object.value,0x28)=static_cast<LONG>(x);field<LONG>(object.value,0x2c)=static_cast<LONG>(y);
-            postPosition(first,static_cast<LONG>(x),static_cast<LONG>(y));
+            const POINT point{static_cast<LONG>(x),static_cast<LONG>(y)};
+            if(GameBuild::b84) {
+                if(!field<void*>(world,8))return 0;
+                // Build 84 Move (thiscall World, object, point) updates both
+                // positions and the native layer 3/4 when an eligible actor crosses path1.y.
+                native<void(__thiscall*)(void*,void*,const POINT*)>(0x437550)(world,object.value,&point);
+            } else {
+                field<LONG>(object.value,0x28)=point.x;field<LONG>(object.value,0x2c)=point.y;
+                postPosition(first,point.x,point.y);
+            }
             return 1;
         }
         if(!number)return 0;
@@ -716,8 +758,12 @@ static int command(const char* what,const wchar_t* a,const wchar_t* b,const wcha
         if(name=="score_get") { if(!number)return 0;*number=*score;return 3; }
         if(name=="goal_get") { if(!number)return 0;*number=goalOverride>=0?goalOverride:100;return 3; }
         if(name=="goal_set") { goalOverride=x<0?-1:x>100?100:static_cast<int>(x);return 1; }
-        if(name=="level_win") { winRequested=true;return 1; }
-        if(name=="level_lose") { loseRequested=true;return 1; }
+        if(name=="level_win"||name=="level_lose") {
+            if(field<unsigned>(world,GameBuild::world(0x84))>=3)return 0;
+            clearOutcomeRequests();
+            if(name=="level_win")winRequested=true;else loseRequested=true;
+            return 1;
+        }
         const int target=name=="score_set"?static_cast<int>(x<0?0:x>100?100:x)-*score:static_cast<int>(x);
         if(target) {
             Own own;
@@ -729,7 +775,8 @@ static int command(const char* what,const wchar_t* a,const wchar_t* b,const wcha
     }
     if(name=="level_catch") {                              // the neighbor gets Woody: ends the level as a loss
         if(!GameBuild::b84)return -3;
-        catchRequested=true;return 1;
+        if(field<unsigned>(world,GameBuild::world(0x84))>=3)return 0;
+        clearOutcomeRequests();catchRequested=true;return 1;
     }
     if(name=="actor_controlled") {
         void** slot=playerSlot();
@@ -847,16 +894,21 @@ static int command(const char* what,const wchar_t* a,const wchar_t* b,const wcha
     if((name=="actor_leave"||name=="actor_stop"||name=="actor_play")&&!field<void*>(actor,0x1c))return 0;
     if(name=="actor_leave") { Own own;return pathLeave(world,actor)?1:0; }
     if(name=="actor_stop") {
+        int stopped=0;
         for(size_t i=plans.size();i--;)if(plans[i].actor==actor) {
             if(plans[i].held)static_cast<PlanHolder*>(plans[i].child)->cancelled=true;
+            stopped=plans[i].kind;
             release(plans[i].child);plans.erase(plans.begin()+i);
         }
-        // Same steps as the interrupt hook: a neighbor that walks neighbor_path.json
-        // gets its routine carrier back and retries the interrupted step.
-        Own own;void* child=pathPendingChild(world,actor);
-        interruptOriginal(actor,world,nullptr,0);
-        pathInterrupted(world,actor,child);
-        cleanClaim(world,actor);
+        // Finish the native interruption before telling Lua. The handler
+        // can submit a replacement; the old stop must not drop those jobs.
+        {
+            Own own;void* child=pathPendingChild(world,actor);
+            interruptOriginal(actor,world,nullptr,0);
+            pathInterrupted(world,actor,child);
+            cleanClaim(world,actor);
+        }
+        if(stopped)emitFinished(first,stopped,false);
         return 1;
     }
     if(name=="actor_trigger") {

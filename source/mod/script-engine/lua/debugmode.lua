@@ -12,6 +12,7 @@ local dbg = {}
 local PAGE = "debug_overlay"
 local layers = { actors = true, objects = true, tracers = true, hitboxes = true }
 local on_now, opened, anchored, timer = false, false, false, nil
+local end_id, generation
 local labels = {}             -- id -> { text, x, y }
 local marks = {}              -- actor -> vector handle
 local shapes = {}             -- actor -> { dir, handle, seen }
@@ -56,13 +57,20 @@ local function label(id, text, x, y, color)
   local l = labels[id]
   if not l then
     if not menu.add_text(PAGE, id, { x = x, y = y, w = 220, h = 14, font = FONT, color = color or { 255, 255, 160 }, text = text, align = "left" }) then return end
-    labels[id] = { text = text, x = x, y = y }
+    labels[id] = { text = text, x = x, y = y, visible = true }
     return
   end
+  if not l.visible then menu.show(PAGE, id, true) l.visible = true end
   if l.text ~= text then menu.text(PAGE, id, text) l.text = text end
   if l.x ~= x or l.y ~= y then menu.move(PAGE, id, x, y) l.x, l.y = x, y end
 end
-local function hide_label(id) if labels[id] then menu.hide(PAGE, id) labels[id].x = nil end end
+local function hide_label(id)
+  local l = labels[id]
+  if l and l.visible then menu.hide(PAGE, id) l.visible = false end
+end
+local function hide_labels(prefix)
+  for id in pairs(labels) do if id:sub(1, #prefix) == prefix then hide_label(id) end end
+end
 
 local function cone_shape(t, dir, hot)
   local R = t.range
@@ -89,12 +97,13 @@ local function draw_tracers()
   local tracer = require("tracer")
   local alive = {}
   for _, name in ipairs(tracer.list()) do
-    alive[name] = true
     local t = tracer.get(name)
     local sx, sy = camera.screen(name)
     if t and sx then
+      alive[name] = true
       local dir = tracer.facing(name) or 1
       if t.shape == "room" then
+        drop_shape(name)
         label("trc_" .. name, "tracer " .. name .. " (room)" .. (t.sees and " SEEN" or ""), sx - 40, sy - 190, t.sees and { 255, 80, 80 } or { 120, 220, 255 })
       else
         local s = shapes[name]
@@ -106,28 +115,32 @@ local function draw_tracers()
           s = { dir = dir, hot = hot, x0 = x0, y0 = y0, handle = menu.vector(PAGE, "trc" .. serial .. "_" .. name, spec, { x = 0, y = 0, w = w, h = h }) }
           shapes[name] = s
         end
+        s.handle.show(true)
         s.handle.move(sx + t.eye.x * dir + s.x0, sy + t.eye.y + s.y0)
         label("trc_" .. name, "tracer " .. t.shape .. " " .. name .. (hot and " SEEN" or ""), sx + t.eye.x * dir, sy + t.eye.y - 16, hot and { 255, 80, 80 } or { 120, 220, 255 })
       end
     end
   end
   for name in pairs(shapes) do if not alive[name] then drop_shape(name) end end
+  for id in pairs(labels) do if id:sub(1, 4) == "trc_" and not alive[id:sub(5)] then hide_label(id) end end
 end
 
 local function draw_actors()
+  local alive = {}
   for _, name in ipairs(actor.list()) do
     local sx, sy = nil, nil
     if name:match("^[%w_]+$") then sx, sy = camera.screen(name) end
     if sx then
+      alive[name] = true
       local m = marks[name]
       if not m then marks[name] = menu.vector(PAGE, "mark_" .. name, "cross", { x = sx - 5, y = sy - 5, w = 10, color = { 255, 60, 60 } })
-      else m.move(sx - 5, sy - 5) end
+      else m.show(true) m.move(sx - 5, sy - 5) end
       local x, y = actor.pos(name)
       label("act_" .. name, name .. "  " .. tostring(actor.room(name)) .. "  " .. tostring(x) .. "," .. tostring(y), sx + 8, sy - 6)
-    else
-      if marks[name] then marks[name].show(false) end
-      hide_label("act_" .. name)
     end
+  end
+  for name, m in pairs(marks) do
+    if not alive[name] then m.show(false) hide_label("act_" .. name) end
   end
 end
 
@@ -193,28 +206,43 @@ end
 
 local last_error
 local function frame()
-  if not menu.is_open(PAGE) then return end
+  local current = menu._generation(PAGE)
+  if not current then
+    if generation then
+      generation = nil
+      opened = menu.open(PAGE, "dialogs/overlay.xml") == true
+    end
+    return
+  end
+  if current ~= generation then
+    generation, anchored = current, false
+    labels, marks, shapes, boxes = {}, {}, {}, {}
+  end
   local ok, err = pcall(function()
     ensure_font()
     if not anchored then menu.hide(PAGE, "anchor") anchored = true end
     local now = game.ticks()
-    if layers.actors then draw_actors() end
-    if layers.tracers then draw_tracers() end
-    if layers.objects then draw_objects(now) end
-    if layers.hitboxes then draw_hitboxes() end
+    if layers.actors then draw_actors()
+    else for _, mark in pairs(marks) do mark.show(false) end hide_labels("act_") end
+    if layers.tracers then draw_tracers()
+    else for _, s in pairs(shapes) do s.handle.show(false) end hide_labels("trc_") end
+    if layers.objects then draw_objects(now) else hide_labels("obj_") end
+    if layers.hitboxes then draw_hitboxes()
+    else for name, h in pairs(boxes) do h.remove() boxes[name] = nil end end
   end)
   if not ok and err ~= last_error then last_error = err log("debug.mode: " .. tostring(err)) end
 end
 
 local function clear()
   if timer then off(timer) timer = nil end
+  if end_id then off(end_id) end_id = nil end
   for name in pairs(shapes) do drop_shape(name) end
   for _, m in pairs(marks) do m.remove() end
   for _, h in pairs(boxes) do h.remove() end
   boxes, regions = {}, nil
   marks, labels, objects, objects_at = {}, {}, {}, -100
-  if opened and menu.is_open(PAGE) then menu.close(PAGE) end
-  opened, anchored = false, false
+  if opened then menu.close(PAGE) end
+  opened, anchored, generation = false, false, nil
 end
 
 function dbg.mode(arg)
@@ -231,6 +259,7 @@ function dbg.mode(arg)
   if on_now then
     opened = menu.open(PAGE, "dialogs/overlay.xml") == true
     timer = every(3, frame)
+    end_id = on("level_end", function() clear() on_now = false end)
     log("debug.mode on: actors, objects and tracers are drawn over the level")
   else
     clear()
@@ -240,5 +269,4 @@ function dbg.mode(arg)
 end
 function dbg.is_on() return on_now end
 
-on("level_end", function() if on_now then clear() on_now = false end end)
 return dbg

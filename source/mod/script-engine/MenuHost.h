@@ -84,10 +84,14 @@ static bool dialogPath(const char* path,std::string& relative) {
     }
     return relative.size()>=13&&!relative.compare(0,8,"dialogs/")&&!relative.compare(relative.size()-4,4,".xml")&&ScriptCore::safePath(relative);
 }
-// dialogs\name.xml only; the mod copy (data or modloader.bnd) wins when it exists.
+// Named gamedata overrides first, then the root dialogs/ directory in modloader.bnd.
 static bool overrideFile(const char* path,std::string& bytes) {
     std::string relative;
-    if(!dialogPath(path,relative)||!ScriptEngine::readScript(relative,bytes)||bytes.empty())return false;
+    if(!dialogPath(path,relative))return false;
+    std::vector<BYTE> overlay;
+    if(ModOverlay::read("gamedata",relative.c_str(),overlay)&&!overlay.empty())
+        bytes.assign(overlay.begin(),overlay.end());
+    else if(!ScriptEngine::readScript(relative,bytes)||bytes.empty())return false;
     static std::set<std::string> announced;
     if(announced.insert(relative).second)ScriptEngine::log("Menu: "+relative+" is served from the mod files.");
     return true;
@@ -170,7 +174,10 @@ static void installProxy(void* engine) {
 // ---- pages ----------------------------------------------------------------
 // Every game state (main menu, level, pause menu) owns a GUI engine of its own,
 // so a page remembers the engine it was added to.
-struct Page { std::string name; void* dialog=nullptr; bool own=false; bool volatileStock=false; void* engine=nullptr; float alpha=1.0f; bool hasXf=false; float xf[8]={1,1,0,0,0,0,0,0}; };
+static unsigned long long pageGeneration;
+struct Page { std::string name; void* dialog=nullptr; bool own=false; bool volatileStock=false; void* engine=nullptr; float alpha=1.0f; bool hasXf=false; float xf[8]={1,1,0,0,0,0,0,0};
+    unsigned long long generation=++pageGeneration; // copies retain identity; native addresses can be reused
+};
 static std::vector<Page> pages;
 struct Operation { int kind; std::string name,path; };   // 0 close, 1 open, 2 show the options page
 static void* gameEngine;          // engine of the level GUI last seen updating
@@ -332,6 +339,7 @@ struct Anim {
     std::vector<std::string> events;
     std::vector<int> dx,dy; std::vector<char> moved;
     int entered=-1;                    // frame whose flags last fired
+    bool resetTime=false;              // anchor an explicit seek/resume to the next native animation tick
 };
 struct Draw { void* object=nullptr; void* dialog=nullptr; int x=0,y=0; };
 struct Glow { void* object=nullptr; void* dialog=nullptr; float amount=0.0f; };   // a button drawn brighter
@@ -398,11 +406,15 @@ static void dropControls(void* dialog) {
     for(size_t i=crops.size();i--;)if(crops[i].dialog==dialog)crops.erase(crops.begin()+i);
     for(size_t i=xforms.size();i--;)if(xforms[i].dialog==dialog)xforms.erase(xforms.begin()+i);
 }
+static void selectFrame(Anim& a,int index) {
+    at<int>(a.object,0x38)=index;
+    a.entered=-1;
+    a.resetTime=true;
+}
 static void restart(Anim& a,unsigned now) {
-    at<int>(a.object,0x38)=frameCount(a.object)>0?0:-1;
+    selectFrame(a,frameCount(a.object)>0?0:-1);
     at<unsigned>(a.object,0x40)=now;
     a.direction=1;
-    a.entered=-1;                     // frame 1 counts as entered again
 }
 // Fires the flags of the current frame once per entry. The event can run any
 // script, so names are copied first and the record is not used afterwards.
@@ -432,7 +444,10 @@ static void animStep(void* self,unsigned now,void* dialog) {
     if(count<=0)return;
     int& index=at<int>(self,0x38);
     unsigned& last=at<unsigned>(self,0x40);
-    if(index<0||index>=count) { index=0;last=now;return; }
+    if(index<0||index>=count) { index=0;last=now;a->resetTime=false;return; }
+    // Draw and enter the requested frame before timed progression. The clock
+    // here comes from the native dialog, not the Lua UI clock or GetTickCount.
+    if(a->resetTime) { last=now;a->resetTime=false;return; }
     if(!a->playing)return;
     const unsigned wait=static_cast<size_t>(index)<a->times.size()&&a->times[index]>0?static_cast<unsigned>(a->times[index]):a->time;
     if(now-last<wait)return;
@@ -591,9 +606,15 @@ static void destroyPage(const Page& page) {
     release(dialog);
 }
 // The name of the first element of an XML text ("dialog", "resizedialog"...).
-static bool rootTagIs(const std::string& xml,const char* tag) {
+static bool rootTagIs(const std::string& bytes,const char* tag) {
+    const auto xml=MenuXml::normalize(bytes);
     for(size_t i=0;i<xml.size();++i) {
         if(xml[i]!='<')continue;
+        if(xml.compare(i,4,"<!--")==0) {
+            const auto end=xml.find("-->",i+4);
+            if(end==std::string::npos)return false;
+            i=end+2;continue;
+        }
         if(i+1<xml.size()&&(xml[i+1]=='?'||xml[i+1]=='!')) { const size_t end=xml.find('>',i);if(end==std::string::npos)return false;i=end;continue; }
         const size_t n=strlen(tag);
         if(xml.compare(i+1,n,tag)||i+1+n>=xml.size())return false;
@@ -679,6 +700,8 @@ static void forgetPages(void* engine) {
     for(const auto& page:old) { forgetTexts(page.dialog); if(page.own)destroyPage(page); else dropControls(page.dialog); }
 }
 static void forgetCursors();
+static void levelReloaded() { gameAnnounce=true; }
+static void worldEnded() { gameEngine=nullptr;gameAnnounce=false;forgetBubbles(); }
 // A level is loading: the main menu and its GUI engine are gone. Everything
 // that pointed into them is forgotten without being touched, including opens
 // that were queued but never reached the menu's update.
@@ -701,7 +724,10 @@ static void* findInList(void* dialog,const std::string& name) {
 // A <resizedialog> keeps its top, mid and bottom parts (dialogs themselves) at +0x30, +0x34, +0x38.
 static void* findElement(void* dialog,const std::string& name) {
     if(void* found=findInList(dialog,name))return found;
-    if(at<void**>(dialog,0)==reinterpret_cast<void**>(gfx+0xa3b64)) {
+    void** table=at<void**>(dialog,0);
+    for(const auto* swap:renderSwaps)
+        if(swap->table==table) { table=swap->original;break; }
+    if(table==reinterpret_cast<void**>(gfx+0xa3b64)) {
         for(size_t offset=0x30;offset<=0x38;offset+=4) {
             void* part=at<void*>(dialog,offset);
             if(part)if(void* found=findInList(part,name))return found;
@@ -799,6 +825,7 @@ static void __fastcall setStateHook(void* self,void*,void* state,void* second) {
         forgetPages(guiEngine);
         if(guiEngine)installProxy(guiEngine);
         menuState=static_cast<int>(reinterpret_cast<intptr_t>(state));
+        if(menuState==1)ScriptEngine::endLevel(); // main menu; pause uses state 3
     }
     setStateOriginal(self,state,second);
     ScriptEngine::Guard guard;
@@ -854,13 +881,15 @@ static void __stdcall newGameHook(void* holder,void* engine,void* extra) {
 // updates of the menu and of the level screen. A long stall (loading) counts
 // as at most a quarter of a second, so tweens do not jump to their end.
 static DWORD clockLast;
-static unsigned clockNow;
+static std::uint64_t clockNow;
+static bool clockStarted;
+static double clockMillis() { return static_cast<double>(clockNow); }
 static void (*frameHook)();                      // the in-game console
 static void frameClock() {
     const DWORD now=GetTickCount();
-    if(clockLast) { DWORD step=now-clockLast; if(step>250)step=250; clockNow+=step; }
-    clockLast=now;
-    try { ScriptEngine::engine.frame(clockNow); } catch(const std::bad_alloc&) {}
+    if(clockStarted) { DWORD step=now-clockLast; if(step>250)step=250; clockNow+=step; }
+    clockLast=now;clockStarted=true;
+    try { ScriptEngine::engine.frame(clockMillis()); } catch(const std::bad_alloc&) {}
     if(frameHook)try { frameHook(); } catch(const std::bad_alloc&) {}
 }
 static void* __fastcall updateHook(void* self,void*,void* output,void* queue) {
@@ -1196,10 +1225,11 @@ static bool playMusicNow(const std::string& key,int fade) {
     void* sound=soundEngine();
     if(!sound)return false;
     void* k=engineString(key);
-    bool ok=false;
-    if(k) { ok=slot<bool(__thiscall*)(void*,void*,int)>(sound,0x34)(sound,k,fade);release(k); }
+    const bool submitted=k!=nullptr;
+    // The verified Build 84 vtable slot returns void. Its AL is not success.
+    if(k) { slot<void(__thiscall*)(void*,void*,int)>(sound,0x34)(sound,k,fade);release(k); }
     release(sound);
-    return ok;
+    return submitted;
 }
 static bool soundCall(int offset,const std::string& path) {
     void* sound=soundEngine();
@@ -1894,6 +1924,9 @@ static ScriptCore::Value command(const std::string& name,const std::vector<Scrip
     if(name=="camera_hold")return Value(cameraHold(static_cast<int>(number(0,0)),static_cast<int>(number(1,0)),args.size()>2&&args[2].type==Value::Bool&&args[2].flag));
     if(name=="camera_shake") { void* scene=levelScene(); return Value(scene&&layersCall("Layers99CameraShake",scene,static_cast<int>(number(0,0)),static_cast<int>(number(1,300)),0)==1); }
     if(name=="camera_centre") { const auto s=graphicCentre(textArg(0)); return s.empty()?Value():Value(s); }
+    if(name=="sound_ready") {
+        void* sound=soundEngine();const bool ready=sound!=nullptr;release(sound);return Value(ready);
+    }
     if(name=="sound_play")return Value(playSound(textArg(0),static_cast<float>(number(1,1.0)),static_cast<float>(number(2,0.5))));
     if(name=="sound_stop")return Value(stopSound(textArg(0)));
     if(name=="sound_jingle")return Value(soundFile(textArg(0))&&soundCall(0x40,textArg(0)));
@@ -1928,6 +1961,14 @@ static ScriptCore::Value command(const std::string& name,const std::vector<Scrip
         return Value(true);
     }
     if(name=="menu_is_open")return Value(findPage(textArg(0))!=nullptr);
+    if(name=="menu_generation") {
+        const Page* page=findPage(textArg(0));
+        return page && engineAlive(page->engine)?Value(static_cast<double>(page->generation)):Value();
+    }
+    if(name=="menu_xml") {
+        std::string bytes;
+        return dialogXml(textArg(0).c_str(),bytes)?Value(MenuXml::normalize(bytes)):Value();
+    }
     if(name=="menu_show"||name=="menu_move") {
         Page* page=findPage(textArg(0));
         void* element=page?findElement(page->dialog,textArg(1)):nullptr;
@@ -1972,10 +2013,14 @@ static ScriptCore::Value command(const std::string& name,const std::vector<Scrip
         else if(key=="type"&&value.type==Value::Text&&MenuXml::modeOf(value.text,a->mode))a->direction=1;
         else if(key=="play"&&value.type==Value::Bool) {
             // Playing again from the last frame of a finished oneshot starts over.
-            if(value.flag&&!a->playing&&a->mode==MenuXml::OneShot&&at<int>(element,0x38)>=count-1) { at<int>(element,0x38)=count>0?0:-1;a->entered=-1; }
+            if(value.flag&&!a->playing) {
+                if(a->mode==MenuXml::OneShot&&at<int>(element,0x38)>=count-1)selectFrame(*a,count>0?0:-1);
+                else a->resetTime=true;
+            }
             a->playing=value.flag;
         }
-        else if(key=="frame"&&value.type==Value::Number&&value.number>=1&&value.number<=count) { at<int>(element,0x38)=static_cast<int>(value.number)-1;a->entered=-1; }   // a set frame fires its flags
+        else if(key=="frame"&&value.type==Value::Number&&value.number>=1&&value.number<=count)
+            selectFrame(*a,static_cast<int>(value.number)-1);     // a set frame fires its flags
         else return Value(false);
         return Value(true);
     }

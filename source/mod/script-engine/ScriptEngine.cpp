@@ -29,6 +29,13 @@
 #include "Cutscene.h"
 #endif
 
+#ifndef SCRIPT_ENGINE_TEST
+namespace Menu {
+static double clockMillis();
+static void levelReloaded();
+static void worldEnded();
+}
+#endif
 namespace ScriptEngine {
 static LONG started;
 static bool active;
@@ -70,7 +77,7 @@ static bool readScript(const std::string& relative,std::string& out) {
 #ifndef SCRIPT_ENGINE_TEST
     if(relative=="mods/list.txt") {
         out.clear();
-        for(const auto& m:ModOverlay::mods())out+=m+"\n";
+        for(const auto& m:ModOverlay::modNames())out+=m+"\n";
         return true;
     }
     {
@@ -123,21 +130,23 @@ static bool loadStore(std::string& out) {
     const auto file=storeFile();
     if(file.empty()||!ModStorage::isFile(file))return false;
     const auto slash=file.find_last_of(L'\\');
-    const auto bytes=ModResources::read(file.substr(0,slash),file.substr(slash+1),scriptLimit);
+    const auto bytes=ModResources::read(file.substr(0,slash),file.substr(slash+1),ScriptCore::StoreByteLimit);
     out.assign(bytes.begin(),bytes.end());
     return !out.empty();
 }
-static void saveStore(const std::string& text) {
+static bool saveStore(const std::string& text) {
+    if(text.size()>ScriptCore::StoreByteLimit)return false;
     const auto file=storeFile();
-    if(file.empty()||!ModStorage::ensureDirectory(ModStorage::directory(file))) { log("store: cannot find the profile folder; values not saved."); return; }
+    if(file.empty()||!ModStorage::ensureDirectory(ModStorage::directory(file)))return false;
     const auto temporary=file+L".tmp";
     HANDLE handle=CreateFileW(ModStorage::nativePath(temporary).c_str(),GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
-    if(handle==INVALID_HANDLE_VALUE) { log("store: cannot write values."); return; }
+    if(handle==INVALID_HANDLE_VALUE)return false;
     DWORD written=0;
     bool ok=WriteFile(handle,text.data(),static_cast<DWORD>(text.size()),&written,nullptr)&&written==text.size()&&FlushFileBuffers(handle);
     CloseHandle(handle);
     if(ok)ok=MoveFileExW(ModStorage::nativePath(temporary).c_str(),ModStorage::nativePath(file).c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=FALSE;
-    if(!ok) { DeleteFileW(ModStorage::nativePath(temporary).c_str()); log("store: cannot write values."); }
+    if(!ok)DeleteFileW(ModStorage::nativePath(temporary).c_str());
+    return ok;
 }
 #ifndef SCRIPT_ENGINE_TEST
 static ScriptCore::Value hostCommand(const std::string& name,const std::vector<ScriptCore::Value>& args);
@@ -151,6 +160,10 @@ static bool boot() {
     if(!engine.start(host))return false;
     ScriptActionDefs::clear();          // init.lua declares them again
     ScriptSpriteDefs::clear();
+#ifndef SCRIPT_ENGINE_TEST
+    // init.lua may schedule a relative UI timer before the first frame of a new VM.
+    engine.frame(Menu::clockMillis());
+#endif
     bool found=false;
     engine.init(&found);
     log(found?"Loaded scripts/init.lua.":"No scripts/init.lua; waiting for level scripts.");
@@ -258,9 +271,21 @@ inline ScriptCore::Value defineAction(const std::vector<ScriptCore::Value>& args
     log("action.define '"+utf8(d.name)+"' on '"+utf8(d.object)+"': "+problem);
     return Value(false);
 }
+static void endLevel() {
+    tickWorld=nullptr;clockKnown=false;
+    if(level.empty())return;
+#ifndef SCRIPT_ENGINE_TEST
+    SecondNeighbor::ScriptActors::NoWorld noWorld;
+#endif
+    engine.levelEnd();
+    level.clear();
+#ifndef SCRIPT_ENGINE_TEST
+    Menu::worldEnded();
+#endif
+}
 static void startLevel(const std::wstring& name) {
+    if(!ModStorage::levelName(name)) { endLevel(); return; }
     level=name;
-    if(!ModStorage::levelName(name)) { engine.levelEnd(); return; }
     const int found=engine.levelStart(utf8(name));
     char line[160];sprintf_s(line,"Level %ls: %d script file(s).",name.c_str(),found<0?0:found);
     log(line);
@@ -271,8 +296,34 @@ static void startLevel(const std::wstring& name) {
 static void reload() {
     log("Reloading all scripts.");
     const auto current=level;
+    // Do not discard unsaved data or reload against an archive held by old callbacks.
+    if(engine.running()&&!engine.flush()) { log("Reload postponed: the script profile could not be saved."); return; }
+    if(engine.running()) {
+        engine.emit("cutscene_cancel");
+        engine.levelEnd();
+        if(!engine.flush()) {
+            log("Reload postponed: level cleanup could not save the script profile.");
+            if(!current.empty()) {
+                // The old VM still owns the dirty store; reconstruct its level scope.
+                (void)engine.levelStart(utf8(current));
+#ifndef SCRIPT_ENGINE_TEST
+                Menu::levelReloaded();
+#endif
+            }
+            return;
+        }
+        engine.stop();
+    }
+#ifndef SCRIPT_ENGINE_TEST
+    ModOverlay::invalidate();
+#endif
     if(!boot()) { log("Reload failed; scripts are off."); return; }
-    if(!current.empty())startLevel(current);
+    if(!current.empty()) {
+        startLevel(current);
+#ifndef SCRIPT_ENGINE_TEST
+        Menu::levelReloaded();
+#endif
+    }
 }
 // Ctrl+F5 while the game window is in front reloads every script.
 static void pollReload() {
@@ -389,7 +440,14 @@ static ScriptCore::Value hostCommand(const std::string& name,const std::vector<S
 #endif
 
 extern "C" __declspec(dllexport) unsigned __cdecl ScriptEngineVersion() { return ScriptEngine::active?1u:0u; }
-// A level is being set up. Called once per level object by the forwarding mod.
+// End before setup changes the native World; no Lua callback may operate on the next World.
+extern "C" __declspec(dllexport) void __cdecl ScriptEngineLevelEnd() {
+    using namespace ScriptEngine;
+    if(!active)return;
+    Guard guard;
+    endLevel();
+}
+// A level is being set up. Called once per level run by the forwarding mod.
 extern "C" __declspec(dllexport) void __cdecl ScriptEngineLevelStart(void* world,const wchar_t* name) {
     using namespace ScriptEngine;
     if(!active||!name)return;
@@ -405,7 +463,7 @@ extern "C" __declspec(dllexport) void __cdecl ScriptEngineLevelStart(void* world
 // A jump (load, long pause) is capped instead of replayed.
 extern "C" __declspec(dllexport) void __cdecl ScriptEngineClock(void* world,unsigned clock) {
     using namespace ScriptEngine;
-    if(!active||world!=tickWorld)return;
+    if(!active||!world||world!=tickWorld)return;
     Guard guard;
     if(!clockKnown||clock<lastClock) { clockKnown=true;lastClock=clock;return; }
     if(clock==lastClock)return;
@@ -525,12 +583,12 @@ extern "C" __declspec(dllexport) void __cdecl ModInit() {
     else if(CustomLoading::startup()) {
         Cutscenes::install([](std::string& xml) { return Menu::dialogXml("dialogs/cutscenes.xml",xml); });
         Menu::clickHook=&Cutscenes::menuClicked;
-        Cutscenes::playSoundFile=[](const std::string& path) { Guard guard;return Menu::command("sound_play",{ScriptCore::Value(path),ScriptCore::Value(1.0),ScriptCore::Value(0.5)}).flag; };
-        Cutscenes::stopSoundFile=[](const std::string& path) { Guard guard;Menu::command("sound_stop",{ScriptCore::Value(path)}); };
         Cutscenes::startScene=[](const std::string& name,const std::string& file,bool live,bool skippable) {
             Guard guard;
-            try { engine.emit("cutscene_scene",{ScriptCore::Value(name),ScriptCore::Value(file),ScriptCore::Value(live),ScriptCore::Value(skippable)});return true; }
-            catch(...) { return false; }
+            try {
+                const auto answer=engine.emit("cutscene_scene",{ScriptCore::Value(name),ScriptCore::Value(file),ScriptCore::Value(live),ScriptCore::Value(skippable)});
+                return answer.type==ScriptCore::Value::Bool&&answer.flag;
+            } catch(...) { return false; }
         };
     }
 #endif

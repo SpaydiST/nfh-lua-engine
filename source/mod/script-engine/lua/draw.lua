@@ -20,7 +20,17 @@ local draw = {}
 local BLOCK = "\226\150\136"          -- U+2588 FULL BLOCK
 local SIZE = 4
 local metrics = {}                    -- font name -> { cw, ch }
-local made = {}                       -- page -> name -> { rows = { element names }, shown = n }
+local pages = {}                      -- page -> { native generation, row registries, shape groups }
+local function page_data(page, create)
+  local generation = menu._generation(page)
+  local data = pages[page]
+  if data and data.generation ~= generation then pages[page], data = nil, nil end
+  if not data and create and generation then
+    data = { generation = generation, made = {}, groups = {} }
+    pages[page] = data
+  end
+  return data
+end
 
 local PALETTE = { {230,60,60}, {240,190,40}, {70,190,90}, {70,140,230}, {170,90,210}, {240,130,40}, {60,200,200}, {200,200,200} }
 draw.palette = PALETTE
@@ -54,9 +64,10 @@ local function cell(page)
 end
 
 local function registry(page, name)
-  made[page] = made[page] or {}
-  local r = made[page][name]
-  if not r then r = { rows = {}, pos = {}, used = 0 } made[page][name] = r end
+  local data = page_data(page, true)
+  if not data then error("draw: page '" .. page .. "' is not open", 3) end
+  local r = data.made[name]
+  if not r then r = { rows = {}, pos = {}, used = 0 } data.made[name] = r end
   return r
 end
 
@@ -73,12 +84,12 @@ local function put(page, r, name, x, y, w, color, m, f)
   local el = name .. "#" .. r.used
   local text = string.rep(BLOCK, cols)
   r.pos[r.used] = { math.floor(x), math.floor(y) }
-  if r.rows[r.used] then
-    menu.show(page, el, true) menu.move(page, el, math.floor(x), math.floor(y))
+  if r.rows[r.used] and menu.show(page, el, true) then
+    menu.move(page, el, math.floor(x), math.floor(y))
     menu.text(page, el, text) menu.color(page, el, color[1], color[2], color[3])
   else
-    menu.add_text(page, el, { x = math.floor(x), y = math.floor(y), w = math.ceil(cols * m.cw) + 6, h = m.ch,
-      font = f, text = text, color = color })
+    if not menu.add_text(page, el, { x = math.floor(x), y = math.floor(y), w = math.ceil(cols * m.cw) + 6, h = m.ch,
+      font = f, text = text, color = color }) then error("draw: cannot add '" .. el .. "' to page '" .. page .. "'", 3) end
     r.rows[r.used] = el
   end
 end
@@ -88,7 +99,8 @@ local function finish(page, r)
 end
 
 function draw.clear(page, name)
-  local r = made[page] and made[page][name]
+  local data = page_data(page, false)
+  local r = data and data.made[name]
   if not r then return false end
   r.used = 0 finish(page, r)
   return true
@@ -265,11 +277,17 @@ local function flatten(d)
       line(u*u*u*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t*t*t*x3, u*u*u*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y3)
     end
   end
+  local previous, control_x, control_y
+  local function quad(qx, qy, ex, ey)
+    cubic(x + 2/3 * (qx - x), y + 2/3 * (qy - y), ex + 2/3 * (qx - ex), ey + 2/3 * (qy - ey), ex, ey)
+    previous, control_x, control_y = "q", qx, qy
+  end
   for cmd, args in d:gmatch("([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)") do
     local n, c = nums(args), cmd:lower()
     local rel = cmd == c
     local function bx() return rel and x or 0 end
     local function by() return rel and y or 0 end
+    if c ~= "c" and c ~= "s" and c ~= "q" and c ~= "t" then previous = nil end
     if c == "z" then
       if cur then cur.closed = true end
       x, y, cur = sx, sy, nil
@@ -277,18 +295,35 @@ local function flatten(d)
       for i = 1, #n - 1, 2 do
         if i == 1 then start(n[i] + bx(), n[i + 1] + by()) else line(n[i] + bx(), n[i + 1] + by()) end
       end
-    elseif c == "l" or c == "t" then for i = 1, #n - 1, 2 do line(n[i] + bx(), n[i + 1] + by()) end
+    elseif c == "l" then for i = 1, #n - 1, 2 do line(n[i] + bx(), n[i + 1] + by()) end
     elseif c == "h" then for i = 1, #n do line(n[i] + bx(), y) end
     elseif c == "v" then for i = 1, #n do line(x, n[i] + by()) end
     elseif c == "c" then
-      for i = 1, #n - 5, 6 do local ax, ay = bx(), by() cubic(n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay, n[i+4] + ax, n[i+5] + ay) end
+      for i = 1, #n - 5, 6 do
+        local ax, ay = bx(), by()
+        local x2, y2 = n[i+2] + ax, n[i+3] + ay
+        cubic(n[i] + ax, n[i+1] + ay, x2, y2, n[i+4] + ax, n[i+5] + ay)
+        previous, control_x, control_y = "c", x2, y2
+      end
     elseif c == "s" then
-      for i = 1, #n - 3, 4 do local ax, ay = bx(), by() cubic(x, y, n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay) end
+      for i = 1, #n - 3, 4 do
+        local ax, ay = bx(), by()
+        local x2, y2 = n[i] + ax, n[i+1] + ay
+        local x1, y1 = x, y
+        if previous == "c" then x1, y1 = 2*x-control_x, 2*y-control_y end
+        cubic(x1, y1, x2, y2, n[i+2] + ax, n[i+3] + ay)
+        previous, control_x, control_y = "c", x2, y2
+      end
     elseif c == "q" then
       for i = 1, #n - 3, 4 do
         local ax, ay = bx(), by()
-        local qx, qy, ex, ey = n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay
-        cubic(x + 2/3 * (qx - x), y + 2/3 * (qy - y), ex + 2/3 * (qx - ex), ey + 2/3 * (qy - ey), ex, ey)
+        quad(n[i] + ax, n[i+1] + ay, n[i+2] + ax, n[i+3] + ay)
+      end
+    elseif c == "t" then
+      for i = 1, #n - 1, 2 do
+        local qx, qy = x, y
+        if previous == "q" then qx, qy = 2*x-control_x, 2*y-control_y end
+        quad(qx, qy, n[i] + bx(), n[i+1] + by())
       end
     elseif c == "a" then for i = 1, #n - 6, 7 do line(n[i+5] + bx(), n[i+6] + by()) end
     end
@@ -437,17 +472,21 @@ local function resolve(src)
 end
 
 -- Groups: everything drawn under one name, so it can be moved, hidden and removed as one thing.
-local groups = {}
+local function group(page, name)
+  local data = page_data(page, false)
+  return data and data.groups[name]
+end
 
 function draw.shape(page, name, src, o)
   o = o or {}
   local prims, view = resolve(src)
   local scale = (o.w and o.w / view[3]) or (o.h and o.h / view[4]) or 1
   local ox, oy = o.x or 0, o.y or 0
-  local old = groups[page .. "\0" .. name]
-  if old then draw.remove(page, name) end
+  local data = page_data(page, true)
+  if not data then error("draw: page '" .. page .. "' is not open", 2) end
+  if data.groups[name] then draw.remove(page, name) end
   local g = { page = page, name = name, shapes = {}, x = ox, y = oy, w = view[3] * scale, h = view[4] * scale }
-  groups[page .. "\0" .. name] = g
+  data.groups[name] = g
   local function Tp(ring)
     local out = { closed = ring.closed }
     for i, p in ipairs(ring) do out[i] = { ox + (p[1] - view[1]) * scale, oy + (p[2] - view[2]) * scale } end
@@ -483,15 +522,17 @@ function draw.shape(page, name, src, o)
 end
 
 local function each_row(g, fn)
+  local data = page_data(g.page, false)
+  if not data then return end
   for _, sn in ipairs(g.shapes) do
-    local r = made[g.page] and made[g.page][sn]
+    local r = data.made[sn]
     if r then for i = 1, r.used do fn(r, i) end end
   end
 end
 
 -- draw.move(page, name, x, y): the picture's top-left corner goes to (x, y).
 function draw.move(page, name, x, y)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return false end
   local dx, dy = math.floor(x - g.x + 0.5), math.floor(y - g.y + 0.5)
   if dx == 0 and dy == 0 then return true end
@@ -505,7 +546,7 @@ function draw.move(page, name, x, y)
 end
 
 function draw.show(page, name, visible)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return false end
   each_row(g, function(r, i) menu.show(g.page, r.rows[i], visible ~= false) end)
   g.shown = visible ~= false
@@ -513,15 +554,15 @@ function draw.show(page, name, visible)
 end
 
 function draw.remove(page, name)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return false end
   for _, sn in ipairs(g.shapes) do draw.clear(page, sn) end
-  groups[page .. "\0" .. name] = nil
+  pages[page].groups[name] = nil
   return true
 end
 
 function draw.info(page, name)
-  local g = groups[page .. "\0" .. name]
+  local g = group(page, name)
   if not g then return nil end
   return g.x, g.y, g.w, g.h
 end

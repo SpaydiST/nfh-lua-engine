@@ -30,11 +30,12 @@ inline void pushNumber(lua_State* state,double number) {
     if(number>=-9007199254740992.0&&number<=9007199254740992.0&&number==static_cast<double>(static_cast<long long>(number)))lua_pushinteger(state,static_cast<lua_Integer>(number));
     else lua_pushnumber(state,number);
 }
+inline constexpr size_t StoreByteLimit=4u*1024u*1024u;
 struct Host {
     std::function<bool(const std::string&,std::string&)> read;   // relative path -> bytes
     std::function<void(const std::string&)> log;
     std::function<bool(std::string&)> loadStore;
-    std::function<void(const std::string&)> saveStore;
+    std::function<bool(const std::string&)> saveStore;  // true only after durable replacement
     // Game-side commands (menu pages, later actors): a name plus plain values.
     std::function<Value(const std::string&,const std::vector<Value>&)> command;
     int build=84;
@@ -89,8 +90,9 @@ class Engine {
     static int rawSave(lua_State* state) {
         size_t n=0;const char* text=luaL_checklstring(state,1,&n);
         auto* engine=self(state);
-        if(engine->host.saveStore)engine->host.saveStore(std::string(text,n));
-        return 0;
+        const bool ok=n<=StoreByteLimit&&engine->host.saveStore&&engine->host.saveStore(std::string(text,n));
+        lua_pushboolean(state,ok);
+        return 1;
     }
     static int rawHost(lua_State* state) {
         size_t n=0;const char* text=luaL_checklstring(state,1,&n);
@@ -191,7 +193,8 @@ public:
         lua_pushcfunction(L,&rawRead);
         lua_pushcfunction(L,&rawSave);
         std::string stored;
-        if(host.loadStore&&host.loadStore(stored)&&!stored.empty())lua_pushlstring(L,stored.data(),stored.size());
+        if(host.loadStore&&host.loadStore(stored)&&!stored.empty()&&stored.size()<=StoreByteLimit)
+            lua_pushlstring(L,stored.data(),stored.size());
         else lua_pushnil(L);
         lua_pushcfunction(L,&traceback);
         lua_pushinteger(L,host.build);
@@ -199,7 +202,8 @@ public:
         lua_pushlstring(L,builtin_draw,sizeof(builtin_draw)-1);     // modules inside the DLL (lua/*.lua)
         lua_pushlstring(L,builtin_tracer,sizeof(builtin_tracer)-1);
         lua_pushlstring(L,builtin_debugmode,sizeof(builtin_debugmode)-1);
-        if(lua_pcall(L,10,1,1)!=LUA_OK||!lua_istable(L,-1)) { fail("prelude"); return false; }
+        lua_pushinteger(L,static_cast<lua_Integer>(StoreByteLimit));
+        if(lua_pcall(L,11,1,1)!=LUA_OK||!lua_istable(L,-1)) { fail("prelude"); return false; }
         hostRef=luaL_ref(L,LUA_REGISTRYINDEX);
         lua_settop(L,0);
         return true;
@@ -226,12 +230,12 @@ public:
     void levelEnd() { call("level_end",{}); }
     void tick() { call("tick",{}); }
     // Every frame of a menu or level screen: interface clock in milliseconds.
-    void frame(unsigned now) { call("frame",{Value(static_cast<double>(now))}); }
+    void frame(double now) { call("frame",{Value(now)}); }
     // A line typed in the in-game console.
     void console(const std::string& line) { call("console",{Value(line)}); }
     // Tab completion: "new line\ncandidates", or nil.
     Value complete(const std::string& line) { Value result;call("complete",{Value(line)},&result);return result; }
-    void flush() { call("flush",{}); }
+    bool flush() { Value result;return call("flush",{},&result)&&result.type==Value::Bool&&result.flag; }
     // Raises an event; the first non-nil handler result is returned.
     Value emit(const std::string& event,const std::vector<Value>& args={}) {
         std::vector<Value> all;all.reserve(args.size()+1);all.emplace_back(event);

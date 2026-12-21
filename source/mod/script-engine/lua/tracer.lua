@@ -30,11 +30,25 @@ local tracer = {}
 local list = {}               -- actor -> tracer
 local order = {}              -- actor names, attach order
 local hiding = {}             -- object name -> true
-local last = {}               -- actor -> { x, dir }
+local last = {}               -- actor -> { room, x, dir }
 local owner_level            -- level the lists belong to
 tracer.shapes = { cone = true, ray = true, box = true, room = true }
 
-function tracer.hidden_in(...) for _, name in ipairs({ ... }) do hiding[name] = true end end
+local tick_id, end_id
+local function reset()
+  list, order, last, hiding, owner_level = {}, {}, {}, {}, nil
+  if tick_id then off(tick_id) tick_id = nil end
+  if end_id then off(end_id) end_id = nil end
+end
+local function ensure_level()
+  if owner_level ~= game.level then reset() owner_level = game.level end
+  if not end_id then end_id = on("level_end", reset) end
+end
+
+function tracer.hidden_in(...)
+  ensure_level()
+  for _, name in ipairs({ ... }) do hiding[name] = true end
+end
 
 local function hidden(target)
   local using = actor.using(target)
@@ -47,21 +61,28 @@ local function hidden(target)
   return anim:find("^hide") ~= nil or anim:find("hidden", 1, true) ~= nil
 end
 
-local function direction(name, t)
+local function direction(name, t, sampled)
   if type(t.facing) == "function" then
     local ok, d = pcall(t.facing, name)
     if ok and (d == 1 or d == -1) then return d end
   elseif t.facing == "left" then return -1
   elseif t.facing == "right" then return 1 end
-  local x = actor.pos(name)
-  local s = last[name]
-  if x == nil then return s and s.dir or 1 end
-  if not s then s = { x = x, dir = 1 } last[name] = s end
-  if x > s.x then s.dir = 1 elseif x < s.x then s.dir = -1 end
-  s.x = x
-  return s.dir
+  return sampled and sampled.dir or 1
 end
-function tracer.facing(name) local t = list[name] return t and direction(name, t) or (last[name] and last[name].dir) end
+local function sample(name, room, x)
+  local s = last[name] or { dir = 1 }
+  if room and x and s.room == room and s.x then
+    if x > s.x then s.dir = 1 elseif x < s.x then s.dir = -1 end
+  end
+  s.room, s.x = room, x
+  last[name] = s
+  return s
+end
+function tracer.facing(name)
+  local t = list[name]
+  local s = last[name]
+  return t and (t.dir or direction(name, t, s)) or (s and s.dir)
+end
 
 -- Is the target point inside the shape? Pure geometry: the eye (ex, ey), facing dir, target (tx, ty).
 function tracer.inside(shape, t, ex, ey, dir, tx, ty)
@@ -87,17 +108,19 @@ local function blocked(name, target, t)
 end
 
 local function look(name, t)
-  if not actor.exists(name) or not actor.exists(t.target) then return false end
+  if not actor.exists(name) then sample(name, nil, nil) return false end
   local room = actor.room(name)
-  if room == nil or room ~= actor.room(t.target) then return false end
+  local x, y = actor.pos(name)
+  -- Facing tracks the watcher, even if the target is hidden or far away.
+  local s = sample(name, room, x)
+  t.dir = direction(name, t, s)
+  if room == nil or not actor.exists(t.target) or room ~= actor.room(t.target) then return false end
   if t.rooms and not t.rooms[room] then return false end
   if blocked(name, t.target, t) then return false end
   if t.shape == "room" then return true end
-  local x, y = actor.pos(name)
   local tx, ty = actor.pos(t.target)
   if x == nil or tx == nil then return false end
-  local dir = direction(name, t)
-  return tracer.inside(t.shape, t, x + t.eye.x * dir, y + t.eye.y, dir, tx, ty + t.aim)
+  return tracer.inside(t.shape, t, x + t.eye.x * t.dir, y + t.eye.y, t.dir, tx, ty + t.aim)
 end
 
 local function react(handler, name, target)
@@ -126,7 +149,6 @@ local function step()
     end
   end
 end
-local tick_id
 
 function tracer.attach(name, def)
   if type(name) ~= "string" or type(def) ~= "table" then error("tracer.attach(actor, { shape = \"cone\", range = 400, ... }) expected", 2) end
@@ -140,18 +162,15 @@ function tracer.attach(name, def)
     blockers = def.blockers or { "hidden" }, on_spot = def.on_spot, on_lost = def.on_lost, rooms = rooms,
     aim = def.aim or -80, sees = false, count = 0 }
   t.eye = { x = t.eye.x or 0, y = t.eye.y or 0 }
-  if owner_level ~= game.level then list, order, last, owner_level = {}, {}, {}, game.level end
+  ensure_level()
   if not list[name] then order[#order + 1] = name end
   list[name] = t
-  -- This module is cached for the whole session but its handlers live in the scope that first loaded it; when that was a
-  -- level, they are gone after the level. So every attach re-registers the tick and drops state left by an older level.
-  if tick_id then off(tick_id) end
-  tick_id = on("tick", step)
+  if not tick_id then tick_id = on("tick", step) end
   return t
 end
 function tracer.detach(name)
   if not list[name] then return false end
-  list[name] = nil
+  list[name], last[name] = nil, nil
   for i, n in ipairs(order) do if n == name then table.remove(order, i) break end end
   return true
 end
@@ -182,8 +201,4 @@ function tracer.xml()
   xml.on("actor", from_xml)
 end
 
-on("level_end", function()
-  list, order, last = {}, {}, {}
-  if tick_id then off(tick_id) tick_id = nil end
-end)
 return tracer

@@ -127,7 +127,7 @@ static bool interruptVeto(void*,void*);
 static bool actionVeto(void*,void*,void*);
 static void forgetAsked(void*);
 static bool triggerVeto(void*,void*,void*,void*);
-static void reset();
+static void reset(void*);
 struct Live;
 }
 static void scriptTick(void*,unsigned);
@@ -210,13 +210,6 @@ static constexpr Routine routines[]={
 #include "ObjectWaiting.h"
 #include "CaptureActions.h"
 #include "ScriptActors.h"
-namespace ScriptActors {
-static void reset() {
-    for(auto& plan:plans)release(plan.child);
-    forgetPuppets();
-    plans.clear();seen.clear();locked.clear();announced=false;
-}
-}
 static void scriptTick(void* world,unsigned clock) {
     if(!ScriptBridge::levelStart)return;
     ScriptActors::Live live(world);
@@ -355,14 +348,35 @@ static void initialize(void* world,void* actor) {
 static void __fastcall setupHook(void* world,void*,void* actorName,void* roomName,bool enabled) {
     // Normal setup places/registers the actor. Only our explicit XML name gets
     // the extra jobs; canonical setup side effects run once for the first neighbor.
-    if(ScriptBridge::setup(world,field<void*>(world,4),field<void*>(world,GameBuild::world(0x6c)),actorName,enabled,
-        field<unsigned>(world,GameBuild::world(0x58))))ScriptActors::reset();
+    std::wstring newLevel;
+    const bool fresh=ScriptBridge::setup(world,field<void*>(world,4),field<void*>(world,GameBuild::world(0x6c)),actorName,enabled,
+        field<unsigned>(world,GameBuild::world(0x58)),newLevel);
+    if(fresh) {
+        // The old engine LevelEnd may run inside a native callback. It
+        // must never modify the new world; its Lua cleanup still runs.
+        ScriptActors::NoWorld noWorld;
+        if(ScriptBridge::levelEnd)ScriptBridge::levelEnd();
+        ScriptActors::reset(world);
+    }
     // The path file may give routes to other actors too; whoever sets up first loads it.
     const bool aNeighbor=named(actorName,L"neighbor")||isClone(actorName);
     if(enabled&&(aNeighbor||!pathStore.loaded||pathStore.world!=world||pathStore.level!=field<void*>(world,4)))
         loadNeighborPath(world,named(actorName,L"neighbor"));
     resetConfiguredPath(actorName);
     resetClaim(actorName); setupOriginal(world,actorName,roomName,enabled);
+    if(fresh) {
+        // The first native placement is complete and the world is valid.
+        // Individual actors still become commandable after their update.
+        if(ScriptBridge::levelEnd) {
+            ScriptActors::Live live(world);
+            ScriptBridge::levelStart(world,newLevel.c_str());
+        } else {
+            // Compatibility with a separate legacy script DLL: its
+            // level_start also dispatches the old level_end itself.
+            ScriptActors::NoWorld noWorld;
+            ScriptBridge::levelStart(world,newLevel.c_str());
+        }
+    }
     scriptSetup(world,actorName,roomName,enabled);
     if(!enabled||(neighborIndex(actorName)<0&&!isClone(actorName)))return;
     Ref actor;
@@ -861,7 +875,7 @@ struct SoundFileSystem {
     }
     void** open(void** out,const char* path,size_t slot) {
         std::vector<BYTE> bytes;std::string key;
-        if(ModOverlay::read("sfxdatahigh",path,bytes,&key)||ModOverlay::read("sfxdata",path,bytes,&key))
+        if(ModOverlay::readSound(path,bytes,&key))
             if(auto* file=new(std::nothrow) OverlayFile(std::move(bytes))) {
                 static int told;if(told++<16)ModLog::write("SecondNeighbor",("mod sound "+key+"\r\n").c_str());
                 *out=file;return out;
@@ -869,7 +883,8 @@ struct SoundFileSystem {
         return forward(out,path,slot);
     }
 };
-static bool soundOverlayWanted() { static int state; if(!state)state=ModOverlay::any()?1:2; return state==1; }
+// Probe the current mount: the first named sound mod can arrive on reload.
+static bool soundOverlayWanted() { return ModOverlay::any(); }
 // The sound engine is the global at SFXEngine.dll+0x184c8 (Build 84), valid once its byte +0x54 is set.
 static void attachSoundOverlay() {
     if(!GameBuild::b84||!soundOverlayWanted())return;
@@ -902,28 +917,31 @@ using LevelMode=unsigned(__thiscall*)(void*);
 static LevelMode modeOriginal;
 static unsigned __fastcall modeCore(void* world) {
     const unsigned mode=modeOriginal(world);
-    if(ScriptActors::catchRequested) {
-        // The request is only meaningful while the level runs (mode 0/1). Once the level is already caught or over (3/4/5)
-        // it is dropped, so it cannot fire late after a woody_caught handler answered false.
-        if(mode==0||mode==1) { ScriptActors::catchRequested=false;return 3; }
-        if(mode>=3&&mode<=5)ScriptActors::catchRequested=false;
+    if(GameBuild::b84&&world==ScriptActors::world) {
+        using namespace ScriptActors;
+        if(mode==4||mode==5) {
+            clearOutcomeRequests(); // a native result wins over pending requests
+        } else {
+            if(catchRequested&&(mode==0||mode==1)) { clearOutcomeRequests();return 3; }
+            if(mode==3)catchRequested=false;
+            // A scripted win/loss accepted while playing can beat the next
+            // native capture decision, but it never survives this result.
+            if(loseRequested) { clearOutcomeRequests();return 4; }
+            if(winRequested) { clearOutcomeRequests();return 5; }
+            if(mode!=3&&goalOverride>=0&&field<int>(world,0x60)>=goalOverride) {
+                clearOutcomeRequests();return 5;
+            }
+        }
     }
-    // An explicit game.win()/game.lose() also beats the game's own "caught" (3): while the neighbor touches Woody the game
-    // answers 3 on every frame, and the request would never be used (the level ended as FAILED although the script won).
-    if(GameBuild::b84&&mode!=4&&mode!=5) {
-        if(ScriptActors::loseRequested) { ScriptActors::loseRequested=false;return 4; }
-        if(ScriptActors::winRequested) { ScriptActors::winRequested=false;return 5; }
-        if(mode!=3&&ScriptActors::goalOverride>=0&&*reinterpret_cast<int*>(static_cast<BYTE*>(world)+0x60)>=ScriptActors::goalOverride)return 5;
-    }
-    static void* askedWorld;static unsigned askedClock;static bool asked,cancelled;
+    static void* askedWorld;static unsigned askedClock,askedRun;static bool asked,cancelled;
     if(mode!=3||!ScriptBridge::emitEvent) { if(mode!=3)asked=false; return mode; }
     try {
         const unsigned clock=field<unsigned>(world,GameBuild::world(0x58));
-        if(!asked||askedWorld!=world||clock-askedClock>=12) {
+        if(!asked||askedWorld!=world||askedRun!=ScriptActors::runGeneration||clock-askedClock>=12) {
             ScriptActors::Live live(world);
             Ref woody;pathLookup(woody,world,L"woody");
             void* room=woody.value?field<void*>(woody.value,0x1c):nullptr;
-            asked=true;askedWorld=world;askedClock=clock;
+            asked=true;askedWorld=world;askedClock=clock;askedRun=ScriptActors::runGeneration;
             cancelled=ScriptBridge::emitEvent("woody_caught",L"neighbor",room?pathString(field<void*>(room,4)).c_str():L"",0)!=0;
         }
     } catch(const std::bad_alloc&) { cancelled=false; }
@@ -932,8 +950,10 @@ static unsigned __fastcall modeCore(void* world) {
 // Scripts also hear every change of the level mode: "level_mode"(name, "", number): play / caught (3) / lost (4, time over) / won (5).
 static unsigned __fastcall modeHook(void* world) {
     const unsigned mode=modeCore(world);
-    static void* seenWorld;static unsigned seenMode=~0u;
-    if(seenWorld!=world) { seenWorld=world;seenMode=~0u; }
+    static void* seenWorld;static unsigned seenMode=~0u,seenRun;
+    if(seenWorld!=world||seenRun!=ScriptActors::runGeneration) {
+        seenWorld=world;seenRun=ScriptActors::runGeneration;seenMode=~0u;
+    }
     if(mode!=seenMode) {
         seenMode=mode;
         static const wchar_t* const names[6]={L"play",L"play",L"play",L"caught",L"lost",L"won"};

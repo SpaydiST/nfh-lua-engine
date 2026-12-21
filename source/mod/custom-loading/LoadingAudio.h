@@ -63,7 +63,7 @@ struct LoadingAudio {
         api=found;engineSlot=reinterpret_cast<void**>(reinterpret_cast<BYTE*>(module)+0x184c8);
         return true;
     }
-    bool play(const std::vector<BYTE>& bytes) {
+    bool play(const std::vector<BYTE>& bytes,int loops=0) {
         stop();
         if(bytes.empty()||!engineSlot||!*engineSlot||!field<BYTE>(*engineSlot,0x54))return false;
         BYTE info[128]{};if(!api.waveInfo(bytes.data(),info))return false;
@@ -80,7 +80,7 @@ struct LoadingAudio {
         sample=api.allocate(driver);if(!sample)return false;
         if(!api.file(sample,bytes.data(),0)) { api.release(sample);sample=nullptr;return false; }
         const float volume=method<float(__thiscall*)(void*)>(engine,0x40)(engine);
-        api.volume(sample,volume,volume);api.loop(sample,0);
+        api.volume(sample,volume,volume);api.loop(sample,loops);
         if(!field<unsigned>(engine,0x84))for(unsigned i=0;i<count;++i) {
             BYTE* stream=first+i*0x4c;
             if(field<void*>(stream,4)&&field<BYTE>(stream,0x3c)&&field<BYTE>(stream,0x3d))
