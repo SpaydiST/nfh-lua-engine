@@ -1,8 +1,14 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat" >nul
-if errorlevel 1 exit /b 1
+if not defined VSCMD_VER (
+    call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat" >nul
+    if errorlevel 1 exit /b 1
+)
+if /I not "%VSCMD_ARG_TGT_ARCH%"=="x86" (
+    echo Run this build from an x86 Visual Studio developer prompt.
+    exit /b 1
+)
 python gen_builtin.py
 if errorlevel 1 exit /b 1
 set LUA=..\vendor\lua\lua-5.4.7\src

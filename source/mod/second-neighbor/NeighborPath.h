@@ -86,13 +86,15 @@ struct PathActorState {
 struct PathStore {
     void* world=nullptr;void* level=nullptr;
     PathXml::Config config;
+    ReactRules::Rules reacts;
+    unsigned reactWarnings=0;
     PathActorState actors[actorSlotCount];
     bool loaded=false;
     void clear() {
         for(auto& actor:actors)actor.clear();
         for(auto& claim:claims)claim={};
         for(auto& name:extraActors)name.clear();
-        config={};world=level=nullptr;loaded=false;
+        config={};reacts.clear();reactWarnings=0;world=level=nullptr;loaded=false;
     }
 };
 static PathStore pathStore;
@@ -217,6 +219,31 @@ static std::wstring preparePathFile(const std::wstring& root,const std::wstring&
     if(pathExists(json))return json;
     return PathXml::createOnce(json,jsonPathTemplate(level))?json:L"";
 }
+// Read one optional rules file with the same per-mod precedence as objects.xml.
+// Errors disable only the extension: the already parsed route is unchanged.
+static void loadReactRules(const std::wstring& root,const std::wstring& level,ReactRules::Rules& output) {
+    const std::wstring entry=level+L"/reacts.xml";
+    const auto relative=PathXml::utf8(entry);
+    std::vector<BYTE> bytes;
+    std::string source;
+    if(ModOverlay::has("gamedata",relative.c_str())) {
+        if(!ModOverlay::read("gamedata",relative.c_str(),bytes,&source,ReactRules::maxBytes)) {
+            pathLog("reacts.xml ignored: the active mod resource cannot be read within 128 KiB.");return;
+        }
+    } else {
+        const auto data=ModStorage::dataRoot();
+        const auto gamedata=data.empty()?std::wstring():data+L"\\gamedata.bnd";
+        const auto selected=ModResources::exists(root,entry)?root:gamedata;
+        if(selected.empty()||!ModResources::exists(selected,entry))return;
+        bytes=ModResources::read(selected,entry,ReactRules::maxBytes);
+        source=PathXml::utf8(selected)+":"+relative;
+    }
+    if(bytes.empty()) { pathLog("reacts.xml ignored ("+source+"): empty, unreadable or larger than 128 KiB.");return; }
+    std::string error;
+    if(!ReactRules::parse(std::string(bytes.begin(),bytes.end()),output,error))
+        pathLog("reacts.xml ignored ("+source+"): "+error+"; original reactions retained.");
+    else pathLog("Loaded reacts.xml ("+source+"): "+std::to_string(output.size())+" weighted rule(s).");
+}
 static void loadNeighborPath(void* world,bool refresh) {
     if(!pathsEnabled)return;
     std::wstring level=pathString(field<void*>(world,GameBuild::world(0x6c)));
@@ -240,6 +267,7 @@ static void loadNeighborPath(void* world,bool refresh) {
         }
         if(NeighborPathCompatibility::repairAlarmReturn(config))
             pathLog("Legacy alarm return repaired in memory; authored path file preserved.");
+        if(GameBuild::b84&&!nsc)loadReactRules(preferredPathRoot(),level,pathStore.reacts);
         pathStore.config=std::move(config);
         for(size_t i=2;i<actorSlotCount;++i)extraActors[i]=pathStore.config.actors[i].present?pathStore.config.names[i]:std::wstring();
         for(size_t i=2;i<actorSlotCount;++i)if(!extraActors[i].empty())pathLog("Route for actor '"+PathXml::utf8(extraActors[i])+"' in this level's path file.");

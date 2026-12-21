@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<reacts>
+  <react anger="4" mode="0">
+    <action name="shout_custom" score="3"/>
+    <action name="shout_custom2" score="1"/>
+  </react>
+</reacts>
