@@ -19,7 +19,7 @@ A ready-to-run game build with the Lua engine (`ScriptEnginemod.dll`), the `nfh_
 
 ## Changing the Lua (no DLL build)
 
-Detailed guide with examples of the whole API (Russian): `LUA-SCRIPTING.ru.md`.
+Detailed guide with examples of the whole API: `LUA-SCRIPTING.md` (English), `LUA-SCRIPTING.ru.md` (Russian).
 
 
 Scripts are in `source/mod/script-engine/examples/showcase/scripts/` (shared: `init.lua`; levels: `levels/level_<name>.lua`). After editing:

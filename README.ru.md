@@ -19,7 +19,7 @@
 
 ## Как менять Lua (без сборки DLL)
 
-Подробное руководство с примерами всего API: `LUA-SCRIPTING.ru.md`.
+Подробное руководство с примерами всего API: `LUA-SCRIPTING.ru.md` (русский), `LUA-SCRIPTING.md` (English).
 
 
 Скрипты живут в `source/mod/script-engine/examples/showcase/scripts/` (общие — `init.lua`, уровни — `levels/level_<имя>.lua`). После правки:
