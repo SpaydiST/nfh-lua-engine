@@ -69,6 +69,7 @@ Level scripts run in their own environment: globals, handlers, timers and scenes
 | `require(name)` | `scripts/<name>.lua`, else a built-in module (`draw`, `tracer`, `debugmode`) |
 | `game.level`, `game.build`, `game.ticks()` | Info |
 | `game.start_level(name)`, `game.options()`, `game.quit()`, `game.read_data(path)` | Ask the game; read a file from `gamedata.bnd` |
+| `game.logicfps()` / `game.logicfps(n)` | Read or set the logic ticks per second (stock 12; `n` is 1..96, same as the `speed_inc`/`speed_dec` keys). `wait`, `after` and `every` count ticks, so they speed up or slow down with it. Checked in game: 12 -> 24 doubled the tick rate. |
 | `math.clamp/lerp/round/sign/dist/chance/pick`, `string.split/trim/starts/ends`, `table.copy/keys/count/contains/find/dump` | Helpers |
 
 ## Game events

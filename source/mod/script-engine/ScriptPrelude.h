@@ -768,6 +768,13 @@ function game.start_level(name)
 end
 function game.options() return raw_host("game_options") == true end
 function game.quit() return raw_host("game_quit") == true end
+-- game.logicfps()    the logic ticks per second now (stock 12; a tick is 1000/fps ms)
+-- game.logicfps(24)  change it, 1..96 (what the speed_inc / speed_dec keys do). wait / after / every count ticks, so they follow.
+function game.logicfps(n)
+  if n == nil then return raw_host("game_logicfps") end
+  if math.type(n) == nil or n ~= n or n < 1 or n > 96 then error("game.logicfps: the rate must be a number from 1 to 96", 2) end
+  return raw_host("game_logicfps", math.floor(n))
+end
 
 -- cutscenes ---------------------------------------------------------------
 -- Declared in dialogs/cutscenes.xml; the game plays the ones tied to events by itself.
@@ -2885,7 +2892,7 @@ local usage = {
   ["menu.splash_continue"] = 'menu.splash_continue()',
   ["menu.on"] = 'menu.on("mods", "yes", function(button) end [, "click"])',
   ["game.start_level"] = 'game.start_level("level_peep")', ["game.options"] = 'game.options()',
-  ["game.quit"] = 'game.quit()', ["game.ticks"] = 'game.ticks()',
+  ["game.quit"] = 'game.quit()', ["game.ticks"] = 'game.ticks()', ["game.logicfps"] = 'game.logicfps(24)  -- game.logicfps() = the current rate',
   ["ui.after"] = 'ui.after(500, function() end)', ["ui.every"] = 'ui.every(1000, function() end)',
   ["ui.cancel"] = 'ui.cancel(id)', ["ui.time"] = 'ui.time()',
   ["cursor.define"] = 'cursor.define("ghost", "cursor/ghost.tga", 16, 16)',

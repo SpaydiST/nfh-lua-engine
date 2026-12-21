@@ -1266,6 +1266,22 @@ static bool startLevel(const std::string& name) {
     release(old);
     return true;
 }
+// game.logicfps([n]): the logic ticks per second. game.exe keeps the rate at
+// 0x513cc0 (stock 12) and the period 1000/rate ms at 0x513cc4 (stock 83); the
+// speed_inc/speed_dec shortcuts (0x408210) clamp it to 1..96 and set both, and
+// so does this. Returns the rate now in force, or 0 when it cannot be read.
+static int logicFps(int set) {
+    if(!exe)return 0;
+    __try {
+        int* rate=reinterpret_cast<int*>(exe+0x113cc0);
+        int* period=reinterpret_cast<int*>(exe+0x113cc4);
+        if(set>0) {
+            if(set>96)set=96;
+            *rate=set;*period=1000/set;
+        }
+        return *rate;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
 static bool quitGame() {
     void* app=exe?application():nullptr;
     if(!app)return false;
@@ -1941,6 +1957,7 @@ static ScriptCore::Value command(const std::string& name,const std::vector<Scrip
     }
     if(name=="gfx_anim_state") { const auto s=graphicAnimationState(textArg(0)); return s.empty()?Value():Value(s); }
     if(name=="game_quit")return Value(quitGame());
+    if(name=="game_logicfps") { const double n=number(0,0);const int now=logicFps(n>=1?static_cast<int>(n):0);return now>0?Value(static_cast<double>(now)):Value(); }
     if(name=="game_options") { Operation op;op.kind=2;pending.push_back(op);return Value(true); }
     if(name=="menu_splash_continue")return Value(active&&splashContinue());
     if(name.compare(0,5,"menu_"))return Value();

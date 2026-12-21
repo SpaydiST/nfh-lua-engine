@@ -916,6 +916,23 @@ int main() {
         f.files["scripts/probe.lua"]="";
         f.engine.stop();
     }
+    { // game.logicfps reads or sets the logic rate through the host
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(
+            on("level_start", function()
+              game.logicfps() game.logicfps(24) game.logicfps(24.9)
+              local a = pcall(game.logicfps, 0)
+              local b = pcall(game.logicfps, 97)
+              local c = pcall(game.logicfps, "x")
+              log(tostring(a) .. tostring(b) .. tostring(c))
+            end)
+        )";
+        Host h=f.host();
+        f.engine.start(h);f.engine.init();f.engine.levelStart("level_peep");
+        for(int i=0;i<5;++i)f.engine.tick();
+        check(f.sent("game_logicfps")==1&&f.sent("game_logicfps #24")==2&&f.logged("falsefalsefalse"),"game.logicfps asks for or sets the rate and refuses bad numbers");
+        f.engine.stop();
+    }
     { // score / goal / win / lose reach the host as commands
         Fixture f;
         f.files["scripts/init.lua"]=R"(

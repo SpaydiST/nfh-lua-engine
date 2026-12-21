@@ -367,6 +367,23 @@ int wmain(int argc,wchar_t** argv) {
             "requests are refused without a running game");
         check(Menu::command("game_options",{}).flag&&Menu::pending.size()==1&&Menu::pending[0].kind==2,"options request is queued for the menu's update");
         Menu::pending.clear();
+        {   // game.logicfps: both words of the logic clock, clamped like speed_inc / speed_dec
+            std::vector<BYTE> image(0x114000,0);BYTE* const saved=Menu::exe;
+            *reinterpret_cast<int*>(image.data()+0x113cc0)=12;*reinterpret_cast<int*>(image.data()+0x113cc4)=83;
+            Menu::exe=image.data();
+            const int rate=*reinterpret_cast<int*>(image.data()+0x113cc0),period=*reinterpret_cast<int*>(image.data()+0x113cc4);
+            const auto asked=Menu::command("game_logicfps",{});
+            check(rate==12&&period==83&&asked.type==Value::Number&&asked.number==12,"game.logicfps() reads the stock rate");
+            Value want;want.type=Value::Number;want.number=24;
+            const auto set=Menu::command("game_logicfps",{want});
+            check(set.number==24&&*reinterpret_cast<int*>(image.data()+0x113cc0)==24&&*reinterpret_cast<int*>(image.data()+0x113cc4)==41,"game.logicfps(24) writes the rate and 1000/rate");
+            want.number=500;
+            const auto high=Menu::command("game_logicfps",{want});
+            check(high.number==96&&*reinterpret_cast<int*>(image.data()+0x113cc4)==10,"the rate is clamped to 96");
+            Menu::exe=nullptr;
+            check(Menu::command("game_logicfps",{}).type!=Value::Number,"without the game there is no rate");
+            Menu::exe=saved;
+        }
     }
     // ---- sound engine calls (SFXEngine.dll next to GFXEngine.dll) ----
     {
