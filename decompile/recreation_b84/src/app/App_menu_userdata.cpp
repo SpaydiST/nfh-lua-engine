@@ -1,5 +1,5 @@
 // Приложение: главное меню, файл userdata.ngh, строки интерфейса
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x401010–0x403fa0, функций: 86.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x401010–0x403fa0, функций: 87.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
@@ -60,8 +60,8 @@ undefined4 * __thiscall FUN_004010f0(void *this,byte param_1)
   return this;
 }
 
-// ===== 0x401110  FUN_00401110  (26 байт)
-void FUN_00401110(void)
+// ===== 0x401110  App::retainOptions  (26 байт)  [high: src/app/App_menu_userdata.cpp:63 — Возвращает поле +0x2c со счётчиком ссылок; 0x402890 меняет через него coloredcursors (+0x2d) из 0x40a920]
+void App::retainOptions(void)
 
 {
   undefined4 *puVar1;
@@ -92,8 +92,8 @@ void FUN_00401130(void)
   return;
 }
 
-// ===== 0x401150  FUN_00401150  (26 байт)
-void FUN_00401150(void)
+// ===== 0x401150  App::retainUserData  (26 байт)  [high: src/app/App_menu_userdata.cpp:95 — Поле +0x30 заполняется из 0x40c920 в 0x40eb00; 0x401f70 передаёт объекту userdata.ngh]
+void App::retainUserData(void)
 
 {
   undefined4 *puVar1;
@@ -109,6 +109,21 @@ void FUN_00401150(void)
 }
 
 // ===== 0x401170  FUN_00401170  (429 байт)
+/* [B84/PE: menu] Ручная декомпиляция по EXE + GFXEngine.dll + Loader.dll.
+   Ниже исходный вывод Ghidra сохранён для сверки. В блоках B84/PE:
+   field(p,n) = *(u32*)((u8*)p+n); v(p,n,...) = вызов по байтовому
+   смещению n в vtable с ECX=p. ref — удерживаемая ссылка. Опущены SEH и
+   временные AddRef/Release. VA с префиксом G: и L: относятся к РАЗНЫМ DLL.
+   Воспроизведение: python tools/verify_menu_b84.py <папка с тремя PE>.
+
+   401170(this, app, mode, key) — четыре слова [EBP+08/0c/10/14], RET 10h
+   в 4014b9. 401335, 4013cf — продолжения того же кадра, не новые аргументы.
+   Объект Menu 24h байта: +00 vft 004e8e34 после конструктора, +04 App
+   (404c17), +08 GUIEngine (404c85→404caf), +0c App[20h] (4011cd→4011f0),
+   +10 и +14 два разных MsgList (401243→40126a, 401281→4012a8),
+   +18 MainMenuGUI (40144d), +1c SFXEngine (401209→401231), +20 счётчик
+   (401d06, 45bca0/401d70). Не смешивать с полями объекта MainMenuGUI.
+*/
 void FUN_00401170(int *param_1,undefined4 *param_2)
 
 {
@@ -147,7 +162,7 @@ void FUN_00401170(int *param_1,undefined4 *param_2)
   if (local_24 != (int *)0x0) {
     (**(code **)(*local_24 + 4))();
   }
-  piVar1 = (int *)FUN_0040f180();
+  piVar1 = (int *)App::retainSfxEngine();
   local_8 = CONCAT31(local_8._1_3_,9);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
@@ -199,7 +214,7 @@ void FUN_00401170(int *param_1,undefined4 *param_2)
   local_20 = (int *)0x0;
   local_8 = CONCAT31(local_8._1_3_,0x10);
   (**(code **)(*local_1c + 0x14))();
-  FUN_00401335();
+  Menu::loadMainMenuStringsPart();
   return;
 }
 
@@ -211,8 +226,8 @@ undefined * Catch_0040131d(void)
   return &DAT_401330;
 }
 
-// ===== 0x401335  FUN_00401335  (130 байт)
-void FUN_00401335(void)
+// ===== 0x401335  Menu::loadMainMenuStringsPart  (130 байт)  [high: src/app/App_menu_userdata.cpp:214 — Продолжение 0x401170: mainmenu\strings.xml через слот +0x14; использует EBP родителя]
+void Menu::loadMainMenuStringsPart(void)
 
 {
   int iVar1;
@@ -274,6 +289,17 @@ undefined * Catch_004013b7(void)
 }
 
 // ===== 0x4013cf  FUN_004013cf  (237 байт)
+/* [B84/PE] EDI=this. 4013df..401427: все СЕМЬ слов на стеке, не один out.
+   Имена внешних типов из декорированного импорта [004dc03c] и совпадающего
+   экспорта G:1001b170. ApplicationVersionInfo передаётся по значению (8 байт).
+      createMainMenuGUI(&tmp, this[08h], mode, key, this[04h][30h],
+                        version.word32_0, version.word32_1);
+      this[18h] = ref(tmp);
+      FUN_0040ef00(app, STR_title);                 // 40146f..40147f, без if(mode)
+   G:1001b1ad → 1001b870 → 1001a550; [obj]=100a2df8, [obj+0c]=GUIEngine.
+   G:1001b1f7: v(obj,10h,mode,key) ДО возврата объекта; цель G:1001a750.
+   См. таблицу ниже у 401b00. Сам факт вызова 40ef00 не гарантирует звук.
+*/
 void FUN_004013cf(void)
 
 {
@@ -292,9 +318,9 @@ void FUN_004013cf(void)
   
   *(undefined4 *)(unaff_EBP + -4) = 0xf;
   uStack_8 = 0x4013df;
-  FUN_00412e40((undefined4 *)(unaff_EBP + -0x30));
+  Window::copyVersionWords((undefined4 *)(unaff_EBP + -0x30));
   uStack_8 = *(undefined4 *)(unaff_EBP + -0x30);
-  puVar3 = (undefined4 *)FUN_00401150();
+  puVar3 = (undefined4 *)App::retainUserData();
   uStack_14 = *(undefined4 *)(unaff_EBP + 0x10);
   *(undefined4 **)(unaff_EBP + -0x28) = &local_c;
   local_10 = *(undefined4 *)(unaff_EBP + 0x14);
@@ -397,6 +423,25 @@ undefined4 __thiscall FUN_004015c0(void *this,undefined4 param_1,void *param_2)
 }
 
 // ===== 0x401610  FUN_00401610  (353 байт)
+/* [B84/PE] App::tickFrame 4100a2→4100be: сначала переход, затем вызов
+   active[vt+1c] (004e8e34+1c → 401610). Две очереди и два получателя.
+   Псевдокод потока, out-ссылки записаны как возвращаемые значения:
+      sink = FUN_00401c10(&this);                  // 40163b, vft 004e8ca0, +4=this
+      tmp = createMsgList();                       // 401671, затем ссылка заменяется
+      tmp = v(this[18h], 08h, this[10h]);          // 401692 → G:1001afb0
+      v(tmp, 18h, this[14h]);                      // 4016de, копии, НЕ перенос
+      while (!v(this[14h], 10h)) {                 // 4016e6, AL=(размер==0)
+          msg = v(this[14h], 0ch);                 // 401705, удалить первый
+          v(msg, 08h, sink);                       // 4016ed..401711, sink=EDI
+      }
+      return true;                                 // 401763, только AL
+   G:1001b022..1001b078 сначала опустошает this[10h] с ДРУГИМ получателем
+   (1001afe9). G:1001b08f..1001b0e8: создаёт выходной список, копирует
+   в него очередь GUIEngine[34h] через +48h/+18h, затем очищает источник
+   через +48h/+1ch. L:100275c4: +08 append, +0c pop_front, +10 empty,
+   +18 copyTo (10009293..100092ab), +1c clear. Для связки нужно различать
+   три разных +08: вставка в список, обработка сообщения, обновление GUI.
+*/
 /* WARNING: Removing unreachable block (ram,0x004016c7) */
 
 undefined4 __fastcall FUN_00401610(undefined1 *param_1)
@@ -468,7 +513,7 @@ void FUN_00401780(undefined4 param_1)
   undefined4 uVar2;
   
   iVar1 = **(int **)(in_EAX + 0x18);
-  uVar2 = FUN_00412e20();
+  uVar2 = Window::getHandle();
   (**(code **)(iVar1 + 0x38))(param_1,uVar2);
   return;
 }
@@ -481,7 +526,7 @@ void FUN_004017a0(int param_1)
   
   (**(code **)(**(int **)(in_EAX + 0x18) + 0x3c))();
   if (param_1 == 0) {
-    FUN_004017e0();
+    Menu::requestQuitIfAttached();
   }
   else {
     if (param_1 == 1) {
@@ -489,21 +534,21 @@ void FUN_004017a0(int param_1)
       return;
     }
     if (param_1 == 2) {
-      FUN_00401990();
+      Menu::showEpisodePicker();
       return;
     }
   }
   return;
 }
 
-// ===== 0x4017e0  FUN_004017e0  (13 байт)
-void FUN_004017e0(void)
+// ===== 0x4017e0  Menu::requestQuitIfAttached  (13 байт)  [high: src/app/App_menu_userdata.cpp:499 — Проверка +4 и вызов 0x40ff80; вызывается из 0x401e50 и подтверждения 0x401f70]
+void Menu::requestQuitIfAttached(void)
 
 {
   int in_EAX;
   
   if (*(int *)(in_EAX + 4) != 0) {
-    FUN_0040ff80();
+    App::requestQuit();
     return;
   }
   return;
@@ -548,7 +593,7 @@ void FUN_00401840(int param_1,undefined1 param_2)
   if (piVar1 != (int *)0x0) {
     (**(code **)(*piVar1 + 4))();
   }
-  FUN_00401110();
+  App::retainOptions();
   *(undefined1 *)(piVar1 + 1) = param_2;
   piVar1[9] = piVar1[10];
   *(undefined1 *)((int)piVar1 + 0x1d) = *(undefined1 *)((int)piVar1 + 0x2d);
@@ -606,8 +651,16 @@ void FUN_00401980(void)
   return;
 }
 
-// ===== 0x401990  FUN_00401990  (8 байт)
-void FUN_00401990(void)
+// ===== 0x401990  Menu::showEpisodePicker  (8 байт)  [high: GUI+0x24 → GFX:0x1001ac00; строит обе половины меню эпизодов]
+/* [B84/PE] Прямой эффект: не выход из приложения
+   или смена App[0c]. 401995 → G:100a2df8[+24] → 1001ac00:
+      gui[18h] = controller; 1001c510(controller,gui[0ch],v(gui,44h));
+      // 1001c58a/1001c62e: dialogs\newgameright.xml, dialogs\newgameleft.xml
+      // обе половины добавлены через GUIEngine+34h (1001c5dc/1001c67f).
+      v(gui[0ch],38h,gui[10h]);                     // 1001ace6, убрать mainmenu
+   Тот же вызов в режиме 2 и после закрытия результата (402c53→402c5b).
+*/
+void Menu::showEpisodePicker(void)
 
 {
   int in_EAX;
@@ -630,6 +683,19 @@ void FUN_004019a0(void)
 }
 
 // ===== 0x4019c0  FUN_004019c0  (188 байт)
+/* [B84/PE] Восстановлены пропущенные аргументы и зависимость от UserData:
+      key = param_2; data = this[04h][30h];         // 4019df, 4019ff→401a0f
+      status = v(data, 28h, key);                  // 401a1d, key на стеке с 4019f2
+      v(this[18h], 2ch, ref(key), status);         // 401a22 PUSH EAX → 401a39
+   Vft 004e70ac+28 → 40be90: перебор [data+18h,data+1ch) с шагом 4,
+   wstring_equals(entry[04h],key) → entry[1ch]; если нет совпадения → 0.
+   G:1001ad40: объект результата в GUI[24h]. Switch 1001ae48[status-3]:
+      3 → dialogs/victorydlg.xml         4 → dialogs/victory_bronze_dlg.xml
+      5 → dialogs/victory_silver_dlg.xml 6 → dialogs/victory_gold_dlg.xml
+   Иначе 1001adb4 → 1001ade0: пропуск загрузки XML, НЕ выбор обычной победы.
+   Во всех случаях 10023170(gui[24h],key,status), затем GUIEngine+34h для
+   результата и +38h для mainmenu. Допустимость иных status не установлена.
+*/
 void FUN_004019c0(int param_1,undefined4 *param_2)
 
 {
@@ -641,7 +707,7 @@ void FUN_004019c0(int param_1,undefined4 *param_2)
   piStack_8 = (int *)&LAB_00495580;
   uStack_3 = 0;
   FUN_004010d0();
-  puVar1 = (undefined4 *)FUN_00401150();
+  puVar1 = (undefined4 *)App::retainUserData();
   _local_4 = CONCAT31(uStack_3,5);
   (**(code **)(*(int *)*puVar1 + 0x28))();
   if (param_2 != (undefined4 *)0x0) {
@@ -686,25 +752,69 @@ void FUN_00401a90(void)
   return;
 }
 
-// ===== 0x401ac0  FUN_00401ac0  (55 байт)
-void FUN_00401ac0(void)
-
+// ===== 0x401ac0  Menu::setGuiModeAndRequestTitle  (55 байт)  [high: ESI=Menu, EDX=mode; 0x402c80 passes 1]
+/* [B84/PE] Переход splash → mainmenu без замены App[10h].
+   G:100a2be8 (vft splash): +18 → 10022370 при u32(event)==1;
+   +1c → 10022460 при (u8(event+6)&7)!=0. Обе ветки кладут сообщение с
+   vft 100a2084 в GUIEngine+48h → MsgList+08h (10022417/10022503).
+   Доставка через 401610: v(msg,08h,sink) → G:10021f10 вызывает
+   v(sink,10h,msg). Недостающая в исходном экспорте функция EXE:
+      402c80(sink=ECX, msg) {                       // RET 4, AL=1
+          ESI = sink[04h]; EDX = 1;                 // 402c96, 402c99
+          FUN_00401ac0(ESI, EDX); return true;      // 402ca6
+      }
+      401ac0(menu=ESI, mode=EDX) {
+          v(menu[18h],10h,mode,null);              // 401ac4..401ad4
+          if (menu[04h]) FUN_0040ef00(menu[04h], STR_title);
+      }
+   Это два проверенных условия доставки, не утверждение о всех возможных
+   способах закрытия заставки, раскладке устройства или длительности показа.
+*/
+// Lifted signature: ESI=menu, EDX=mode. These are native register
+// inputs, not a C/C++ ABI inferred from the old void(void) output.
+void Menu::setGuiModeAndRequestTitle(void *menu, unsigned mode)
 {
-  int unaff_ESI;
-  undefined4 local_8;
-  undefined1 *local_4;
-  
-  local_4 = (undefined1 *)&local_8;
-  local_8 = 0;
-  (**(code **)(**(int **)(unaff_ESI + 0x18) + 0x10))();
-  if (*(int *)(unaff_ESI + 4) != 0) {
-    FUN_0040ef00(*(void **)(unaff_ESI + 4),STR_title);
-  }
-  return;
+    auto *bytes = reinterpret_cast<char *>(menu);
+    auto *gfx = *reinterpret_cast<void **>(bytes + 0x18);
+    using SetMode = void (__thiscall *)(void *, unsigned, void *);
+    (*reinterpret_cast<SetMode **>(gfx))[4](gfx, mode, nullptr);
+    auto *app = *reinterpret_cast<void **>(bytes + 4);
+    if (app != nullptr) FUN_0040ef00(app, STR_title);
 }
 
-// ===== 0x401b00  FUN_00401b00  (216 байт)
-int * __cdecl FUN_00401b00(int *param_1,undefined4 param_2,int *param_3,undefined4 *param_4)
+// ===== 0x401b00  Menu::createForMode  (216 байт)  [medium: src/app/App_menu_userdata.cpp:706 — Из 0x40f490 и 0x40f600; обёртка над 0x401ca0 с проверками режима 2 и 4]
+/* [B84/PE] Поправка типов: param_3 — число, не адрес; param_4 — in<String>.
+   401b1b EDI=mode; 401b27..401b42: три LEA [ESP+34h] при изменении ESP.
+      Menu::createForMode(out, app, mode, key) {
+          tmp = FUN_00401ca0(EBX=&local, &app, &mode, &key);
+          view = ref(*tmp);                         // 401b47..401b6b
+          if (mode==2) FUN_00401990(view);          // 401b7d: выбор эпизода
+          else if (mode==4) FUN_004019c0(view,key); // 401b97: результат
+          *out = ref(view); return out;
+      }
+   ДВЕ разные таблицы: pending=App[0c] → 410048[pending-1] в 40ff90;
+   mode → G:1001aa34[mode] в 1001a750. Не приравнивать их номера.
+   • Если [EDI+108h]==0, 4122ed→40fde0 запрашивает pending=1; иначе 4122e3
+     идёт отдельно через 40ff60. Pending 1/2 вызывают 40f490 с 0/1
+     (40ffa9/40ffbb). Нет active → mode 0 при ОБОИХ (40f4df→40f5a5);
+     иначе 40f4ea читает аргумент, а не адрес возврата: 0 → mode 1
+     (40f555), 1 → mode 2 (40f50f). Во всех трёх вызовах key=null.
+   • Pending 6 → 40f600, [App+14h]=active; mode 3, key=[active+4ch]
+     через 40ea30 (40f68f→40f6b4). Pending 3 → 40f3c0, mode 4,
+     key=App[3ch] (40f417→40f432). В 40fdf0 входной ненулевой key
+     сохраняется и ставит pending=3, нулевой ставит pending=2.
+   GFX: пути от dialogs\, добавление/снятие через GUIEngine+34h/+38h.
+      0 → 1001a788: [20h]=splasher.xml; 100220d0(version); добавить; return.
+      1 → 1001a802: снять/освободить [20h], если он есть; [10h]=mainmenu.xml;
+          10019720(version) (форматы Version и Build); добавить.
+    2,4 → 1001a8a8: [10h]=mainmenu.xml; добавить БЕЗ 10019720; далее
+          срабатывают разные post-call EXE (выше), не пустой общий режим.
+      3 → 1001a983: key передан через 1001b4f0; 1001a310 загружает
+          mainmenuwhilegame.xml; объект записан в [10h] и добавлен.
+   Ненулевые режимы сходятся к 1001a918: если нет [14h], загрузить
+   options.xml в [14h]. Это создание, а не немедленный показ окна опций.
+*/
+int * __cdecl Menu::createForMode(int *param_1,undefined4 param_2,int *param_3,undefined4 *param_4)
 
 {
   int *piVar1;
@@ -723,7 +833,7 @@ int * __cdecl FUN_00401b00(int *param_1,undefined4 param_2,int *param_3,undefine
     (**(code **)(*local_18 + 4))();
   }
   if (piVar1 == (int *)0x2) {
-    FUN_00401990();
+    Menu::showEpisodePicker();
   }
   else if (piVar1 == (int *)0x4) {
     FUN_004019c0((int)piVar2,param_4);
@@ -781,6 +891,14 @@ void FUN_00401c10(undefined4 *param_1)
 }
 
 // ===== 0x401ca0  FUN_00401ca0  (153 байт)
+/* [B84/PE] Не void: EBX=out, три указателя в стеке. 401cd6..401cfb:
+      view = new(0x24);
+      if (view) {
+          FUN_00401170(view, *pApp, *pMode, *pKey);
+          view[0] = 0x4e8e34; view[20h] = 0;
+      }
+      *out = ref(view); return out;                 // 401d1d, 401d29, RET 0ch
+*/
 void FUN_00401ca0(undefined4 *param_1)
 
 {
@@ -871,10 +989,10 @@ undefined4 * FUN_00401de0(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x401e50  FUN_00401e50  (277 байт)
+// ===== 0x401e50  Menu::onQuitRequest  (277 байт)  [high: src/app/App_menu_userdata.cpp:874 — Флаг запроса +4 выбирает 0x4017e0 либо диалог STR_reallyquit через +0x58]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00401e50(int param_1)
+undefined4 Menu::onQuitRequest(int param_1)
 
 {
   int **ppiVar1;
@@ -890,7 +1008,7 @@ undefined4 FUN_00401e50(int param_1)
   
   if (*(char *)(param_1 + 4) == '\0') {
     ppiStack_30 = (int **)0x401f4f;
-    uVar3 = FUN_004017e0();
+    uVar3 = Menu::requestQuitIfAttached();
   }
   else {
     ppiStack_30 = (int **)0x401e8e;
@@ -929,8 +1047,18 @@ undefined4 FUN_00401e50(int param_1)
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x401f70  FUN_00401f70  (364 байт)
-undefined4 FUN_00401f70(int param_1)
+// ===== 0x401f70  Menu::onConfirmationResult  (364 байт)  [high: src/app/App_menu_userdata.cpp:932 — Разбирает поля +4 и +8; при ответе 2 направляет ID 2 к 0x4017e0 и ID 8 к userdata.ngh с флагом 1]
+/* [B84/PE] Отправитель G:1000cf39/1000cf5a: UTF-16 yes → EBP=2,
+   no → EBP=3. 1000d03c..1000d069: msg[4]=dialog[6ch], msg[8]=EBP,
+   добавление в очередь. Vft 100a3e74+8 → 1000cb60 → v(sink,e4h,msg)
+   → EXE 004e8ca0+e4h = 401f70. Ветви switch 4020dc индексируются
+   id-2, а не id. Только ответ 2 выполняет действие:
+   2 → quit; 5 → 401990 (выбор); 6 → 40fe80 (при suspended вызвать 406800,
+   затем 40fe70 ставит pending=5); 8 → UserData+30h; 9 → 401a90
+   (GUI+34h, затем GUI+10h(mode 1,null), не 401ac0 с выбором музыки).
+   Это отправитель yes/no; другие диалоги могут использовать тот же тип.
+*/
+undefined4 Menu::onConfirmationResult(int param_1)
 
 {
   int iVar1;
@@ -944,7 +1072,7 @@ undefined4 FUN_00401f70(int param_1)
   switch(iVar1) {
   case 0:
     if (*(int *)(param_1 + 8) == 2) {
-      uVar3 = FUN_004017e0();
+      uVar3 = Menu::requestQuitIfAttached();
       return CONCAT31((int3)((uint)uVar3 >> 8),1);
     }
     break;
@@ -954,7 +1082,7 @@ undefined4 FUN_00401f70(int param_1)
     break;
   case 3:
     if (*(int *)(param_1 + 8) == 2) {
-      uVar3 = FUN_00401990();
+      uVar3 = Menu::showEpisodePicker();
       return CONCAT31((int3)((uint)uVar3 >> 8),1);
     }
     break;
@@ -973,7 +1101,7 @@ undefined4 FUN_00401f70(int param_1)
     if (*(int *)(param_1 + 8) == 2) {
       FUN_004010d0();
       local_4._0_1_ = 2;
-      puVar2 = (undefined4 *)FUN_00401150();
+      puVar2 = (undefined4 *)App::retainUserData();
       local_4._0_1_ = 3;
       iVar1 = (**(code **)(*(int *)*puVar2 + 0x30))("userdata.ngh",1);
       local_4._0_1_ = 2;
@@ -998,10 +1126,10 @@ switchD_00401fa4_default:
   return CONCAT31((int3)((uint)iVar1 >> 8),1);
 }
 
-// ===== 0x402100  FUN_00402100  (277 байт)
+// ===== 0x402100  Menu::onExitLevelRequest  (277 байт)  [high: src/app/App_menu_userdata.cpp:1001 — Выбирает 0x401990 либо диалог STR_mm_exitlevel через +0x58 по флагу +4]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402100(int param_1)
+undefined4 Menu::onExitLevelRequest(int param_1)
 
 {
   int **ppiVar1;
@@ -1017,7 +1145,7 @@ undefined4 FUN_00402100(int param_1)
   
   if (*(char *)(param_1 + 4) == '\0') {
     ppiStack_30 = (int **)0x4021ff;
-    uVar3 = FUN_00401990();
+    uVar3 = Menu::showEpisodePicker();
   }
   else {
     ppiStack_30 = (int **)0x40213e;
@@ -1056,11 +1184,11 @@ undefined4 FUN_00402100(int param_1)
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x402220  FUN_00402220  (255 байт)
+// ===== 0x402220  Menu::promptExitLevel  (255 байт)  [high: src/app/App_menu_userdata.cpp:1059 — Диалог +0x58 с STR_mm_exitlevel без прямой ветки 0x402100]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x004022ef */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402220(void)
+undefined4 Menu::promptExitLevel(void)
 
 {
   undefined4 *puVar1;
@@ -1118,11 +1246,11 @@ undefined4 __fastcall FUN_00402320(int *param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402380  FUN_00402380  (255 байт)
+// ===== 0x402380  Menu::promptRestartLevel  (255 байт)  [high: src/app/App_menu_userdata.cpp:1121 — Извлекает STR_mm_restartlevel через STR_string и вызывает слот диалога +0x58]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x0040244f */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402380(void)
+undefined4 Menu::promptRestartLevel(void)
 
 {
   undefined4 *puVar1;
@@ -1166,8 +1294,8 @@ undefined4 FUN_00402380(void)
   return CONCAT31((int3)((uint)uVar2 >> 8),1);
 }
 
-// ===== 0x402590  FUN_00402590  (217 байт)
-undefined4 FUN_00402590(int param_1)
+// ===== 0x402590  Menu::applyOptions  (217 байт)  [high: src/app/App_menu_userdata.cpp:1169 — Перенос полей UI в структуру 0x401110; +8/+0xc/+0x19/+0x2d совпадают с атрибутами 0x40a920]
+undefined4 Menu::applyOptions(int param_1)
 
 {
   undefined4 uVar1;
@@ -1176,7 +1304,7 @@ undefined4 FUN_00402590(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  FUN_00401110();
+  App::retainOptions();
   local_4._0_1_ = 3;
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1199,8 +1327,8 @@ undefined4 FUN_00402590(int param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402670  FUN_00402670  (281 байт)
-undefined4 FUN_00402670(int param_1)
+// ===== 0x402670  Menu::previewAudioOptions  (281 байт)  [medium: src/app/App_menu_userdata.cpp:1202 — Вызывает 0x40f030 и 0x40f070; флаг +7 обнуляет музыку и +8 разрешает воспроизведение]
+undefined4 Menu::previewAudioOptions(int param_1)
 
 {
   undefined4 uVar1;
@@ -1215,7 +1343,7 @@ undefined4 FUN_00402670(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  FUN_0040f030();
+  App::applyMasterVolume();
   local_4._0_1_ = 0;
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1228,7 +1356,7 @@ undefined4 FUN_00402670(int param_1)
   }
   FUN_004010d0();
   local_4._0_1_ = 2;
-  uVar1 = FUN_0040f070(bVar4);
+  uVar1 = App::applyMusicVolume(bVar4);
   local_4._0_1_ = 0;
   if (local_14 != (int *)0x0) {
     uVar1 = (**(code **)(*local_14 + 4))();
@@ -1237,7 +1365,7 @@ undefined4 FUN_00402670(int param_1)
   if (*(char *)(param_1 + 8) != '\0') {
     FUN_004010d0();
     local_4._0_1_ = 3;
-    puVar2 = (undefined4 *)FUN_0040f180();
+    puVar2 = (undefined4 *)App::retainSfxEngine();
     local_4._0_1_ = 4;
     (**(code **)(*(int *)*puVar2 + 0x2c))(*(undefined4 *)(param_1 + 0xc),0x3f800000,0x3f000000);
     local_4._0_1_ = 3;
@@ -1268,7 +1396,7 @@ undefined4 FUN_00402790(int param_1)
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  iVar1 = FUN_0040f180();
+  iVar1 = App::retainSfxEngine();
   local_4._0_1_ = 3;
   if (local_1c != (int *)0x0) {
     iVar1 = (**(code **)(*local_1c + 4))();
@@ -1303,10 +1431,10 @@ LAB_00402863:
   return CONCAT31((int3)((uint)iVar1 >> 8),1);
 }
 
-// ===== 0x402890  FUN_00402890  (195 байт)
+// ===== 0x402890  Menu::applyColoredCursors  (195 байт)  [high: src/app/App_menu_userdata.cpp:1306 — Обновляет GameOptions +0x2d; вызовы 0x405cc0 и 0x404da0 перед выбором arrow]
 /* WARNING: Removing unreachable block (ram,0x0040293b) */
 
-undefined4 __thiscall FUN_00402890(void *this,int param_1)
+undefined4 __thiscall Menu::applyColoredCursors(void *this,int param_1)
 
 {
   int *piVar1;
@@ -1316,7 +1444,7 @@ undefined4 __thiscall FUN_00402890(void *this,int param_1)
   int *local_10;
   
   FUN_004010d0();
-  piVar1 = (int *)FUN_00401110();
+  piVar1 = (int *)App::retainOptions();
   *(undefined1 *)(*piVar1 + 0x2d) = *(undefined1 *)(param_1 + 4);
   if (local_14 != (int *)0x0) {
     (**(code **)(*local_14 + 4))();
@@ -1324,15 +1452,15 @@ undefined4 __thiscall FUN_00402890(void *this,int param_1)
   if (local_10 != (int *)0x0) {
     (**(code **)(*local_10 + 4))();
   }
-  FUN_00405cc0(*(int *)((int)this + 4));
-  FUN_00404da0(*(int **)((int)this + 4));
+  Input::unloadCursorSet(*(int *)((int)this + 4));
+  Input::loadCursorSet(*(int **)((int)this + 4));
   puVar2 = (undefined4 *)FUN_00401dc0();
   uVar3 = (**(code **)(*(int *)*puVar2 + 0x1c))(L"arrow");
   return CONCAT31((int3)((uint)uVar3 >> 8),1);
 }
 
-// ===== 0x402960  FUN_00402960  (132 байт)
-undefined4 FUN_00402960(int param_1)
+// ===== 0x402960  Menu::applyAutoscroll  (132 байт)  [high: src/app/App_menu_userdata.cpp:1334 — Копирует байт +4 в GameOptions +4 через 0x401110; 0x40a920 сохраняет его как autoscroll]
+undefined4 Menu::applyAutoscroll(int param_1)
 
 {
   int *piVar1;
@@ -1341,7 +1469,7 @@ undefined4 FUN_00402960(int param_1)
   int *local_10;
   
   FUN_004010d0();
-  piVar1 = (int *)FUN_00401110();
+  piVar1 = (int *)App::retainOptions();
   iVar2 = *piVar1;
   *(undefined1 *)(iVar2 + 4) = *(undefined1 *)(param_1 + 4);
   if (in_stack_ffffffec != (int *)0x0) {
@@ -1353,26 +1481,26 @@ undefined4 FUN_00402960(int param_1)
   return CONCAT31((int3)((uint)iVar2 >> 8),1);
 }
 
-// ===== 0x4029f0  FUN_004029f0  (93 байт)
-undefined4 __fastcall FUN_004029f0(int *param_1)
+// ===== 0x4029f0  Menu::onSaveOptions  (93 байт)  [high: src/app/App_menu_userdata.cpp:1356 — Цепочка 0x40f0a0 → 0x40a920 завершает запись gameoptions.xml]
+undefined4 __fastcall Menu::onSaveOptions(int *param_1)
 
 {
   undefined4 uVar1;
   
   FUN_004010d0();
   local_4._0_1_ = 1;
-  uVar1 = FUN_0040f0a0();
+  uVar1 = App::saveOptions();
   if (param_1 != (int *)0x0) {
     uVar1 = (**(code **)(*param_1 + 4))();
   }
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402a50  FUN_00402a50  (255 байт)
+// ===== 0x402a50  Menu::promptResetUserData  (255 байт)  [high: src/app/App_menu_userdata.cpp:1371 — Извлекает STR_mm_resetuserdata и вызывает слот диалога +0x58; запись не выполняет]
 /* WARNING: Heritage AFTER dead removal. Example location: s0xffffffdc : 0x00402b1f */
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-undefined4 FUN_00402a50(void)
+undefined4 Menu::promptResetUserData(void)
 
 {
   undefined4 *puVar1;
@@ -1427,8 +1555,19 @@ undefined4 __thiscall FUN_00402bd0(void *this,int param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x402cc0  FUN_00402cc0  (99 байт)
-void FUN_00402cc0(int param_1)
+// ===== 0x402c80  MenuMessageSink::onSplashAdvance  (63 байта)  [high: vtable 0x4e8ca0 +0x10; пропуск Ghidra]
+// Оригинал: ECX=receiver, одно неиспользуемое слово на стеке (ret 4).
+// ASM 0x402c96: ESI=receiver+4; EDX=1; 0x402ca6 → FUN_00401ac0.
+// AL=true; исключения и служебные операции SEH опущены.
+bool __thiscall MenuMessageSink::onSplashAdvance(void *receiver, unsigned /*nativeWord*/)
+{
+    void *menu = *reinterpret_cast<void **>(reinterpret_cast<char *>(receiver) + 4);
+    Menu::setGuiModeAndRequestTitle(/* ESI */ menu, /* EDX */ 1);
+    return true;
+}
+
+// ===== 0x402cc0  FrameTimer::initialize  (99 байт)  [high: src/app/App_menu_userdata.cpp:1430 — Вызывается с 60 из 0x40eb00; QueryPerformanceFrequency с запасным 1000 и окно 0.5 с; начало из 0x402da0]
+void FrameTimer::initialize(int param_1)
 
 {
   undefined4 *in_EAX;
@@ -1451,13 +1590,13 @@ void FUN_00402cc0(int param_1)
     in_EAX[0xd] = 0;
   }
   in_EAX[0xb] = 0;
-  fVar2 = FUN_00402da0();
+  fVar2 = FrameTimer::elapsedSeconds();
   in_EAX[0xb] = (float)fVar2;
   return;
 }
 
-// ===== 0x402d30  FUN_00402d30  (101 байт)
-void __fastcall FUN_00402d30(int param_1)
+// ===== 0x402d30  FrameTimer::sampleFps  (101 байт)  [high: src/app/App_menu_userdata.cpp:1459 — 0x410070 вызывает для +0x50; счётчик +0x40 делится на интервал 0x402da0 при превышении порога +0x3c]
+void __fastcall FrameTimer::sampleFps(int param_1)
 
 {
   float fVar1;
@@ -1467,7 +1606,7 @@ void __fastcall FUN_00402d30(int param_1)
   
   if (in_EAX != 0) {
     *(int *)(param_1 + 0x40) = *(int *)(param_1 + 0x40) + 1;
-    fVar3 = FUN_00402da0();
+    fVar3 = FrameTimer::elapsedSeconds();
     fVar1 = (float)fVar3 - *(float *)(param_1 + 0x38);
     if (*(float *)(param_1 + 0x3c) < fVar1) {
       fVar2 = (float)*(int *)(param_1 + 0x40);
@@ -1483,8 +1622,8 @@ void __fastcall FUN_00402d30(int param_1)
   return;
 }
 
-// ===== 0x402da0  FUN_00402da0  (82 байт)
-float10 FUN_00402da0(void)
+// ===== 0x402da0  FrameTimer::elapsedSeconds  (82 байт)  [high: src/app/App_menu_userdata.cpp:1486 — QueryPerformanceCounter или timeGetTime делится на частоту +0x30; вычитается начало +0x2c]
+float10 FrameTimer::elapsedSeconds(void)
 
 {
   BOOL BVar1;
@@ -1956,8 +2095,8 @@ undefined4 Catch_004033bb(void)
   return 0x403388;
 }
 
-// ===== 0x4033d0  FUN_004033d0  (332 байт)
-void FUN_004033d0(int param_1,char *param_2,char *param_3)
+// ===== 0x4033d0  UserPaths::initDocumentsDirectory  (332 байт)  [high: src/app/App_menu_userdata.cpp:1959 — 0x403dd0 → SHGetFolderPathA(0x8005) и два CreateDirectoryA для подпапок; буфер +0x214]
+void UserPaths::initDocumentsDirectory(int param_1,char *param_2,char *param_3)
 
 {
   char *pcVar1;
@@ -2678,7 +2817,7 @@ undefined4 * __cdecl FUN_00403dd0(undefined4 *param_1,char *param_2,char *param_
   if (piVar2 != (int *)0x0) {
     (**(code **)(*piVar2 + 4))();
   }
-  FUN_004033d0((int)piVar2,param_3,param_4);
+  UserPaths::initDocumentsDirectory((int)piVar2,param_3,param_4);
   *param_1 = piVar2;
   if (piVar2 != (int *)0x0) {
     (**(code **)*piVar2)();

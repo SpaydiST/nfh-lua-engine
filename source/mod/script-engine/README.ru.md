@@ -69,6 +69,7 @@ end)
 | `require(имя)` | `scripts/<имя>.lua`, иначе встроенный модуль (`draw`, `tracer`, `debugmode`) |
 | `game.level`, `game.build`, `game.ticks()` | Сведения |
 | `game.start_level(имя)`, `game.options()`, `game.quit()`, `game.read_data(путь)` | Просьбы игре; чтение файла из `gamedata.bnd` |
+| `game.logicfps()` / `game.logicfps(n)` | Прочитать или задать число тиков логики в секунду (стандарт 12; `n` от 1 до 96, как клавиши `speed_inc`/`speed_dec`). `wait`, `after` и `every` считают тики, поэтому ускоряются и замедляются вместе с ней. Проверено в игре: 12 -> 24 удвоило темп. |
 | `math.clamp/lerp/round/sign/dist/chance/pick`, `string.split/trim/starts/ends`, `table.copy/keys/count/contains/find/dump` | Помощники |
 
 ## События игры

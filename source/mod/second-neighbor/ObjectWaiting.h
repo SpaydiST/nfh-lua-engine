@@ -171,7 +171,11 @@ static bool interactionDecline(void* job,void* actor) {
     }
     return true;
 }
-namespace ScriptActors { static bool actionVeto(void*,void*,void*); static void actionDone(void*,void*,void*); }
+namespace ScriptActors {
+    static bool actionVeto(void*,void*,void*);
+    static void actionDone(void*,void*,void*);
+    static void useFinished(void*,void*,void*);
+}
 static bool __fastcall useHook(void* job,void*,void* world,void* actor) {
     if(!field<BYTE>(job,0x24)&&ScriptActors::actionVeto(world,actor,job))return true;   // a script refused the action
     Scope scope(world,actor);
@@ -205,7 +209,12 @@ static bool __fastcall useHook(void* job,void*,void* world,void* actor) {
         });
     }
     const bool done=useOriginal(job,world,actor);
-    if(done)ScriptActors::actionDone(world,actor,job);   // the job is still alive: its owner drops it after we return
+    if(done) {
+        // The owner drops the job after this hook. Record this specific
+        // Use before the Lua callback can replace or cancel its plan.
+        ScriptActors::useFinished(world,actor,job);
+        ScriptActors::actionDone(world,actor,job);
+    }
     return done;
 }
 static void __fastcall replaceHook(void* effect,void*,void* world,void* actor) {

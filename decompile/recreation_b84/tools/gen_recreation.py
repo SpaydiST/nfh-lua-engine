@@ -177,6 +177,20 @@ for e in IDX:
     funcs.append((a, size, t))
 funcs.sort()
 
+# Evidence-backed names for this Build 84 snapshot. Keep the table in the
+# checked-in source tree so regeneration does not discard reviewed labels.
+review_file = os.path.join(SP, '..', 'reviewed_symbols.csv')
+if os.path.isfile(review_file):
+    available = {a for a, _size, _text in funcs}
+    reviewed = set()
+    with open(review_file, encoding='utf-8', newline='') as fh:
+        for row in csv.DictReader(fh):
+            a = int(row['address'], 16)
+            if a not in available or a in reviewed:
+                raise ValueError(f'Unexpected or duplicate Build 84 address: {a:#x}')
+            reviewed.add(a)
+            names[a] = (row['name'], row['confidence'], row['evidence'])
+
 
 def fname(a):
     return names[a][0] if a in names else 'FUN_%08x' % a

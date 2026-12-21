@@ -58,6 +58,50 @@ int wmain(int argc,wchar_t** argv) {
         check(!Menu::dialogXml("scripts/x.xml",xml)&&!Menu::dialogXml("dialogs/none.xml",xml)&&!Menu::dialogXml("dialogs/../x.xml",xml),"only existing, safe dialogs/*.xml");
     }
 
+    // Release the cached Win32 handle before replacing its destination. On Windows,
+    // MoveFileExW can refuse to overwrite a mounted destination, even with delete sharing.
+    ModOverlay::invalidate();
+    const auto archive=data+L"\\modloader.bnd", next=data+L"\\next.bnd";
+    const auto swapArchive=[&](const std::vector<std::pair<std::string,std::string>>& files){
+        put(next,storedZip(files));
+        return MoveFileExW(next.c_str(),archive.c_str(),MOVEFILE_REPLACE_EXISTING)!=FALSE;
+    };
+    check(swapArchive({
+        {"dialogs/owned.xml","<dialog name=\"root\"/>"},
+        {"mods/A/sfxdatahigh/sfx/voice.wav","older-high"},
+        {"mods/Z/sfxdata/sfx/voice.wav","newer-standard"},
+        {"mods/Z/sfxdatahigh/sfx/control.wav","newer-high"},
+        {"mods/Z/sfxdata/sfx/control.wav","newer-low"},
+        {"mods/Z/gamedata/dialogs/owned.xml","<dialog name=\"named\"/>"}}),
+        "installed named archive fixture");
+    ModOverlay::invalidate();
+    {
+        std::string xml, proxyXml;
+        check(Menu::dialogXml("dialogs/owned.xml",xml)&&xml=="<dialog name=\"named\"/>"&&
+            Menu::overrideFile("Dialogs\\Owned.xml",proxyXml)&&proxyXml==xml,
+            "named mod dialog is the exact XML read by both menu entry points");
+        std::vector<BYTE> audio;
+        std::string source;
+        check(ModOverlay::readSound("sfx/voice.wav",audio,&source)&&source=="mods/Z/sfxdata/sfx/voice.wav"&&
+            std::string(audio.begin(),audio.end())=="newer-standard",
+            "latest mod wins across soundtrack quality packs");
+        check(ModOverlay::readSound("sfx/control.wav",audio,&source)&&source=="mods/Z/sfxdatahigh/sfx/control.wav",
+            "quality preference within the winning mod is unchanged");
+        const auto oldNames=ModOverlay::modNames();
+        ModOverlay::invalidate();
+        check(swapArchive({{"mods/B/gamedata/dialogs/owned.xml","<dialog name=\"new\"/>"}}),
+            "replaced fixture after releasing the native archive handle");
+        ModOverlay::invalidate();
+        check(oldNames==std::vector<std::string>{"A","Z"}&&
+            ModOverlay::modNames()==std::vector<std::string>{"B"}&&
+            Menu::dialogXml("dialogs/owned.xml",xml)&&xml=="<dialog name=\"new\"/>"&&
+            !ModOverlay::readSound("sfx/voice.wav",audio),
+            "reload clears the mount and mod discovery, retaining independent snapshots");
+    }
+    ModOverlay::invalidate();
+    check(swapArchive({{"dialogs/mods.xml","<?xml version=\"1.0\"?><dialog/>"},{"scripts/init.lua","x = 1"}}),
+        "restored initial standalone menu fixture");
+
     HMODULE graphics=LoadLibraryExW(argv[1],nullptr,DONT_RESOLVE_DLL_REFERENCES);
     check(graphics!=nullptr,"GFXEngine.dll maps");
     if(!graphics) { std::cout<<"FAIL 0/1\n"; return 1; }
@@ -323,6 +367,23 @@ int wmain(int argc,wchar_t** argv) {
             "requests are refused without a running game");
         check(Menu::command("game_options",{}).flag&&Menu::pending.size()==1&&Menu::pending[0].kind==2,"options request is queued for the menu's update");
         Menu::pending.clear();
+        {   // game.logicfps: both words of the logic clock, clamped like speed_inc / speed_dec
+            std::vector<BYTE> image(0x114000,0);BYTE* const saved=Menu::exe;
+            *reinterpret_cast<int*>(image.data()+0x113cc0)=12;*reinterpret_cast<int*>(image.data()+0x113cc4)=83;
+            Menu::exe=image.data();
+            const int rate=*reinterpret_cast<int*>(image.data()+0x113cc0),period=*reinterpret_cast<int*>(image.data()+0x113cc4);
+            const auto asked=Menu::command("game_logicfps",{});
+            check(rate==12&&period==83&&asked.type==Value::Number&&asked.number==12,"game.logicfps() reads the stock rate");
+            Value want;want.type=Value::Number;want.number=24;
+            const auto set=Menu::command("game_logicfps",{want});
+            check(set.number==24&&*reinterpret_cast<int*>(image.data()+0x113cc0)==24&&*reinterpret_cast<int*>(image.data()+0x113cc4)==41,"game.logicfps(24) writes the rate and 1000/rate");
+            want.number=500;
+            const auto high=Menu::command("game_logicfps",{want});
+            check(high.number==96&&*reinterpret_cast<int*>(image.data()+0x113cc4)==10,"the rate is clamped to 96");
+            Menu::exe=nullptr;
+            check(Menu::command("game_logicfps",{}).type!=Value::Number,"without the game there is no rate");
+            Menu::exe=saved;
+        }
     }
     // ---- sound engine calls (SFXEngine.dll next to GFXEngine.dll) ----
     {
@@ -422,6 +483,17 @@ int wmain(int argc,wchar_t** argv) {
         Menu::at<void**>(object,0)=Menu::animTable;       // our table, but nobody controls it
         tick(1000);const int first=frame();tick(1050);const int same=frame();tick(1100);
         check(first==0&&same==0&&frame()==1,"uncontrolled animation runs the game's own tick");
+        {
+            const std::string utf8="<dialog><animation name=\"view\" type=\"oneshot\"><image gfx=\"x\" event=\"flash\"/></animation></dialog>";
+            std::string utf16="\xff\xfe";
+            for(char c:utf8) { utf16+=c; utf16+='\0'; }
+            const auto one=MenuXml::scan(utf16);
+            check(one.animations.size()==1&&one.animations.front().events.front()=="flash",
+                "UTF-16LE dialogs preserve Lua frame flags");
+            std::string resize="\xff\xfe";
+            for(const char c:std::string{"<!-- Ignore > in comments --><resizedialog/>"}) { resize+=c; resize+='\0'; }
+            check(Menu::rootTagIs(resize,"resizedialog"),"a BOM and a comment do not hide the resizedialog root");
+        }
         reset();
         Menu::Anim* a=Menu::adoptAnim("mods",&dialog,object,"spin");
         check(a&&Menu::at<void**>(object,0)==Menu::animTable&&Menu::adoptAnim("mods",&dialog,object,"spin")==a&&Menu::anims.size()==1,"animation is adopted once");
@@ -470,6 +542,14 @@ int wmain(int argc,wchar_t** argv) {
             check(fired=="s7","a restart enters frame 1 again");
             fired.clear();a->playing=true;tick(5100);tick(5100);
             check(fired.empty(),"the same frame does not fire twice");
+            a->playing=true;
+            Menu::selectFrame(*a,3);
+            tick(8000);
+            check(frame()==3&&fired=="s9[mods/spin/frame:top]",
+                "a script-selected frame emits its sound/event before an expired prior delay can skip it");
+            tick(8099);
+            check(frame()==3,"explicit frame duration uses the current native tick");
+
             // The draw wrapper shifts only frames with an offset and puts the position back.
             Menu::animDrawOriginal=reinterpret_cast<Menu::AnimDraw>(&drawProbe);
             Menu::at<int>(object,8)=100;Menu::at<int>(object,0xc)=200;

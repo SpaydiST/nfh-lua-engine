@@ -4,7 +4,7 @@
 // (raw_log, raw_read, raw_save, stored_text, traceback, build, raw_host).
 namespace ScriptCore {
 static const char prelude[]=R"LUA(
-local raw_log, raw_read, raw_save, stored, traceback, build, raw_host, builtin_draw, builtin_tracer, builtin_debugmode = ...
+local raw_log, raw_read, raw_save, stored, traceback, build, raw_host, builtin_draw, builtin_tracer, builtin_debugmode, store_limit = ...
 local builtin = { draw = builtin_draw, tracer = builtin_tracer, debugmode = builtin_debugmode }
 local pack, unpack, floor = table.pack, table.unpack, math.floor
 local handlers, timers, threads = {}, {}, {}
@@ -86,13 +86,15 @@ local function dispatch(event, ...)
   for co, st in pairs(threads) do
     if st.event == event and (st.filter == nil or st.filter == first) then
       waiting = waiting or {}
-      waiting[#waiting + 1] = st
+      waiting[#waiting + 1] = { co = co, id = st.id, epoch = st.epoch }
     end
   end
   if waiting then
     table.sort(waiting, function(a, b) return a.id < b.id end)
     for i = 1, #waiting do
-      if threads[waiting[i].co] then resume(waiting[i].co, ...) end
+      local entry = waiting[i]
+      local st = threads[entry.co]
+      if st and st.epoch == entry.epoch then resume(entry.co, ...) end
     end
   end
   return result
@@ -105,6 +107,7 @@ end
 -- coroutines -----------------------------------------------------------
 resume = function(co, ...)
   local st = threads[co]
+  st.epoch = st.epoch + 1  -- a nested dispatch may consume the snapshot's original wait
   st.wake, st.event, st.filter = nil, nil, nil
   local saved = scope
   scope = st.scope
@@ -120,7 +123,7 @@ function run(fn, ...)
   if type(fn) ~= "function" then error("run(function, ...) expected", 2) end
   local co = coroutine.create(fn)
   order = order + 1
-  threads[co] = { co = co, id = order, scope = scope }
+  threads[co] = { co = co, id = order, scope = scope, epoch = 0 }
   resume(co, ...)
   return co
 end
@@ -156,35 +159,60 @@ if stored then
   if f then ok, t = pcall(f) end
   if ok and type(t) == "table" then data = t else report("store", "saved data is damaged; starting empty") end
 end
-local function ser(v, depth)
-  local t = type(v)
-  if t == "number" then
-    if v ~= v or v == math.huge or v == -math.huge then error("store: number is not finite") end
-    return string.format(math.type(v) == "integer" and "%d" or "%.17g", v)
-  elseif t == "boolean" then return tostring(v)
-  elseif t == "string" then return string.format("%q", v)
-  elseif t == "table" and depth < 8 then
-    local keys = {}
-    for k in pairs(v) do
-      local kt = type(k)
-      if kt ~= "string" and kt ~= "number" then error("store: table key must be text or number") end
-      keys[#keys + 1] = k
-    end
-    table.sort(keys, function(a, b)
-      if type(a) == type(b) then return a < b end
-      return type(a) == "number"
-    end)
-    local out = {}
-    for i = 1, #keys do out[i] = "[" .. ser(keys[i], depth + 1) .. "]=" .. ser(v[keys[i]], depth + 1) end
-    return "{" .. table.concat(out, ",") .. "}"
+-- Bound the serialized profile, including escaped strings, keys and punctuation.
+-- This is the same byte limit as the native reader; an accepted value must be reloadable.
+store_limit = store_limit or 4 * 1024 * 1024
+local function ser(value)
+  local left = store_limit
+  local function spend(bytes)
+    if bytes > left then error("store: saved data exceeds the byte limit", 0) end
+    left = left - bytes
   end
-  error("store: unsupported value (" .. t .. ")")
+  local function encode(v, depth)
+    local t, encoded = type(v)
+    if t == "number" then
+      if v ~= v or v == math.huge or v == -math.huge then error("store: number is not finite", 0) end
+      encoded = string.format(math.type(v) == "integer" and "%d" or "%.17g", v)
+    elseif t == "boolean" then encoded = tostring(v)
+    elseif t == "string" then
+      if #v > left then error("store: saved data exceeds the byte limit", 0) end
+      encoded = string.format("%q", v)
+    elseif t == "table" and depth < 8 then
+      spend(2)
+      local keys = {}
+      for k in next, v do
+        if type(k) ~= "string" and type(k) ~= "number" then
+          error("store: table key must be text or number", 0)
+        end
+        spend(#keys == 0 and 3 or 4)  -- '[' ... ']=' and the optional comma
+        keys[#keys + 1] = k
+      end
+      table.sort(keys, function(a, b)
+        if type(a) == type(b) then return a < b end
+        return type(a) == "number"
+      end)
+      local out = {}
+      for i, k in ipairs(keys) do out[i] = "[" .. encode(k, depth + 1) .. "]=" .. encode(rawget(v, k), depth + 1) end
+      return "{" .. table.concat(out, ",") .. "}"
+    else error("store: unsupported value (" .. t .. ")", 0) end
+    spend(#encoded)
+    return encoded
+  end
+  return encode(value, 0)
+end
+local store_error
+local function save_failed(problem)
+  if store_error ~= problem then report("store", problem) end
+  store_error = problem
+  return false
 end
 local function flush()
-  if not dirty then return end
-  dirty = false
-  local ok, text = pcall(ser, data, 0)
-  if ok then raw_save(text) else report("store", text) end
+  if not dirty then return true end
+  local ok, text = pcall(ser, data)
+  if not ok then return save_failed(text) end
+  if raw_save(text) ~= true then return save_failed("write failed; changes remain pending") end
+  dirty, store_error = false, nil
+  return true
 end
 store = {}
 function store.get(key, default)
@@ -194,14 +222,13 @@ function store.get(key, default)
 end
 function store.set(key, value)
   if type(key) ~= "string" then error("store.set(key, value): key must be text", 2) end
-  if value ~= nil then
-    local ok, err = pcall(ser, value, 1)
-    if not ok then error(err, 2) end
-  end
+  local old = data[key]
   data[key] = value
+  local ok, err = pcall(ser, data)
+  if not ok then data[key] = old error(err, 2) end
   dirty = true
 end
-function store.save() flush() end
+function store.save() return flush() end
 -- state: a plain table for the running level. Emptied (in place) when a level ends, so a restarted
 -- level starts clean; never written to disk (use store for what must outlive the game).
 state = {}
@@ -376,7 +403,8 @@ function menu.open(page, file)
   text_arg(page, "menu.open: page name") text_arg(file, "menu.open: file")
   local ok = raw_host("menu_open", page, file) == true
   if ok then
-    local xml = read_page_file(file)
+    local xml = raw_host("menu_xml", file)
+    if type(xml) ~= "string" then xml = read_page_file(file) end -- legacy hosts and test seams
     if xml and (xml:find("<markdown", 1, true) or xml:find("<vector", 1, true)) then page_extras(page, xml) end
   end
   return ok
@@ -389,6 +417,8 @@ function menu.is_open(page)
   text_arg(page, "menu.is_open: page name")
   return raw_host("menu_is_open", page) == true
 end
+-- Internal identity of the current native dialog, not its name or reused address.
+function menu._generation(page) return raw_host("menu_generation", page) end
 -- Text: <text> elements and button labels. menu.text(page, el) gives the last text set by a script.
 -- Fonts are the names of fonts.xml (font.list()); font.define adds new ones from installed faces.
 function menu.text(page, element, value)
@@ -738,22 +768,38 @@ function game.start_level(name)
 end
 function game.options() return raw_host("game_options") == true end
 function game.quit() return raw_host("game_quit") == true end
+-- game.logicfps()    the logic ticks per second now (stock 12; a tick is 1000/fps ms)
+-- game.logicfps(24)  change it, 1..96 (what the speed_inc / speed_dec keys do). wait / after / every count ticks, so they follow.
+function game.logicfps(n)
+  if n == nil then return raw_host("game_logicfps") end
+  if math.type(n) == nil or n ~= n or n < 1 or n > 96 then error("game.logicfps: the rate must be a number from 1 to 96", 2) end
+  return raw_host("game_logicfps", math.floor(n))
+end
 
 -- cutscenes ---------------------------------------------------------------
 -- Declared in dialogs/cutscenes.xml; the game plays the ones tied to events by itself.
 cutscene = {}
--- Plays one and returns when it ends (true = it played; false = unknown name, once already seen, or no file).
--- opts.on_done(played) runs afterwards.
+local scene_run
+local do_scene_music, restore_scene_music
+-- Video/frames are synchronous. Lua scenes return acceptance and call on_done on completion.
 function cutscene.play(name, opts)
   text_arg(name, "cutscene.play: cutscene name")
+  local before = scene_run
   local played = raw_host("cutscene_play", name) == true
-  if type(opts) == "table" and type(opts.on_done) == "function" then opts.on_done(played) end
+  local done = type(opts) == "table" and opts.on_done
+  if type(done) == "function" then
+    if played and scene_run and scene_run ~= before and scene_run.name == name then
+      scene_run.play_done = done
+    else
+      done(played)
+    end
+  end
   return played
 end
 -- Plays every cutscene declared for an event such as "menu.start" or "level.win"; returns how many are declared.
 function cutscene.fire(event)
   text_arg(event, "cutscene.fire: event name")
-  local n = raw_host("cutscene_fire", event)
+  local n = raw_host("cutscene_fire", event, level or "")
   return math.type(n) and math.floor(n) or 0
 end
 function cutscene.seen(name) text_arg(name, "cutscene.seen: cutscene name") return raw_host("cutscene_seen", name) == true end
@@ -768,21 +814,73 @@ function cutscene.list()
   return out
 end
 
--- Scene cutscenes (type="scene"): scripts/cutscenes/<file>.lua returns function(c) ... end; c has the steps below.
--- Steps wait in interface time, so a scene works in a level and on a menu. Esc skips (skippable="true"):
--- every wait and speech after that is skipped, so the script runs to its end at once.
-local scene_run
-local function scene_wake(s) if s.co and coroutine.status(s.co) == "suspended" then local ok, err = coroutine.resume(s.co) if not ok then s.failed = err end end end
+-- UI time drives the script; actor operations are submitted to a real World tick.
+local function scene_cancel_wait(s)
+  if s.ui_wait then ui.cancel(s.ui_wait) s.ui_wait = nil end
+  if s.world_wait then cancel(s.world_wait) s.world_wait = nil end
+  if s.world_timeout then ui.cancel(s.world_timeout) s.world_timeout = nil end
+end
+local function scene_finish(s, outcome)
+  if scene_run ~= s then return end
+  scene_cancel_wait(s)
+  if s.keys then off(s.keys) end
+  raw_host("input_scene_capture", false, false)
+  if s.title then menu.close("_title") end
+  if s.speaker then pcall(bubble.hide, s.speaker) end
+  scene_run = nil
+  if restore_scene_music then restore_scene_music(s, outcome) end
+  local played = outcome == "finished" or outcome == "skipped"
+  if s.native and played then raw_host("cutscene_scene_done", s.name) end
+  s.failed = outcome == "failed"
+  if outcome ~= "level_end" and outcome ~= "reload" then
+    if s.on_done then pcall(s.on_done, outcome == "skipped", outcome) end
+    if s.play_done then pcall(s.play_done, played, outcome == "skipped", outcome) end
+  end
+end
+local function scene_wake(s, ...)
+  if scene_run ~= s or coroutine.status(s.co) ~= "suspended" then return end
+  local ok, err = coroutine.resume(s.co, ...)
+  if not ok then
+    raw_log("cutscene '" .. s.name .. "' failed: " .. tostring(err))
+    scene_finish(s, "failed")
+  elseif coroutine.status(s.co) == "dead" then
+    scene_finish(s, s.skipped and "skipped" or "finished")
+  end
+end
 local function scene_sleep(s, ms)
   if s.skipped or ms <= 0 then return end
-  local co = coroutine.running()
-  ui.after(ms, function() if s.co == co then scene_wake(s) end end)
+  s.ui_wait = ui.after(ms, function() s.ui_wait = nil scene_wake(s) end)
   coroutine.yield()
 end
 local function scene_until(s, cond, limit_ms)
-  local waited = 0
-  while not s.skipped and not cond() and waited < limit_ms do scene_sleep(s, 50) waited = waited + 50 end
-  return cond()
+  local deadline = ui.time() + math.max(0, limit_ms)
+  while not s.skipped do
+    if cond() then return true end
+    local left = deadline - ui.time()
+    if left <= 0 then break end
+    scene_sleep(s, math.min(50, left))
+  end
+  return false
+end
+local function scene_world(s, fn, deadline)
+  if s.skipped or not level then return nil end
+  local which = level
+  s.world_wait = after(0, function()
+    s.world_wait = nil
+    if scene_run ~= s or level ~= which then return end
+    if s.world_timeout then ui.cancel(s.world_timeout) s.world_timeout = nil end
+    local r = pack(pcall(fn))
+    scene_wake(s, unpack(r, 1, r.n))
+  end)
+  -- A level can also be paused or never reach its next tick. Do not deadlock the scene.
+  s.world_timeout = ui.after(math.max(0, (deadline or ui.time() + 2000) - ui.time()), function()
+    s.world_timeout = nil
+    if s.world_wait then cancel(s.world_wait) s.world_wait = nil end
+    scene_wake(s)
+  end)
+  local ok, result = coroutine.yield()
+  if ok == false then error(result, 0) end
+  return result
 end
 local function scene_steps(s)
   local c = {}
@@ -791,17 +889,34 @@ local function scene_steps(s)
   function c.wait_until(fn, sec) return scene_until(s, fn, math.floor((tonumber(sec) or 30) * 1000)) end
   function c.say(who, text, sec)
     local ms = math.floor((tonumber(sec) or (1.2 + 0.06 * #tostring(text))) * 1000)
-    if not s.skipped then bubble.say(who, tostring(text), { time = ms }) end
-    scene_sleep(s, ms)
-    if s.skipped then pcall(bubble.hide, who) end
+    if not s.skipped then
+      if bubble.say(who, tostring(text), { time = ms }) then s.speaker = who end
+      scene_sleep(s, ms)
+      if s.skipped and s.speaker then pcall(bubble.hide, s.speaker) end
+      s.speaker = nil
+    end
   end
   function c.dialog(lines) for _, l in ipairs(lines) do c.say(l[1], l[2], l[3]) end end
-  function c.move(who, room, x, y, run)
-    actor.walk(who, room, x, y, run)
-    c.wait_until(function() local px, py = actor.pos(who) return actor.room(who) == room and px and math.abs(px - x) < 14 and math.abs(py - y) < 14 end, 20)
+  local function move(submit, arrived)
+    local deadline = ui.time() + 20000
+    if not scene_world(s, submit, deadline) then return false end
+    return scene_until(s, function() return scene_world(s, arrived, deadline) end, deadline - ui.time())
   end
-  function c.go(who, object, run) actor.go(who, object, run) c.wait_until(function() return not actor.busy(who) end, 20) end
-  function c.anim(who, name, sec) actor.play(who, name) scene_sleep(s, math.floor((tonumber(sec) or 0) * 1000)) end
+  function c.move(who, room, x, y, run)
+    return move(function() return actor.walk(who, room, x, y, run) end, function()
+      local px, py = actor.pos(who)
+      return actor.room(who) == room and px and py and math.abs(px - x) < 14 and math.abs(py - y) < 14
+    end)
+  end
+  function c.go(who, object, run)
+    return move(function() return actor.go(who, object, run) end,
+                function() return actor.room(who) ~= nil and not actor.busy(who) end)
+  end
+  function c.anim(who, name, sec)
+    if not scene_world(s, function() return actor.play(who, name) end) then return false end
+    scene_sleep(s, math.floor((tonumber(sec) or 0) * 1000))
+    return true
+  end
   function c.hide(name) object.effect(name, { alpha = 0 }) end
   function c.show(name) object.effect(name, nil) end
   function c.camera_to(x, y, sec, ease) camera.move_to(x, y, math.floor((tonumber(sec) or 1) * 48), ease) scene_sleep(s, math.floor((tonumber(sec) or 1) * 1000)) end
@@ -817,21 +932,34 @@ local function scene_steps(s)
   function c.fade_out(sec) fade(true, sec) end
   function c.fade_in(sec) fade(false, sec) end
   function c.title(text, sec)
-    if menu.open("_title", "dialogs/screen_fade.xml") then
+    if not s.skipped and menu.open("_title", "dialogs/screen_fade.xml") then
+      s.title = true
       menu.add_text("_title", "t", { x = 0, y = 230, w = 800, h = 60, text = tostring(text), align = "center", multiline = true })
       scene_sleep(s, math.floor((tonumber(sec) or 3) * 1000))
       menu.close("_title")
+      s.title = nil
     end
   end
-  function c.sound(file, volume) return sound.play(file, volume) end
-  function c.music(file, fade_ms) return music.play(file, fade_ms) end
-  function c.play(name) return cutscene.play(name) end
+  function c.sound(file, volume) if not s.skipped then return sound.play(file, volume) end end
+  function c.music(file, fade_ms)
+    if s.skipped then return false end
+    if not level then return music.play(file, fade_ms) end
+    return scene_world(s, function() return do_scene_music(s, file, fade_ms) end) == true
+  end
+  function c.play(name) if not s.skipped then return cutscene.play(name) end end
   return c
 end
 function cutscene.running() return scene_run ~= nil end
-function cutscene.skip() if scene_run and scene_run.skippable then scene_run.skipped = true scene_wake(scene_run) end end
+function cutscene.skip()
+  local s = scene_run
+  if s and s.skippable then
+    s.skipped = true
+    scene_cancel_wait(s)
+    scene_wake(s)
+  end
+end
 -- Starts a scene script; returns false when one is already running or the file is missing/broken.
-function cutscene.run_scene(name, opts)
+local function start_scene(name, opts, native)
   opts = opts or {}
   if scene_run then return false end
   local file = tostring(opts.file or "")
@@ -844,30 +972,20 @@ function cutscene.run_scene(name, opts)
   if not chunk then raw_log("cutscene '" .. name .. "': " .. tostring(err)) return false end
   local ok, body = pcall(chunk)
   if not ok or type(body) ~= "function" then raw_log("cutscene '" .. name .. "': " .. path .. " must end with: return function(c) ... end") return false end
-  local s = { name = name, skippable = opts.skippable ~= false, live = opts.live == true }
+  local s = { name = name, skippable = opts.skippable ~= false, live = opts.live == true,
+              native = native, on_done = opts.on_done }
   scene_run = s
-  if not s.live then input.capture({ "mouse_left", "mouse_right" }, true) end
-  if s.skippable then input.capture("escape", true) end
-  local keys = on("key_down", function(k) if k == "escape" then cutscene.skip() end end)
+  raw_host("input_scene_capture", not s.live, s.skippable)
+  if s.skippable then s.keys = on("key_down", function(k) if k == "escape" then cutscene.skip() end end) end
   s.co = coroutine.create(function() body(scene_steps(s)) end)
-  local function finish()
-    off(keys)
-    if not s.live then input.capture({ "mouse_left", "mouse_right" }, false) end
-    if s.skippable then input.capture("escape", false) end
-    scene_run = nil
-    if opts.on_done then pcall(opts.on_done, s.skipped) end
-  end
-  s.ender = ui.every(50, function()
-    if coroutine.status(s.co) == "dead" or s.failed then
-      ui.cancel(s.ender)
-      if s.failed then raw_log("cutscene '" .. name .. "' failed: " .. tostring(s.failed)) end
-      finish()
-    end
-  end)
   scene_wake(s)
-  return true
+  return not s.failed
 end
-on("cutscene_scene", function(name, file, live, skippable) return cutscene.run_scene(name, { file = file, live = live, skippable = skippable }) end)
+function cutscene.run_scene(name, opts) return start_scene(name, opts, false) end
+on("cutscene_scene", function(name, file, live, skippable)
+  return start_scene(name, { file = file, live = live, skippable = skippable }, true)
+end)
+on("cutscene_cancel", function() if scene_run then scene_finish(scene_run, "reload") end end)
 
 -- actors and objects ---------------------------------------------------
 actor = {}
@@ -1276,11 +1394,11 @@ function object.follow(name, who, dx, dy, mode)
   dx, dy = dx or 0, dy or 0
   if math.type(dx) == nil or math.type(dy) == nil then error("object.follow: dx and dy must be numbers", 2) end
   if mode ~= nil and mode ~= true and mode ~= "keep" and mode ~= "snap" then error("object.follow: mode must be \"keep\" or \"snap\"", 2) end
-  if following[name] then off(following[name].id) end
-  if object_tweens[name] and object_tweens[name].moves then object_tweens[name] = nil end
   local sx, sy = object.pos(name)
   local ax, ay = actor.pos(who)
   if math.type(sx) == nil or math.type(ax) == nil then return false end
+  if following[name] then off(following[name].id) end
+  if object_tweens[name] and object_tweens[name].moves then object_tweens[name] = nil end
   local f = { who = who }
   local hx, hy
   if mode == "snap" then hx, hy = object.hotspot(name, who) end
@@ -1837,42 +1955,127 @@ function input.warp(x, y)
 end
 
 -- sounds and music ------------------------------------------------------------
--- Sounds are files from sfxdata (sfxdata.bnd), named by their path as in sfxdata.xml:
---   sound.play("sfx/applause.wav" [, volume 0..1, pan 0..1 (0.5 = middle)])
--- A file the level did not load is loaded on first use (it stays until the next level).
-sound = {}
+-- Sounds are files from sfxdata, named by their path as in sfxdata.xml.
+sound, music = {}, {}
 local function sound_path(v, what)
-  if type(v) ~= "string" or not v:lower():match("^[%w_%-%./]+%.[wmo][ap][v3g]$") or v:find("%.%.") then
-    error(what .. ": a sound file path such as \"sfx/applause.wav\" expected", 3)
+  local file = type(v) == "string" and v:lower()
+  local ext = file and file:match("^[%w_%-%./]+%.([%w]+)$")
+  if (ext ~= "wav" and ext ~= "mp3" and ext ~= "ogg") or file:find("..", 1, true) then
+    error(what .. ': a sound file path such as "sfx/applause.wav" expected', 3)
   end
-  return v:lower()
+  return file
+end
+-- While the level is being set up there may be a live World, but no GUI audio
+-- wrapper yet. Hold one-shot requests for this level only, never replay them in
+-- the next level. In an ordinary menu/tick the call keeps its immediate behavior.
+local pending_audio, audio_retry = {}, nil
+local function flush_audio()
+  if #pending_audio == 0 then
+    if audio_retry then ui.cancel(audio_retry) audio_retry = nil end
+    return
+  end
+  if raw_host("sound_ready") == false then return end
+  if audio_retry then ui.cancel(audio_retry) audio_retry = nil end
+  local batch = pending_audio
+  pending_audio = {}
+  for _, r in ipairs(batch) do if r.level == level then safe("deferred sound", r.run) end end
+end
+on("level_screen", flush_audio)
+local function defer_audio(fn, tag)
+  if not level or #pending_audio >= 64 then return false end
+  pending_audio[#pending_audio + 1] = {level = level, run = fn, tag = tag}
+  if not audio_retry then audio_retry = ui.every(30, flush_audio) end
+  return true
+end
+local function play_audio(op, file, ...)
+  local args = pack(...)
+  local function play() return raw_host(op, file, unpack(args, 1, args.n)) == true end
+  if level and raw_host("sound_ready") == false then return defer_audio(play, file) end
+  return play()
 end
 function sound.play(file, volume, pan)
   file = sound_path(file, "sound.play")
   volume, pan = volume or 1, pan or 0.5
   if math.type(volume) == nil or math.type(pan) == nil then error("sound.play: volume and pan must be numbers 0..1", 2) end
-  return raw_host("sound_play", file, math.max(0, math.min(1, volume)) + 0.0, math.max(0, math.min(1, pan)) + 0.0) == true
+  return play_audio("sound_play", file, math.max(0, math.min(1, volume)) + 0.0, math.max(0, math.min(1, pan)) + 0.0)
 end
-function sound.stop(file) return raw_host("sound_stop", sound_path(file, "sound.stop")) == true end
--- Plays once over the music (like the game's short jingles).
-function sound.jingle(file) return raw_host("sound_jingle", sound_path(file, "sound.jingle")) == true end
--- music.play("music/my_theme.mp3" [, fade ms]): on a level it replaces the game's music until
--- music.reset(); in menus it plays until the game picks its own music again.
-music = {}
+function sound.stop(file)
+  file = sound_path(file, "sound.stop")
+  local removed = false
+  for i = #pending_audio, 1, -1 do
+    if pending_audio[i].tag == file then table.remove(pending_audio, i) removed = true end
+  end
+  local stopped = raw_host("sound_stop", file) == true
+  return stopped or removed
+end
+function sound.jingle(file) return play_audio("sound_jingle", sound_path(file, "sound.jingle")) end
+
+local music_revision, music_selection = 0, nil
+local function set_world_music(file)
+  local this_level, revision = level, music_revision + 1
+  local key = file and "script:" .. file or "*"
+  local function apply()
+    if file and raw_host("sound_music_add", key, file) ~= true then return false end
+    return raw_host("world_music", key)
+  end
+  local function on_tick()
+    after(0, function()
+      if level == this_level and music_revision == revision and apply() ~= true then
+        raw_log("music: deferred world request could not be applied.")
+      end
+    end)
+  end
+  if file and raw_host("sound_ready") == false then
+    if not defer_audio(on_tick) then return false end
+  else
+    local result = apply()
+    if result == nil then on_tick()           -- requested from the interface, not a live World tick
+    elseif result ~= true then return false end
+  end
+  music_revision, music_selection = revision, file
+  return true
+end
+-- The level's native music dispatcher uses its stock fade (500 ms on Build 84).
+-- The optional fade is used only by the direct GUI music call outside a level.
 function music.play(file, fade)
   file = sound_path(file, "music.play")
   fade = fade or 500
-  if math.type(fade) == nil or fade < 0 then error("music.play: fade must be milliseconds >= 0", 2) end
+  if math.type(fade) == nil or fade < 0 or fade > 2147483647 or fade ~= fade then
+    error("music.play: fade must be milliseconds >= 0 and fit a native integer", 2)
+  end
+  if level then return set_world_music(file) end
   local key = "script:" .. file
   if raw_host("sound_music_add", key, file) ~= true then return false end
-  if level then return raw_host("world_music", key) == true end
   return raw_host("sound_music_play", key, math.floor(fade)) == true
 end
--- Silence now; on a level the game starts its music again by itself after a few ticks
--- unless a script's music.play holds the place.
-function music.stop() return raw_host("sound_music_stop") == true end
--- Back to the game's own music (level only).
-function music.reset() if not level then return false end return raw_host("world_music", "*") == true end
+-- Silence now; a running World still has the authority to post its own music.
+function music.stop()
+  music_revision = music_revision + 1
+  if level and raw_host("sound_ready") == false then
+    return defer_audio(function() raw_host("sound_music_stop") end)
+  end
+  return raw_host("sound_music_stop") == true
+end
+function music.reset() if not level then return false end return set_world_music(nil) end
+
+do_scene_music = function(s, file, fade)
+  local prior = music_selection
+  local own = s.music_revision == music_revision
+  if not music.play(file, fade) then return false end
+  if not own then s.prior_music = prior end
+  s.music_revision = music_revision
+  return true
+end
+restore_scene_music = function(s, outcome)
+  if outcome ~= "level_end" and level and s.music_revision == music_revision then
+    set_world_music(s.prior_music)                 -- only restore the override this scene still owns
+  end
+end
+local function reset_level_audio()
+  pending_audio = {}
+  if audio_retry then ui.cancel(audio_retry) audio_retry = nil end
+  music_revision, music_selection = music_revision + 1, nil
+end
 
 -- camera ------------------------------------------------------------------------
 -- Positions are level coordinates of the view's top-left corner (the view is 800x512).
@@ -2220,55 +2423,69 @@ end
 -- bubble.show needs one bubble to have been shown in the level before (the engine's command visitor is
 -- learnt from the game's own commands); it returns false until then.
 bubble = {}
-function bubble.show(actor, object, key)
-  if type(actor) ~= "string" or actor == "" or type(object) ~= "string" or object == "" or type(key) ~= "string" or key == "" then
-    error("bubble.show(actor, object, key): three names expected", 2)
-  end
-  return raw_host("bubble_show", actor, object, key) == true
+local via_of, shown, refresher = {}, {}, nil   -- actor -> holder; holder -> current bubble
+local function forget_bubble(owner)
+  local old = shown[owner]
+  if old and via_of[old.actor] == owner then via_of[old.actor] = nil end
+  if old and old.timer then ui.cancel(old.timer) end
+  shown[owner] = nil
 end
-function bubble.via(kind) raw_host("bubble_via", kind or -1) end   -- debug: which scene visitor (0/1) sends the bubble commands
-local via_of = {}                 -- actor -> the scene object that shows its bubble (see bubble.say, option via)
-local shown, refresher = {}, nil      -- actors with a bubble up; the game recalculates a node's screen offset only when the node moves, so it is refreshed every frame
+local function clear_bubbles()
+  if refresher then cancel(refresher) refresher = nil end
+  for owner in pairs(shown) do forget_bubble(owner) end
+end
 local function refresh_all()
   local any = false
-  for owner, at in pairs(shown) do
-    any = true
-    if type(at) == "string" then      -- shown through another scene object: put the bubble over the speaker on the screen
-      local sx, sy = camera.screen(at)
+  for owner, current in pairs(shown) do
+    if current.actor ~= owner then
+      any = true
+      local sx, sy = camera.screen(current.actor)
       local wx, wy = camera.screen("woody")
       if math.type(sx) and math.type(wx) then raw_host("bubble_place", owner, sx, sy, wx, wy) end
     end
   end
   if not any and refresher then cancel(refresher) refresher = nil end
 end
+function bubble.show(actor, object, key)
+  if type(actor) ~= "string" or actor == "" or type(object) ~= "string" or object == "" or type(key) ~= "string" or key == "" then
+    error("bubble.show(actor, object, key): three names expected", 2)
+  end
+  if raw_host("bubble_show", actor, object, key) ~= true then return false end
+  local previous = via_of[actor]
+  if previous and previous ~= actor then forget_bubble(previous) raw_host("bubble_hide", previous) end
+  forget_bubble(actor)
+  return true
+end
+function bubble.via(kind) raw_host("bubble_via", kind or -1) end   -- debug: which scene visitor (0/1) sends the bubble commands
 function bubble.hide(actor)
   if type(actor) ~= "string" or actor == "" then error("bubble.hide(actor): actor name expected", 2) end
   local owner = via_of[actor] or actor
-  via_of[actor] = nil
-  shown[owner] = nil
+  forget_bubble(owner)
   return raw_host("bubble_hide", owner) == true
 end
--- bubble.say(actor, text [, { time = ms, look = "cloud", via = "neighbor2" }]): look "cloud" = the cloud pictures (gui/ingame/cloud_*.tga),
--- assembled by the game like its own bubble; the game's own bubble with ANY text (no strings.xml needed),
--- drawn by the scene like the game's bubbles. time (ms) hides it again; without it the bubble stays until
--- bubble.hide or the game's next bubble over that actor. Returns false when the engine cannot show it.
-local say_serial = {}
+-- bubble.say(actor, text [, { time = ms, look = "cloud", via = "neighbor2" }]): look "cloud" = the cloud pictures (gui/ingame/cloud_*.tga).
+-- Without a time it remains until replaced or hidden. A timer belongs to the shown bubble, not to its actor or holder.
 function bubble.say(actor, text, options)
   if type(actor) ~= "string" or actor == "" then error("bubble.say(actor, text [, options]): actor name expected", 2) end
   text = tostring(text or "")
   if text == "" then return bubble.hide(actor) end
   local look = type(options) == "table" and options.look or nil
-  local via = type(options) == "table" and options.via or nil   -- the game draws bubbles only for some scene objects (Woody, "neighbor2"): show it through another one, moved over the actor each frame
-  local owner = via or actor
-  local ok = raw_host("bubble_say", owner, text, look) == true
-  if ok then via_of[actor] = via shown[owner] = via and actor or true if not refresher then refresher = every(1, refresh_all) end end
+  local via = type(options) == "table" and options.via or nil
   local time = type(options) == "table" and options.time or nil
-  if ok and time then
-    local serial = (say_serial[actor] or 0) + 1
-    say_serial[actor] = serial
-    ui.after(time, function() if say_serial[actor] == serial then bubble.hide(actor) end end)
+  local owner = via or actor
+  if raw_host("bubble_say", owner, text, look) ~= true then return false end
+  local previous = via_of[actor]
+  if previous and previous ~= owner then forget_bubble(previous) raw_host("bubble_hide", previous) end
+  forget_bubble(owner)
+  local current = { actor = actor }
+  via_of[actor], shown[owner] = owner, current
+  if owner ~= actor and not refresher then refresher = every(1, refresh_all) end
+  if time then
+    current.timer = ui.after(time, function()
+      if shown[owner] == current then bubble.hide(actor) end
+    end)
   end
-  return ok
+  return true
 end
 
 -- crop: show only part of a picture --------------------------------------------------
@@ -2497,7 +2714,8 @@ local function step_anim_watch()
       else
         if index < count - 1 then w.seen = true end
         if loop then anim_watch[name] = nil                    -- loops never end
-        elseif w.seen and count > 0 and index == count - 1 then
+        elseif count > 0 and index == count - 1 and
+            (w.seen or (count == 1 and ticks > w.since)) then
           anim_watch[name] = nil
           dispatch("anim_end", name, w.anim)
           if w.done then scoped(w.scope, "object.anim done", w.done, name, w.anim) end
@@ -2674,7 +2892,7 @@ local usage = {
   ["menu.splash_continue"] = 'menu.splash_continue()',
   ["menu.on"] = 'menu.on("mods", "yes", function(button) end [, "click"])',
   ["game.start_level"] = 'game.start_level("level_peep")', ["game.options"] = 'game.options()',
-  ["game.quit"] = 'game.quit()', ["game.ticks"] = 'game.ticks()',
+  ["game.quit"] = 'game.quit()', ["game.ticks"] = 'game.ticks()', ["game.logicfps"] = 'game.logicfps(24)  -- game.logicfps() = the current rate',
   ["ui.after"] = 'ui.after(500, function() end)', ["ui.every"] = 'ui.every(1000, function() end)',
   ["ui.cancel"] = 'ui.cancel(id)', ["ui.time"] = 'ui.time()',
   ["cursor.define"] = 'cursor.define("ghost", "cursor/ghost.tga", 16, 16)',
@@ -2714,6 +2932,8 @@ end
 
 -- host entry points ----------------------------------------------------
 local function clear_level()
+  if scene_run then scene_finish(scene_run, "level_end") end
+  reset_level_audio()
   for k in pairs(state) do state[k] = nil end
   for _, list in pairs(handlers) do
     for i = #list, 1, -1 do
@@ -2728,6 +2948,9 @@ local function clear_level()
   local turned_objects = false
   for key in pairs(xf_state) do if key:sub(1, 7) == "object\0" then xf_state[key] = nil turned_objects = true end end
   if turned_objects then raw_host("effect_clear", "") end
+  for page, fade in pairs(fades) do if fade.scope == "level" then fades[page] = nil end end
+  for name, follow in pairs(following) do cancel(follow.id) following[name] = nil end
+  clear_bubbles()
   for name in pairs(object_tweens) do object_tweens[name] = nil end      -- objects belong to the level that ends
   for name in pairs(anim_watch) do anim_watch[name] = nil end
   if cam.follow or cam.tween or cam.used then                -- the next level's camera is the game's
@@ -2740,10 +2963,16 @@ local function clear_level()
   end
 end
 local host = {}
+local last_store_frame = 0
 -- Every frame on a menu or level screen; now = interface milliseconds.
 function host.frame(now)
   if math.type(now) == nil or now < ui_now then return end
   ui_now = now
+  -- World ticks stop on pause or return to the menu. Retry a dirty profile there too.
+  if now - last_store_frame >= 25000 then
+    last_store_frame = now
+    if dirty then flush() end
+  end
   local due
   for id, t in pairs(ui_timers) do if t.at <= ui_now then due = due or {} due[#due + 1] = id end end
   if due then
@@ -2801,12 +3030,14 @@ function host.tick()
   end
   local wake
   for co, st in pairs(threads) do
-    if st.wake and st.wake <= ticks then wake = wake or {} wake[#wake + 1] = st end
+    if st.wake and st.wake <= ticks then wake = wake or {} wake[#wake + 1] = { co = co, id = st.id, epoch = st.epoch } end
   end
   if wake then
     table.sort(wake, function(a, b) return a.id < b.id end)
     for i = 1, #wake do
-      if threads[wake[i].co] then resume(wake[i].co) end
+      local entry = wake[i]
+      local st = threads[entry.co]
+      if st and st.epoch == entry.epoch then resume(entry.co) end
     end
   end
   step_object_tweens()

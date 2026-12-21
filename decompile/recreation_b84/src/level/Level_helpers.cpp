@@ -16,9 +16,9 @@ void FUN_0047f1f0(int *param_1)
   return;
 }
 
-// ===== 0x47f240  FUN_0047f240  (134 байт)
+// ===== 0x47f240  ProgressBarJob::init  (134 байт)  [high: Level_helpers.cpp:19. Цепочка 0x47f660 → 0x47f2f0; длительность +0xc, счётчик +0x10, ссылка на цель +0x14.]
 undefined4 * __thiscall
-FUN_0047f240(void *this,undefined4 *param_1,undefined4 param_2,undefined1 param_3)
+ProgressBarJob::init(void *this,undefined4 *param_1,undefined4 param_2,undefined1 param_3)
 
 {
   
@@ -54,9 +54,9 @@ void __fastcall FUN_0047f2e0(int param_1)
   return;
 }
 
-// ===== 0x47f2f0  FUN_0047f2f0  (146 байт)
+// ===== 0x47f2f0  ProgressBarJob::allocRef  (146 байт)  [high: Level_helpers.cpp:57. Фабрика 0x47f660 вызывает этот аллокатор: 0x1c байт, 0x47f240, таблица 0x4e5c3c.]
 undefined4 * __thiscall
-FUN_0047f2f0(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *param_3)
+ProgressBarJob::allocRef(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *param_3)
 
 {
   undefined4 *this_00;
@@ -65,7 +65,7 @@ FUN_0047f2f0(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *para
   this_00 = operator_new(0x1c);
   puVar1 = (undefined4 *)0x0;
   if (this_00 != (undefined4 *)0x0) {
-    FUN_0047f240(this_00,(undefined4 *)*param_1,*param_2,*param_3);
+    ProgressBarJob::init(this_00,(undefined4 *)*param_1,*param_2,*param_3);
     *this_00 = &PTR_FUN_004e5c3c;
     this_00[6] = 0;
     puVar1 = this_00;
@@ -77,8 +77,8 @@ FUN_0047f2f0(void *this,undefined4 *param_1,undefined4 *param_2,undefined1 *para
   return this;
 }
 
-// ===== 0x47f390  FUN_0047f390  (278 байт)
-undefined4 * __thiscall FUN_0047f390(void *this,undefined4 param_1,void *param_2)
+// ===== 0x47f390  ProgressBarJob::postCompletion  (278 байт)  [high: Level_helpers.cpp:80. Шлёт сообщение 0x4e5c30 с целью из +0x14 и фиксированным значением 100; тот же формат в 0x47f4b0.]
+undefined4 * __thiscall ProgressBarJob::postCompletion(void *this,undefined4 param_1,void *param_2)
 
 {
   int *piVar1;
@@ -134,8 +134,8 @@ undefined4 * __thiscall FUN_0047f390(void *this,undefined4 param_1,void *param_2
   return unaff_retaddr;
 }
 
-// ===== 0x47f4b0  FUN_0047f4b0  (428 байт)
-uint __thiscall FUN_0047f4b0(void *this,void *param_1)
+// ===== 0x47f4b0  ProgressBarJob::run  (428 байт)  [high: Level_helpers.cpp:137. Для STR_progressbar вычисляет точку через 0x445aa0 и процент из счётчика +0x10 и длительности +0xc.]
+uint __thiscall ProgressBarJob::run(void *this,void *param_1)
 
 {
   int iVar1;
@@ -159,7 +159,7 @@ uint __thiscall FUN_0047f4b0(void *this,void *param_1)
   uStack_28 = (int *)(uint)(uint3)uStack_28;
   uStack_3 = 0;
   piVar3 = FUN_00418130(param_1,(int *)&local_20);
-  FUN_00448bf0((void *)*piVar3,&local_24,puVar6);
+  Level::findGLObject((void *)*piVar3,&local_24,puVar6);
   _local_4 = CONCAT31(uStack_3,6);
   if (local_20 != (int *)0x0) {
     (**(code **)(*local_20 + 4))();
@@ -200,7 +200,7 @@ uint __thiscall FUN_0047f4b0(void *this,void *param_1)
   }
   else {
     local_1c = (int *)&stack0xffffffc4;
-    piVar4 = (int *)FUN_00445aa0(local_24,(int *)&puStack_14,STR_progressbar);
+    piVar4 = (int *)GLObject::getHotspotPosition(local_24,(int *)&puStack_14,STR_progressbar);
     piVar3[2] = *piVar4;
     piVar3[3] = piVar4[1];
     if (*(int *)((int)this + 0xc) != 0) {
@@ -226,15 +226,15 @@ LAB_0047f5ed:
   return CONCAT31((int3)((uint)uVar5 >> 8),(char)((uint)unaff_EBX >> 0x18));
 }
 
-// ===== 0x47f660  FUN_0047f660  (130 байт)
-int * __cdecl FUN_0047f660(int *param_1)
+// ===== 0x47f660  makeProgressBarJob  (130 байт)  [high: Level_helpers.cpp:229. 0x4772f0 создаёт задачу при установленном +0x25 и наличии цели, передаёт три параметра в 0x47f2f0.]
+int * __cdecl makeProgressBarJob(int *param_1)
 
 {
   undefined4 *puVar1;
   int *piVar2;
   int *local_10;
   
-  piVar2 = FUN_0047f2f0(&local_10,(undefined4 *)&stack0x00000008,(undefined4 *)&stack0x0000000c,
+  piVar2 = ProgressBarJob::allocRef(&local_10,(undefined4 *)&stack0x00000008,(undefined4 *)&stack0x0000000c,
                         &stack0x00000010);
   puVar1 = (undefined4 *)*piVar2;
   local_4._0_1_ = 2;
@@ -288,14 +288,14 @@ void * __cdecl operator_new(uint param_1)
     if (pvVar2 != (void *)0x0) break;
     iVar1 = __callnewh(param_1);
     if (iVar1 == 0) {
-      FUN_0047f828();
+      throwBadAllocation();
     }
   }
   return pvVar2;
 }
 
-// ===== 0x47f764  FUN_0047f764  (63 байт)
-void FUN_0047f764(void)
+// ===== 0x47f764  throwInvalidStringPosition  (63 байт)  [high: Level_helpers.cpp:297. Диагностика invalid string position и безвозвратный вызов __CxxThrowException_8.]
+void throwInvalidStringPosition(void)
 
 {
   int unaff_EBP;
@@ -309,8 +309,8 @@ void FUN_0047f764(void)
   __CxxThrowException_8(unaff_EBP + -0x50,&DAT_4f7f10);
 }
 
-// ===== 0x47f7a4  FUN_0047f7a4  (63 байт)
-void FUN_0047f7a4(void)
+// ===== 0x47f7a4  throwStringTooLong  (63 байт)  [high: Level_helpers.cpp:312. Диагностика string too long и безвозвратный вызов __CxxThrowException_8.]
+void throwStringTooLong(void)
 
 {
   int unaff_EBP;
@@ -336,7 +336,7 @@ void * __cdecl operator_new(uint param_1)
     if (pvVar2 != (void *)0x0) break;
     iVar1 = __callnewh(param_1);
     if (iVar1 == 0) {
-      FUN_0047f828();
+      throwBadAllocation();
     }
   }
   return pvVar2;
@@ -362,10 +362,10 @@ exception * __thiscall FUN_0047f7f4(void *this,byte param_1)
   return this;
 }
 
-// ===== 0x47f828  FUN_0047f828  (96 байт)
+// ===== 0x47f828  throwBadAllocation  (96 байт)  [high: Level_helpers.cpp:365. Ветка отказа operator_new 0x47f740; bad allocation и безвозвратный __CxxThrowException_8.]
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
-void FUN_0047f828(void)
+void throwBadAllocation(void)
 
 {
   undefined **local_14 [3];

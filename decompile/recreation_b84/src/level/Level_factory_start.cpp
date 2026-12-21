@@ -4,8 +4,8 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x43ab40  FUN_0043ab40  (1001 байт)
-void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
+// ===== 0x43ab40  World::placeObjectInRoom  (1001 байт)  [high: Level_factory_start.cpp:7. Позиция 0x4e0974, начальная анимация ms и 0x439fe0. SwitchObjectsJobCallback передаёт имя замены и прежнюю комнату; ScriptActors.h:129–136.]
+void __thiscall World::placeObjectInRoom(void *this,undefined4 *param_1,undefined4 *param_2)
 
 {
   int *piVar1;
@@ -34,7 +34,7 @@ void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
   puStack_c = ExceptionList;
   local_28 = (int *)&stack0xffffffbc;
   local_2c = this;
-  FUN_00448bf0(*(void **)((int)this + 4),&local_30,param_1);
+  Level::findGLObject(*(void **)((int)this + 4),&local_30,param_1);
   local_4._0_1_ = 2;
   if (local_30 != (int *)0x0) {
     local_28 = operator_new(0xc);
@@ -97,7 +97,7 @@ void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
       (**(code **)(*(int *)piVar1[1] + 4))();
     }
     piVar1[1] = (int)unaff_retaddr;
-    piVar2 = (int *)FUN_00444690(unaff_EBX,(undefined4 *)auStack_18);
+    piVar2 = (int *)GLObject::getPosition(unaff_EBX,(undefined4 *)auStack_18);
     piVar1[2] = *piVar2;
     piVar1[3] = piVar2[1];
     piVar1[4] = (int)param_2;
@@ -130,7 +130,7 @@ void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
       (**(code **)(*(int *)piVar2[1] + 4))();
     }
     piVar2[1] = (int)unaff_retaddr;
-    piVar3 = (int *)FUN_00444690(unaff_EBP,&uStack_1c);
+    piVar3 = (int *)GLObject::getPosition(unaff_EBP,&uStack_1c);
     piVar2[2] = *piVar3;
     piVar2[3] = piVar3[1];
     (**(code **)(**(int **)((int)unaff_EBX + 8) + 8))();
@@ -193,7 +193,7 @@ void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
     piVar5[3] = 0;
     piVar4 = piVar5;
     (**(code **)(**(int **)(unaff_ESI + 8) + 8))();
-    FUN_004450a0(this_00,STR_ms);
+    GLObject::setAnimationName(this_00,STR_ms);
     LevelFactory::createLevel(unaff_EDI,puStack_10,puStack_c,(undefined4 *)0x1,piVar4);
     auStack_18[0] = 0xe;
     (**(code **)(*piVar5 + 4))();
@@ -216,8 +216,8 @@ void __thiscall FUN_0043ab40(void *this,undefined4 *param_1,undefined4 *param_2)
   return;
 }
 
-// ===== 0x43af30  FUN_0043af30  (1272 байт)
-int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
+// ===== 0x43af30  World::tick  (1272 байт)  [high: Level_factory_start.cpp:219. Читает лог либо обрабатывает сообщения; при кадре 0 звучит levelstart. Увеличивает +0x54 и при +0x88 вызывает 0x472390, 0x439cd0, 0x438a80.]
+int * __thiscall World::tick(void *this,undefined4 param_1,int *param_2)
 
 {
   undefined4 *puVar1;
@@ -310,7 +310,7 @@ int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
   uVar2 = (undefined1)local_4;
   local_4._0_1_ = 9;
   if (*(int *)((int)this + 0x28) != 0) {
-    piVar4 = FUN_00437160(&piStack_24,(undefined4 *)((int)this + 0x28));
+    piVar4 = makeGameLogicLogWriter(&piStack_24,(undefined4 *)((int)this + 0x28));
     local_4._0_1_ = 10;
     if ((undefined4 *)*piVar4 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar4)();
@@ -369,7 +369,7 @@ int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
   if (*(int *)((int)this + 0x54) == 0) {
     (**(code **)(*(int *)this + 0x28))();
     piStack_10 = (int *)&stack0xffffffc4;
-    FUN_00438690(this,STR_music_jingle_levelstart_mp3);
+    World::postMusicCue(this,STR_music_jingle_levelstart_mp3);
     piVar4 = operator_new(8);
     if (piVar4 == (int *)0x0) {
       piVar4 = (int *)0x0;
@@ -401,8 +401,8 @@ int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
   if (*(char *)((int)this + 0x88) != '\0') {
     piStack_10 = (int *)&stack0xffffffc4;
     FUN_00472390(*(void **)((int)this + 0x10),this);
-    FUN_00439cd0(this);
-    FUN_00438a80(this);
+    World::update(this);
+    World::tickTimers(this);
     if (*(int *)((int)this + 0x48) != 0) {
       piVar4 = operator_new(0x10);
       if (piVar4 == (int *)0x0) {
@@ -438,7 +438,7 @@ int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
       (**(code **)(*piVar4 + 4))();
     }
   }
-  FUN_00438280((int)this);
+  World::postMusicStateIfDue((int)this);
   piStack_10 = (int *)&stack0xffffffc4;
   (**(code **)(**(int **)((int)this + 8) + 0x18))();
   (**(code **)(**(int **)((int)this + 8) + 0x1c))();
@@ -461,8 +461,8 @@ int * __thiscall FUN_0043af30(void *this,undefined4 param_1,int *param_2)
   return unaff_retaddr;
 }
 
-// ===== 0x43b430  FUN_0043b430  (109 байт)
-undefined4 * __fastcall FUN_0043b430(undefined4 *param_1)
+// ===== 0x43b430  makeReplayLog  (109 байт)  [high: Level_factory_start.cpp:464. Создаёт 0x24 байта с vtable 0x4e0ad0. Через 0x43b4d0 попадает в World+0x38, источник кадров 0x44cde0 и метаданных 0x43bd30.]
+undefined4 * __fastcall makeReplayLog(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -502,8 +502,8 @@ void __fastcall FUN_0043b4a0(void *param_1)
   return;
 }
 
-// ===== 0x43b4d0  FUN_0043b4d0  (249 байт)
-void __fastcall FUN_0043b4d0(int param_1)
+// ===== 0x43b4d0  World::loadReplayLog  (249 байт)  [medium: Level_factory_start.cpp:505. Создаёт +0x38, 0x418230 и 0x417e60 связывают XML-ввод; 0x43bd30 забирает ключ и seed, tick читает кадры.]
+void __fastcall World::loadReplayLog(int param_1)
 
 {
   int *piVar1;
@@ -514,7 +514,7 @@ void __fastcall FUN_0043b4d0(int param_1)
   int *piStack_14;
   int *local_10;
   
-  piVar1 = FUN_0043b430(&local_10);
+  piVar1 = makeReplayLog(&local_10);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
   }
@@ -542,8 +542,8 @@ void __fastcall FUN_0043b4d0(int param_1)
   return;
 }
 
-// ===== 0x43b5d0  FUN_0043b5d0  (117 байт)
-undefined4 * __fastcall FUN_0043b5d0(undefined4 *param_1)
+// ===== 0x43b5d0  makeScriptQueue  (117 байт)  [high: Level_factory_start.cpp:545. Выделяет 0x2c, вызывает 0x439e80; 0x43b9b0 кладёт результат в +0x10 для обработки в 0x472390.]
+undefined4 * __fastcall makeScriptQueue(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -553,7 +553,7 @@ undefined4 * __fastcall FUN_0043b5d0(undefined4 *param_1)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_00439e80(puVar1);
+    ScriptQueue::initLists(puVar1);
     *puVar1 = &PTR_FUN_004e0ca8;
     puVar1[10] = 0;
   }
@@ -564,8 +564,8 @@ undefined4 * __fastcall FUN_0043b5d0(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x43b650  FUN_0043b650  (37 байт)
-void __fastcall FUN_0043b650(void *param_1)
+// ===== 0x43b650  ScriptQueue::release  (37 байт)  [medium: Level_factory_start.cpp:567. Декремент +0x28 до нуля вызывает деструктор списков 0x439f00 через thunk и освобождение; размер объекта подтверждён 0x43b5d0.]
+void __fastcall ScriptQueue::release(void *param_1)
 
 {
   *(int *)((int)param_1 + 0x28) = *(int *)((int)param_1 + 0x28) + -1;
@@ -652,8 +652,8 @@ void __fastcall FUN_0043b6c0(void *param_1)
   return;
 }
 
-// ===== 0x43b6f0  FUN_0043b6f0  (246 байт)
-undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
+// ===== 0x43b6f0  Level::initRegistries  (246 байт)  [high: Level_factory_start.cpp:655. Четыре дерева с головами +8/+0x14/+0x20/+0x2c и нулевыми размерами. 0x43b8f0 помещает их в объект уровня.]
+undefined4 * __fastcall Level::initRegistries(undefined4 *param_1)
 
 {
   int iVar1;
@@ -661,7 +661,7 @@ undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
   
   *param_1 = &PTR_LAB_004e6e78;
   *(undefined1 *)(param_1 + 1) = local_11;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   param_1[2] = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(undefined4 *)(param_1[2] + 4) = param_1[2];
@@ -669,7 +669,7 @@ undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
   *(undefined4 *)(param_1[2] + 8) = param_1[2];
   param_1[3] = 0;
   *(undefined1 *)(param_1 + 4) = local_11;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   param_1[5] = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(undefined4 *)(param_1[5] + 4) = param_1[5];
@@ -678,7 +678,7 @@ undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
   param_1[6] = 0;
   local_4._0_1_ = 1;
   *(undefined1 *)(param_1 + 7) = local_11;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   param_1[8] = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(undefined4 *)(param_1[8] + 4) = param_1[8];
@@ -686,7 +686,7 @@ undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
   *(undefined4 *)(param_1[8] + 8) = param_1[8];
   param_1[9] = 0;
   *(undefined1 *)(param_1 + 10) = local_11;
-  iVar1 = FUN_00437090();
+  iVar1 = TreeNode::allocate24();
   param_1[0xb] = iVar1;
   *(undefined1 *)(iVar1 + 0x15) = 1;
   *(undefined4 *)(param_1[0xb] + 4) = param_1[0xb];
@@ -696,8 +696,8 @@ undefined4 * __fastcall FUN_0043b6f0(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x43b7f0  FUN_0043b7f0  (238 байт)
-void __fastcall FUN_0043b7f0(int param_1)
+// ===== 0x43b7f0  Level::destroyRegistries  (238 байт)  [high: Level_factory_start.cpp:699. Уничтожает четыре дерева из 0x43b6f0 в обратном порядке, освобождает головы и сбрасывает размеры; вызывается через 0x43b970.]
+void __fastcall Level::destroyRegistries(int param_1)
 
 {
   undefined4 local_10;
@@ -726,16 +726,16 @@ void __fastcall FUN_0043b7f0(int param_1)
   return;
 }
 
-// ===== 0x43b8e0  FUN_0043b8e0  (11 байт)
-void __fastcall FUN_0043b8e0(int param_1)
+// ===== 0x43b8e0  Level::addRef  (11 байт)  [medium: Level_factory_start.cpp:729. Инкремент счётчика +0x34; парный декремент в 0x43b970, инициализация нулём в 0x43b8f0.]
+void __fastcall Level::addRef(int param_1)
 
 {
   *(int *)(param_1 + 0x34) = *(int *)(param_1 + 0x34) + 1;
   return;
 }
 
-// ===== 0x43b8f0  FUN_0043b8f0  (117 байт)
-undefined4 * __fastcall FUN_0043b8f0(undefined4 *param_1)
+// ===== 0x43b8f0  makeLevel  (117 байт)  [high: Level_factory_start.cpp:737. Выделяет 0x38, инициализирует четыре дерева, vtable 0x4e0cb0; результат 0x43b9b0 кладёт в World+4 для поиска объектов и комнат.]
+undefined4 * __fastcall makeLevel(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -745,7 +745,7 @@ undefined4 * __fastcall FUN_0043b8f0(undefined4 *param_1)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_0043b6f0(puVar1);
+    Level::initRegistries(puVar1);
     *puVar1 = &PTR_FUN_004e0cb0;
     puVar1[0xd] = 0;
   }
@@ -756,8 +756,8 @@ undefined4 * __fastcall FUN_0043b8f0(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x43b970  FUN_0043b970  (37 байт)
-void __fastcall FUN_0043b970(void *param_1)
+// ===== 0x43b970  Level::release  (37 байт)  [medium: Level_factory_start.cpp:759. Декремент +0x34, при нуле вызов 0x43b7f0 через thunk и освобождение; 0x43b8f0 создаёт ссылку.]
+void __fastcall Level::release(void *param_1)
 
 {
   *(int *)((int)param_1 + 0x34) = *(int *)((int)param_1 + 0x34) + -1;
@@ -802,8 +802,8 @@ void __fastcall thunk_FUN_0043b7f0(int param_1)
   return;
 }
 
-// ===== 0x43b9b0  FUN_0043b9b0  (467 байт)
-void __thiscall FUN_0043b9b0(void *this,undefined4 *param_1)
+// ===== 0x43b9b0  World::initCommon  (467 байт)  [high: Level_factory_start.cpp:805. Оба конструктора создают здесь уровень, две очереди сообщений и очередь скриптов; сбрасываются режим, прогресс и часы, +0x84 = 120.]
+void __thiscall World::initCommon(void *this,undefined4 *param_1)
 
 {
   int *piVar1;
@@ -812,7 +812,7 @@ void __thiscall FUN_0043b9b0(void *this,undefined4 *param_1)
   *(undefined1 *)((int)this + 0x8b) = 1;
   *(undefined1 *)((int)this + 0x4c) = 0;
   local_10 = this;
-  piVar1 = FUN_0043b8f0(&local_10);
+  piVar1 = makeLevel(&local_10);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
   }
@@ -845,7 +845,7 @@ void __thiscall FUN_0043b9b0(void *this,undefined4 *param_1)
   if (local_10 != (int *)0x0) {
     (**(code **)(*local_10 + 4))();
   }
-  piVar1 = FUN_0043b5d0(&local_10);
+  piVar1 = makeScriptQueue(&local_10);
   if ((undefined4 *)*piVar1 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar1)();
   }
@@ -893,11 +893,11 @@ void __thiscall FUN_0043b9b0(void *this,undefined4 *param_1)
   return;
 }
 
-// ===== 0x43bb90  FUN_0043bb90  (406 байт)
+// ===== 0x43bb90  World::constructFromLevel  (406 байт)  [high: Level_factory_start.cpp:896. vtable 0x4e0a78, ключ из аргумента в +0x68, 0x4357b0, 0x4360f0 и GetTickCount для seed в отличие от 0x43bd30.]
 /* WARNING: Removing unreachable block (ram,0x0043bcd4) */
 
 undefined4 * __thiscall
-FUN_0043bb90(void *this,undefined4 *param_1,undefined4 *param_2,int *param_3,undefined4 param_4,
+World::constructFromLevel(void *this,undefined4 *param_1,undefined4 *param_2,int *param_3,undefined4 param_4,
             undefined4 *param_5)
 
 {
@@ -943,7 +943,7 @@ FUN_0043bb90(void *this,undefined4 *param_1,undefined4 *param_2,int *param_3,und
     (**(code **)(**(int **)((int)this + 0x1c) + 4))();
   }
   *(undefined4 **)((int)this + 0x1c) = param_5;
-  FUN_0043b9b0(this,param_3);
+  World::initCommon(this,param_3);
   if (param_2 != (undefined4 *)0x0) {
     (**(code **)*param_2)();
   }
@@ -960,18 +960,18 @@ FUN_0043bb90(void *this,undefined4 *param_1,undefined4 *param_2,int *param_3,und
   }
   puStack_10 = &stack0xffffffd4;
   FUN_004357b0(this,uVar1);
-  FUN_004360f0((int)this);
+  World::loadTricksXml((int)this);
   puVar3 = (undefined1 *)GetTickCount();
   (*(code *)**(undefined4 **)((int)this + 0x8c))();
   if (param_3 != (int *)0x0) {
-    FUN_00437270(this,param_3,puVar3);
+    World::beginLogicLog(this,param_3,puVar3);
   }
   return this;
 }
 
-// ===== 0x43bd30  FUN_0043bd30  (457 байт)
+// ===== 0x43bd30  World::constructFromReplay  (457 байт)  [high: Level_factory_start.cpp:972. После 0x43b4d0 читает ключ +0x18 и seed +0x1c из +0x38. Тот же 0x4360f0, что в обычном конструкторе.]
 undefined4 * __thiscall
-FUN_0043bd30(void *this,undefined4 *param_1,undefined4 param_2,int *param_3,undefined4 param_4,
+World::constructFromReplay(void *this,undefined4 *param_1,undefined4 param_2,int *param_3,undefined4 param_4,
             undefined4 *param_5)
 
 {
@@ -1024,10 +1024,10 @@ FUN_0043bd30(void *this,undefined4 *param_1,undefined4 param_2,int *param_3,unde
   }
   puStack_10 = &stack0xffffffd0;
   *(undefined4 **)((int)this + 0x1c) = param_5;
-  FUN_0043b9b0(this,param_3);
+  World::initCommon(this,param_3);
   puStack_10 = &stack0xffffffd0;
-  FUN_0043b4d0((int)this);
-  piVar3 = FUN_004360c0(*(void **)((int)this + 0x38),(int *)&piStack_1c);
+  World::loadReplayLog((int)this);
+  piVar3 = RefField::copyAt18(*(void **)((int)this + 0x38),(int *)&piStack_1c);
   _local_4 = CONCAT31(uStack_3,0x17);
   if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
     (*(code *)**(undefined4 **)*piVar3)();
@@ -1053,30 +1053,30 @@ FUN_0043bd30(void *this,undefined4 *param_1,undefined4 param_2,int *param_3,unde
   if (((extraout_EDX & 1) != 0) && (local_18 != (int *)0x0)) {
     (**(code **)(*local_18 + 4))();
   }
-  FUN_004360f0((int)this);
+  World::loadTricksXml((int)this);
   (*(code *)**(undefined4 **)((int)this + 0x8c))();
   if (param_3 != (int *)0x0) {
     local_14 = &stack0xffffffc8;
-    FUN_00437270(this,param_3,puVar1);
+    World::beginLogicLog(this,param_3,puVar1);
   }
   return this;
 }
 
-// ===== 0x43bf00  FUN_0043bf00  (109 байт)
+// ===== 0x43bf00  RefWorld::constructFromLevel  (109 байт)  [high: Level_factory_start.cpp:1065. Обёртка 0x43bb90: vtable 0x4e0cb8, refcount +0x98 = 0. Выделение 0x9c в 0x43c040.]
 undefined4 * __thiscall
-FUN_0043bf00(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
+RefWorld::constructFromLevel(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
             undefined4 *param_4,undefined4 *param_5)
 
 {
-  FUN_0043bb90(this,(undefined4 *)*param_1,(undefined4 *)*param_2,(int *)*param_3,*param_4,
+  World::constructFromLevel(this,(undefined4 *)*param_1,(undefined4 *)*param_2,(int *)*param_3,*param_4,
                (undefined4 *)*param_5);
   *(undefined ***)this = &PTR_LAB_004e0cb8;
   *(undefined4 *)((int)this + 0x98) = 0;
   return this;
 }
 
-// ===== 0x43bf90  FUN_0043bf90  (46 байт)
-void __fastcall FUN_0043bf90(undefined4 *param_1)
+// ===== 0x43bf90  RefWorld::release  (46 байт)  [high: Level_factory_start.cpp:1078. Декремент +0x98, при нуле thunk 0x439600 и освобождение; соответствует обеим обёрткам 0x43bf00 и 0x43bfd0.]
+void __fastcall RefWorld::release(undefined4 *param_1)
 
 {
   param_1[0x26] = param_1[0x26] + -1;
@@ -1194,13 +1194,13 @@ void __fastcall thunk_FUN_00439600(undefined4 *param_1)
   return;
 }
 
-// ===== 0x43bfd0  FUN_0043bfd0  (109 байт)
+// ===== 0x43bfd0  RefWorld::constructFromReplay  (109 байт)  [high: Level_factory_start.cpp:1197. Обёртка 0x43bd30: vtable 0x4e0cb8, refcount +0x98 = 0. Выделение 0x9c в 0x43c0d0.]
 undefined4 * __thiscall
-FUN_0043bfd0(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
+RefWorld::constructFromReplay(void *this,undefined4 *param_1,undefined4 *param_2,undefined4 *param_3,
             undefined4 *param_4,undefined4 *param_5)
 
 {
-  FUN_0043bd30(this,(undefined4 *)*param_1,*param_2,(int *)*param_3,*param_4,(undefined4 *)*param_5)
+  World::constructFromReplay(this,(undefined4 *)*param_1,*param_2,(int *)*param_3,*param_4,(undefined4 *)*param_5)
   ;
   *(undefined ***)this = &PTR_LAB_004e0cb8;
   *(undefined4 *)((int)this + 0x98) = 0;

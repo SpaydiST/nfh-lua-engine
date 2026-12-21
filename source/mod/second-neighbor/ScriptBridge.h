@@ -4,9 +4,11 @@
 // cheap no-op, so the native tests and script-less installs are unaffected.
 namespace ScriptBridge {
 using LevelStart=void(__cdecl*)(void*,const wchar_t*);
+using LevelEnd=void(__cdecl*)();
 using Clock=void(__cdecl*)(void*,unsigned);
 using Emit=int(__cdecl*)(const char*,const wchar_t*,const wchar_t*,double);
 static LevelStart levelStart;
+static LevelEnd levelEnd;
 static Clock clockTick;
 static Emit emitEvent;
 using Emit3=int(__cdecl*)(const char*,const wchar_t*,const wchar_t*,const wchar_t*,double);
@@ -40,6 +42,7 @@ static bool ready() {
     auto emit=reinterpret_cast<Emit>(GetProcAddress(module,"ScriptEngineEmit"));
     if(version&&start&&update&&emit) {
         levelStart=start;clockTick=update;emitEvent=emit;
+        levelEnd=reinterpret_cast<LevelEnd>(GetProcAddress(module,"ScriptEngineLevelEnd"));
         emitEvent3=reinterpret_cast<Emit3>(GetProcAddress(module,"ScriptEngineEmit3"));
         scriptActions=reinterpret_cast<Actions>(GetProcAddress(module,"ScriptEngineActions"));
         scriptSprites=reinterpret_cast<Actions>(GetProcAddress(module,"ScriptEngineSprites"));
@@ -77,13 +80,15 @@ static bool freshRun(void* world,void* level,const std::wstring& name,const std:
     seenSetups.push_back(key);
     return fresh;
 }
-static bool setup(void* world,void* level,void* levelName,void* actorName,bool enabled,unsigned clock) {
+// Detection is separate from dispatch: tear down the old Lua level, reset
+// native run state, and initialize the first placement before publishing.
+static bool setup(void* world,void* level,void* levelName,void* actorName,bool enabled,unsigned clock,std::wstring& freshName) {
     if(!ready())return false;
     try {
-        const auto name=text(levelName);
-        const bool fresh=freshRun(world,level,name,text(actorName),enabled,clock);
-        if(fresh)levelStart(world,name.c_str());
-        return fresh;
+        auto name=text(levelName);
+        if(!freshRun(world,level,name,text(actorName),enabled,clock))return false;
+        freshName.swap(name);
+        return true;
     } catch(const std::bad_alloc&) { return false; }
 }
 static void actorSetup(void* actorName,void* roomName,bool enabled) {

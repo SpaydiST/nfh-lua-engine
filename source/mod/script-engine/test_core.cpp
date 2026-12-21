@@ -8,7 +8,7 @@
 #include <map>
 using namespace ScriptCore;
 static int total=0,bad=0;
-static void check(bool ok,const char* label) { ++total; if(!ok) { ++bad; std::cout<<"FAIL "<<label<<"\n"; } }
+static void check(bool ok,const char* label) { ++total; if(!ok) { ++bad; std::cout<<"FAIL "<<label<<"\n"; } else if (total % 25 == 0) std::cout<<"CHECK "<<total<<": "<<label<<"\n"; }
 struct Fixture {
     std::map<std::string,std::string> files;
     std::vector<std::string> log;
@@ -20,7 +20,7 @@ struct Fixture {
         h.read=[this](const std::string& path,std::string& out) { auto it=files.find(path); if(it==files.end())return false; out=it->second; return true; };
         h.log=[this](const std::string& text) { log.push_back(text); };
         h.loadStore=[this](std::string& out) { if(!hasSaved)return false; out=saved; return true; };
-        h.saveStore=[this](const std::string& text) { saved=text;hasSaved=true; };
+        h.saveStore=[this](const std::string& text) { saved=text;hasSaved=true;return true; };
         h.command=[this](const std::string& name,const std::vector<Value>& args) {
             std::string line=name;
             for(const auto& a:args)line+=a.type==Value::Text?" "+a.text:a.type==Value::Number?" #"+std::to_string(static_cast<int>(a.number)):a.type==Value::Bool?(a.flag?" true":" false"):" nil";
@@ -34,6 +34,104 @@ struct Fixture {
     size_t sent(const std::string& line) const { size_t n=0;for(const auto& c:commands)if(c==line)++n; return n; }
 };
 int main() {
+    std::cout<<std::unitbuf<<"Running ScriptCore regression suite\n";
+    { // Nested deliveries must not resume a coroutine's *new* wait using a stale snapshot.
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(
+            run(function() wait_event("ring"); emit("ring", "inner") end)
+            run(function()
+                wait_event("ring")
+                log("second wait", wait_event("different"))
+            end)
+            emit("ring", "outer")
+        )";
+        check(f.engine.start(f.host())&&f.engine.init()&&!f.logged("second wait"),"nested delivery preserves a new wait");
+        f.engine.emit("different",{Value("right event")});
+        check(f.count("second wait")==1&&f.logged("second wait right event")&&!f.errors(),"new waiter resumes only on its event");
+    }
+    { // Lua timers must use the current interface epoch after VM recreation.
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(ui.after(80,function() log("scheduled UI") end))";
+        check(f.engine.start(f.host()),"reloaded VM created");
+        f.engine.frame(125000); f.engine.init();
+        f.engine.frame(125079);
+        check(!f.logged("scheduled UI"),"reloaded UI delay is relative to the sampled epoch");
+        f.engine.frame(125080);
+        check(f.count("scheduled UI")==1,"reloaded UI delay preserves its full duration");
+    }
+    { // Store failures are retryable, and a profile always fits the reader limit.
+        Fixture f;
+        auto h=f.host();
+        unsigned writes=0;bool available=false;
+        const auto save=h.saveStore;
+        h.saveStore=[&](const std::string& text) { ++writes;return available&&save(text); };
+        check(f.engine.start(h),"profile retry VM created");
+        f.engine.console(R"(store.set("a",string.rep("x",2300000))
+            local ok, why=pcall(store.set,"b",string.rep("y",2000000))
+            log("oversized",ok,why,store.get("b"))
+            log("first save",store.save()))");
+        check(writes==1&&!f.hasSaved&&f.logged("oversized false")&&f.logged("saved data exceeds the byte limit nil")&&
+              f.logged("first save false"),"over-limit addition rolled back and disk failure reported");
+        available=true;
+        f.engine.frame(25000);
+        check(writes==2&&f.hasSaved&&f.saved.size()<=StoreByteLimit,"UI clock retries failed profile even without World ticks");
+        f.engine.stop();check(writes==2,"successful retry clears dirty bit");
+        check(f.engine.start(h),"profile reload after retry");
+        f.engine.console(R"(log("profile read",#store.get("a"),store.get("b")))");
+        check(f.logged("profile read 2300000 nil"),"accepted profile reloads without an oversized key");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
+    }
+    { // One-frame shots can be first observed already on their last frame.
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(
+            on("anim_end",function() log("one end") end)
+            object.anim("bed/camera","empty",{next="ms",done=function() log("one done") end})
+        )";
+        auto h=f.host();
+        const auto old=h.command;
+        std::string clip="empty 0 1 0";
+        h.command=[&](const std::string& name,const std::vector<Value>& args) {
+            if(name=="gfx_anim_state")return Value(clip);
+            if(name=="object_anim"&&args[1].text=="ms")clip="ms 0 1 1";
+            return old(name,args);
+        };
+        check(f.engine.start(h)&&f.engine.init(),"single-frame VM created");
+        f.engine.tick();f.engine.tick();
+        check(f.count("one end")==1&&f.count("one done")==1&&f.sent("object_anim bed/camera ms")==1&&!f.errors(),"one-frame clip completes exactly once and proceeds");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
+    }
+    { // Fades, following objects, and bubble-placement/timers belong to the correct level.
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(on("level_end",function() log("closed",game.level) end))";
+        f.files["scripts/levels/alpha.lua"]=R"(
+            object.follow("hat","woody")
+            menu.fade("levelhud",1,100,"linear",function() log("stale fade") end)
+            bubble.say("neighbor","temp",{via="woody",time=30})
+        )";
+        f.files["scripts/levels/beta.lua"]=R"(
+            log("stale follow",object.following("hat"))
+            bubble.say("neighbor","next level",{via="woody"})
+        )";
+        auto h=f.host();const auto old=h.command;
+        h.command=[&](const std::string& name,const std::vector<Value>& args) {
+            if(name=="camera_centre")return Value("20 30");
+            if(name=="camera_state")return Value("0 0 1200 800");
+            if(name=="menu_alpha_get"||name=="actor_x"||name=="actor_y"||name=="object_x"||name=="object_y")return Value(15);
+            return old(name,args);
+        };
+        check(f.engine.start(h)&&f.engine.init(),"level lifecycle VM created");
+        f.engine.levelStart("alpha");f.engine.tick();f.engine.frame(10);
+        f.engine.console(R"(bubble.say("neighbor","persistent",{via="woody"}))");
+        f.engine.frame(31);
+        check(!f.sent("bubble_hide woody"),"old timed line cannot hide a new persistent line");
+        f.engine.levelEnd();f.engine.frame(160);
+        check(f.count("closed alpha")==1&&!f.logged("stale fade"),"explicit exit runs level_end and retires the fade");
+        f.engine.levelStart("beta");f.commands.clear();f.engine.tick();
+        check(f.logged("stale follow nil")&&bool(std::any_of(f.commands.begin(),f.commands.end(),
+            [](const auto& cmd){return cmd.find("bubble_place woody")==0;}))&&!f.errors(),
+            "object follow is retired and newly shown via-bubble is repositioned");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
+    }
     { // paths
         check(safePath("scripts/init.lua"),"path ok");
         check(safePath("level_peep/script.lua"),"path level ok");
@@ -244,13 +342,13 @@ int main() {
         )";
         f.engine.start(f.host());f.engine.init();
         check(f.logged("open true false"),"menu.open and is_open results");
-        check(f.commands.size()==13&&f.commands[6]=="menu_anim mods spin time #120"&&f.commands[7]=="menu_anim mods spin type oneshot"
-            &&f.commands[8]=="menu_anim mods spin frame #2"&&f.commands[9]=="menu_anim mods spin play false"&&f.commands[10]=="menu_anim mods spin play false"
-            &&f.commands[11]=="menu_draw mods yes #5 #-7"&&f.commands[12]=="menu_draw mods yes"&&f.logged("anim true true")&&f.logged("bad anim false"),"animation and draw commands reach the host");
+        check(f.commands.size()==14&&f.commands[7]=="menu_anim mods spin time #120"&&f.commands[8]=="menu_anim mods spin type oneshot"
+            &&f.commands[9]=="menu_anim mods spin frame #2"&&f.commands[10]=="menu_anim mods spin play false"&&f.commands[11]=="menu_anim mods spin play false"
+            &&f.commands[12]=="menu_draw mods yes #5 #-7"&&f.commands[13]=="menu_draw mods yes"&&f.logged("anim true true")&&f.logged("bad anim false"),"animation and draw commands reach the host");
         f.engine.emit("menu_event",{Value("mods"),Value("spin"),Value("end")});
         check(f.logged("ended spin"),"animation end reaches menu.on");
-        check(f.commands[0]=="menu_open mods dialogs/mods.xml"&&f.commands[3]=="menu_show mods logo false"
-            &&f.commands[4]=="menu_show mods x false"&&f.commands[5]=="menu_move mods logo #10 #20","menu commands reach the host");
+        check(f.commands[0]=="menu_open mods dialogs/mods.xml"&&f.commands[1]=="menu_xml dialogs/mods.xml"&&f.commands[4]=="menu_show mods logo false"
+            &&f.commands[5]=="menu_show mods x false"&&f.commands[6]=="menu_move mods logo #10 #20","menu commands reach the host");
         Value r=f.engine.emit("menu_event",{Value("mods"),Value("close"),Value("click")});
         check(r.type==Value::Bool&&!r.flag&&f.logged("clicked close mods click")&&f.commands.back()=="menu_close mods","menu.on click handler and cancel result");
         f.engine.emit("menu_event",{Value("other"),Value("close"),Value("click")});
@@ -344,21 +442,21 @@ int main() {
           g.files["scripts/cutscenes/bad.lua"]=R"( return function(c) c.wait(0.1) error("boom") end )";
           g.engine.start(g.host());g.engine.init();
           g.engine.emit("cutscene_scene",{Value("t"),Value(""),Value(false),Value(true)});
-          check(g.logged("a")&&!g.logged("b")&&g.commands.size()>=1&&g.commands[0]=="input_capture mouse_left,mouse_right true","scene starts, waits and captures the mouse");
+          check(g.logged("a")&&!g.logged("b")&&g.commands.size()>=1&&g.commands[0]=="input_scene_capture true true","scene starts, waits and captures the mouse");
           for(unsigned t=0;t<=1200;t+=50)g.engine.frame(t);
-          check(g.logged("b")&&!g.logged("c ")&&g.sent("input_capture escape true")==1,"scene waits one second of interface time");
+          check(g.logged("b")&&!g.logged("c ")&&g.sent("input_scene_capture true true")==1,"scene waits one second of interface time");
           g.engine.emit("key_down",{Value("escape")});
           for(unsigned t=1250;t<=1500;t+=50)g.engine.frame(t);
-          check(g.logged("c true")&&g.sent("input_capture mouse_left,mouse_right false")==1&&g.sent("input_capture escape false")==1,"Esc skips the waits and the input is given back");
+          check(g.logged("c true")&&g.sent("input_scene_capture false false")==1&&g.sent("cutscene_scene_done t")==1,"Esc skips the waits and the input is given back");
           g.engine.emit("cutscene_scene",{Value("bad"),Value(""),Value(false),Value(true)});
           for(unsigned t=1550;t<=2000;t+=50)g.engine.frame(t);
-          check(g.logged("cutscene 'bad' failed")&&g.sent("input_capture escape false")==2,"an error inside a scene is logged and ends it cleanly");
+          check(g.logged("cutscene 'bad' failed")&&g.sent("input_scene_capture false false")==2&&g.sent("cutscene_scene_done bad")==0,"an error inside a scene is logged and ends it cleanly");
           g.engine.emit("cutscene_scene",{Value("nope"),Value(""),Value(false),Value(true)});
           check(g.logged("scripts/cutscenes/nope.lua is not in modloader.bnd"),"a missing scene file is reported"); }
         { Fixture g;
           g.files["scripts/init.lua"]=R"( cutscene.play("intro1", { on_done = function(p) log("done", p) end }) cutscene.fire("menu.start") cutscene.reset("intro1") cutscene.reset() log("seen", cutscene.seen("intro1"), #cutscene.list(), pcall(cutscene.play, 5)) )";
           g.engine.start(g.host());g.engine.init();
-          check(g.commands.size()>=6&&g.commands[0]=="cutscene_play intro1"&&g.commands[1]=="cutscene_fire menu.start"&&g.commands[2]=="cutscene_reset intro1"&&g.commands[3]=="cutscene_reset "
+          check(g.commands.size()>=6&&g.commands[0]=="cutscene_play intro1"&&g.commands[1]=="cutscene_fire menu.start "&&g.commands[2]=="cutscene_reset intro1"&&g.commands[3]=="cutscene_reset "
               &&g.logged("done")&&!g.errors(),"cutscene.play/fire/reset/seen/list reach the host and on_done runs"); }
         Value kept=f.engine.emit("actor_action",{Value("woody"),Value("lir/sofa"),Value("sit"),Value(0)});
         Value refused=f.engine.emit("actor_action",{Value("woody"),Value("lir/sofa"),Value("saw"),Value(0)});
@@ -816,6 +914,23 @@ int main() {
         for(int i=0;i<20;++i)f.engine.tick();
         check(f.logged("scene 't' failed")&&f.logged("boom"),"a scene error is logged with the scene name");
         f.files["scripts/probe.lua"]="";
+        f.engine.stop();
+    }
+    { // game.logicfps reads or sets the logic rate through the host
+        Fixture f;
+        f.files["scripts/init.lua"]=R"(
+            on("level_start", function()
+              game.logicfps() game.logicfps(24) game.logicfps(24.9)
+              local a = pcall(game.logicfps, 0)
+              local b = pcall(game.logicfps, 97)
+              local c = pcall(game.logicfps, "x")
+              log(tostring(a) .. tostring(b) .. tostring(c))
+            end)
+        )";
+        Host h=f.host();
+        f.engine.start(h);f.engine.init();f.engine.levelStart("level_peep");
+        for(int i=0;i<5;++i)f.engine.tick();
+        check(f.sent("game_logicfps")==1&&f.sent("game_logicfps #24")==2&&f.logged("falsefalsefalse"),"game.logicfps asks for or sets the rate and refuses bad numbers");
         f.engine.stop();
     }
     { // score / goal / win / lose reach the host as commands
@@ -1373,6 +1488,84 @@ raw *x*
         check(f.logged("not enough memory")||f.logged("ran too long"),"memory hog stopped");
         f.engine.emit("ok");
         check(f.logged("alive")&&f.engine.memory()<=64u*1024u*1024u,"engine usable after memory error");
+    }
+
+    { // A cutscene waiting on interface time must act on the World clock.
+        Fixture f;
+        f.files["scripts/cutscenes/move.lua"]=R"(
+            return function(c)
+                c.wait(0.1)
+                log("move result", c.move("woody", "kit", 300, 301))
+            end
+        )";
+        auto h=f.host();
+        auto command=h.command;
+        bool ticking=false,moved=false,actorFromUi=false;
+        h.command=[&,command](const std::string& op,const std::vector<Value>& args) {
+            if(op=="actor_walk"||op=="actor_room"||op=="actor_x"||op=="actor_y") {
+                if(!ticking) { actorFromUi=true;return Value(); }
+                if(op=="actor_walk") { moved=true;return Value(true); }
+                if(op=="actor_room")return Value("kit");
+                return Value(op=="actor_x"?300:301);
+            }
+            return command(op,args);
+        };
+        f.engine.start(h);f.engine.init();f.engine.levelStart("level_peep");
+        const auto started=f.engine.emit("cutscene_scene",{Value("move"),Value(""),Value(false),Value(true)});
+        const auto busy=f.engine.emit("cutscene_scene",{Value("move"),Value(""),Value(false),Value(true)});
+        check(started.type==Value::Bool&&started.flag&&busy.type==Value::Bool&&!busy.flag&&f.sent("cutscene_scene_done move")==0,
+              "an in-flight scene is not yet a completed once play");
+        f.engine.frame(100);f.engine.frame(116);
+        check(!moved&&!actorFromUi,"the interface frame must not issue actor commands");
+        ticking=true;f.engine.tick();f.engine.tick();ticking=false;
+        check(moved&&!actorFromUi&&f.logged("move result true")&&f.sent("cutscene_scene_done move")==1,
+              "scene movement runs and completes on actual ticks");
+        f.engine.emit("cutscene_scene",{Value("move"),Value(""),Value(false),Value(true)});
+        f.engine.levelStart("level_sofa");
+        f.engine.frame(2500);f.engine.tick();
+        check(f.count("move result true")==1&&f.sent("input_scene_capture false false")==2
+                  &&f.sent("cutscene_scene_done move")==1,"changing level cancels wait and releases only the scene lease");
+        const auto again=f.engine.emit("cutscene_scene",{Value("move"),Value(""),Value(false),Value(true)});
+        check(again.type==Value::Bool&&again.flag,"a fresh scene can run after level change");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
+    }
+    { // Level audio before GUI readiness belongs to the current level only.
+        Fixture f;
+        f.files["scripts/levels/level_peep.lua"]=R"(
+            log("early", sound.play("sfx/applause.ogg"), sound.jingle("music/jingle_joke.mp3"),
+                music.play("music/ingame1_fast.mp3", 123))
+        )";
+        f.files["scripts/cutscenes/music.lua"]=R"(return function(c)
+            c.music("music/ingame2_slow.mp3", 321)
+            c.wait(0.1)
+        end)";
+        auto h=f.host();
+        auto command=h.command;
+        bool ready=false,ticking=false;
+        h.command=[&,command](const std::string& op,const std::vector<Value>& args) {
+            if(op=="sound_ready")return Value(ready);
+            if(op=="world_music"&&!ticking)return Value();
+            return command(op,args);
+        };
+        f.engine.start(h);f.engine.init();f.engine.levelStart("level_peep");
+        check(f.logged("early true true true")&&f.commands.empty(),"audio queues before the native GUI engine exists");
+        f.engine.levelStart("level_sofa");
+        ready=true;f.engine.emit("level_screen");f.engine.tick();
+        check(f.commands.empty(),"earlier level audio cannot leak into a new level");
+        ready=false;f.engine.levelStart("level_peep");
+        ready=true;f.engine.emit("level_screen");
+        check(f.sent("sound_play sfx/applause.ogg #1 #0")==1&&f.sent("sound_jingle music/jingle_joke.mp3")==1
+                 &&f.sent("world_music script:music/ingame1_fast.mp3")==0,"ready GUI drains effects, but not the World music override");
+        ticking=true;f.engine.tick();ticking=false;
+        check(f.sent("world_music script:music/ingame1_fast.mp3")==1,"deferred override applies on the real World tick");
+        f.engine.emit("cutscene_scene",{Value("music"),Value(""),Value(false),Value(true)});
+        ticking=true;f.engine.tick();ticking=false;
+        f.engine.frame(100);
+        ticking=true;f.engine.tick();ticking=false;
+        check(f.sent("world_music script:music/ingame2_slow.mp3")==1&&f.sent("world_music script:music/ingame1_fast.mp3")==2
+                &&f.sent("cutscene_scene_done music")==1,
+              "a completed cutscene restores only the music override it still owns");
+        f.engine.stop(); // Teardown runs while the fixture's host callbacks are still alive.
     }
     std::cout<<(bad?"FAIL ":"PASS ")<<total-bad<<"/"<<total<<"\n";
     return bad!=0;

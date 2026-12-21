@@ -411,7 +411,7 @@ actor.puppet("neighbor", false)
 run(function() wait(12) game.win() end)
 ```
 
-Другое: `game.level`, `game.build`, `game.ticks()`, `game.start_level("level_sofa")`, `game.options()`, `game.quit()`, `game.read_data("путь в gamedata.bnd")`.
+Другое: `game.level`, `game.build`, `game.ticks()`, `game.start_level("level_sofa")`, `game.options()`, `game.quit()`, `game.read_data("путь в gamedata.bnd")`, `game.logicfps()` (сколько тиков логики в секунду, стандарт 12) и `game.logicfps(24)` (задать от 1 до 96, как клавиши `speed_inc`/`speed_dec`; `wait`, `after` и `every` считают тики и идут быстрее или медленнее вместе с ней).
 
 ## 11. Камера
 

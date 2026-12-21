@@ -1,11 +1,11 @@
 // DirectDraw, форматы поверхностей, отчёт о падении, информация о системе
-// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x419490–0x41cfe0, функций: 100.
+// Neighbours from Hell, Build 84 (JoWooD, 2004-11-05). Адреса 0x419490–0x41cfe0, функций: 101.
 // Это очищенный вывод декомпилятора Ghidra (через REA), а не исходный код: типы и имена переменных восстановлены машиной,
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x419490  FUN_00419490  (550 байт)
-void __cdecl FUN_00419490(int *param_1,int *param_2)
+// ===== 0x419490  Surface::splitRGB565AndA8  (550 байт)  [high: Video_ddraw_crash.cpp:7. 0x416e60 создаёт форматы 6 и 0x11; на пиксель копируются младшие 16 бит и байт со сдвигом 16]
+void __cdecl Surface::splitRGB565AndA8(int *param_1,int *param_2)
 
 {
   undefined4 uVar1;
@@ -355,8 +355,8 @@ undefined4 * __cdecl FUN_00419af0(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x419b90  FUN_00419b90  (131 байт)
-undefined4 __fastcall FUN_00419b90(int param_1)
+// ===== 0x419b90  DirectDraw1Context::releaseDisplayResources  (131 байт)  [high: Video_ddraw_crash.cpp:358. Back/Clipper/Primary/DDrawPalette: вызовы Release и обнуление +6c/+70/+68/+7c]
+undefined4 __fastcall DirectDraw1Context::releaseDisplayResources(int param_1)
 
 {
   int iVar1;
@@ -393,8 +393,8 @@ undefined4 __fastcall FUN_00419b90(int param_1)
   return 0;
 }
 
-// ===== 0x419c20  FUN_00419c20  (134 байт)
-bool __fastcall FUN_00419c20(int param_1)
+// ===== 0x419c20  DirectDraw1Context::createPaletteIfIndexed  (134 байт)  [high: Video_ddraw_crash.cpp:396. Только для формата 14: 0x423080 затем DDraw->CreatePalette и Primary->SetPalette]
+bool __fastcall DirectDraw1Context::createPaletteIfIndexed(int param_1)
 
 {
   bool bVar1;
@@ -404,7 +404,7 @@ bool __fastcall FUN_00419c20(int param_1)
   if (*(int *)(param_1 + 0x4b8) != 0xe) {
     return true;
   }
-  iVar2 = FUN_00423080((void *)(param_1 + 0x80),(uint)*(byte *)(param_1 + 0x4b0));
+  iVar2 = DisplayPalette::buildEntries((void *)(param_1 + 0x80),(uint)*(byte *)(param_1 + 0x4b0));
   if ((iVar2 != 0) && (piVar3 = *(int **)(param_1 + 100), piVar3 != (int *)0x0)) {
     iVar2 = (**(code **)(*piVar3 + 0x14))
                       (piVar3,0x44,param_1 + 0x9c,(undefined4 *)(param_1 + 0x7c),0,
@@ -421,8 +421,8 @@ bool __fastcall FUN_00419c20(int param_1)
   return false;
 }
 
-// ===== 0x419cb0  FUN_00419cb0  (58 байт)
-undefined4 FUN_00419cb0(undefined4 param_1)
+// ===== 0x419cb0  DirectDraw1Context::displayBitsPerPixel  (58 байт)  [high: Video_ddraw_crash.cpp:424. Коды 1/3/6/8/14 дают 32/24/16/16/8; вызов перед SetDisplayMode в 0x41a280]
+undefined4 DirectDraw1Context::displayBitsPerPixel(undefined4 param_1)
 
 {
   undefined4 uVar1;
@@ -442,8 +442,8 @@ undefined4 FUN_00419cb0(undefined4 param_1)
   return uVar1;
 }
 
-// ===== 0x419d10  FUN_00419d10  (221 байт)
-undefined4 FUN_00419d10(int param_1)
+// ===== 0x419d10  DirectDraw1Context::querySurfaceFormat  (221 байт)  [high: Video_ddraw_crash.cpp:445. Строка DirectDraw1Context::querySurfaceFormat; RGBBitCount и красная маска 0x7c00/0xf800]
+undefined4 DirectDraw1Context::querySurfaceFormat(int param_1)
 
 {
   uint uVar1;
@@ -508,8 +508,8 @@ switchD_00419d6b_caseD_8:
   return uVar4;
 }
 
-// ===== 0x419e20  FUN_00419e20  (154 байт)
-undefined4 __fastcall FUN_00419e20(int param_1)
+// ===== 0x419e20  DirectDraw1Context::attachWindowClipper  (154 байт)  [high: Video_ddraw_crash.cpp:511. Оконная ветка DDraw->CreateClipper / Clipper->SetHWnd / Primary->SetClipper]
+undefined4 __fastcall DirectDraw1Context::attachWindowClipper(int param_1)
 
 {
   undefined4 *puVar1;
@@ -557,15 +557,15 @@ void __fastcall FUN_00419ef0(int param_1)
   return;
 }
 
-// ===== 0x419f40  FUN_00419f40  (189 байт)
-undefined4 __fastcall FUN_00419f40(int param_1)
+// ===== 0x419f40  DirectDraw1Context::shutdownDirectDraw  (189 байт)  [high: Video_ddraw_crash.cpp:560. 0x419b90; выход из fullscreen через RestoreDisplayMode и DDSCL_NORMAL; Release и FreeLibrary]
+undefined4 __fastcall DirectDraw1Context::shutdownDirectDraw(int param_1)
 
 {
   int iVar1;
   int *piVar2;
   char *pcVar3;
   
-  FUN_00419b90(param_1);
+  DirectDraw1Context::releaseDisplayResources(param_1);
   piVar2 = *(int **)(param_1 + 100);
   *(undefined4 *)(param_1 + 0x4b4) = 0;
   *(undefined4 *)(param_1 + 0x4ac) = 0;
@@ -597,8 +597,8 @@ undefined4 __fastcall FUN_00419f40(int param_1)
   return 0;
 }
 
-// ===== 0x41a000  FUN_0041a000  (565 байт)
-undefined4 __thiscall FUN_0041a000(void *this,undefined4 param_1,undefined4 param_2,int param_3)
+// ===== 0x41a000  DirectDraw1Context::createDisplaySurfaces  (565 байт)  [high: Video_ddraw_crash.cpp:600. Создаёт Primary и Back либо цепочку flip; вызывает 0x419d10/0x419e20/0x419c20; откат 0x419b90]
+undefined4 __thiscall DirectDraw1Context::createDisplaySurfaces(void *this,undefined4 param_1,undefined4 param_2,int param_3)
 
 {
   bool bVar1;
@@ -638,7 +638,7 @@ undefined4 __thiscall FUN_0041a000(void *this,undefined4 param_1,undefined4 para
                       (*(int **)((int)this + 100),&stack0xffffff84,(int)this + 0x6c,0);
     bVar1 = FUN_00422f70(iVar3,pcVar5);
     if (!bVar1) {
-      uVar2 = FUN_00419b90((int)this);
+      uVar2 = DirectDraw1Context::releaseDisplayResources((int)this);
       return uVar2;
     }
   }
@@ -679,14 +679,14 @@ LAB_0041a19c:
     bVar1 = FUN_00422f70(iVar3,pcVar5);
     if (!bVar1) goto LAB_0041a18f;
   }
-  iVar3 = FUN_00419d10((int)&stack0xffffff84);
+  iVar3 = DirectDraw1Context::querySurfaceFormat((int)&stack0xffffff84);
   *(int *)((int)this + 0x4b8) = iVar3;
-  if (((iVar3 != 0) && (iVar3 = FUN_00419e20((int)this), iVar3 != 0)) &&
-     (bVar1 = FUN_00419c20((int)this), CONCAT31(extraout_var,bVar1) != 0)) {
+  if (((iVar3 != 0) && (iVar3 = DirectDraw1Context::attachWindowClipper((int)this), iVar3 != 0)) &&
+     (bVar1 = DirectDraw1Context::createPaletteIfIndexed((int)this), CONCAT31(extraout_var,bVar1) != 0)) {
     return 1;
   }
 LAB_0041a18f:
-  uVar2 = FUN_00419b90((int)this);
+  uVar2 = DirectDraw1Context::releaseDisplayResources((int)this);
   return uVar2;
 }
 
@@ -741,9 +741,9 @@ void __fastcall thunk_FUN_004238e0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x41a280  FUN_0041a280  (1353 байт)
+// ===== 0x41a280  DirectDraw1Context::initialize  (1353 байт)  [high: Video_ddraw_crash.cpp:744. Вызывается 0x41b040; DirectDrawCreate и режим окна; 0x41a000; выбор PresentFunction в +4b4]
 undefined4 __thiscall
-FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR param_5,
+DirectDraw1Context::initialize(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR param_5,
             undefined4 param_6,int param_7)
 
 {
@@ -771,7 +771,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
   undefined4 uStack_4;
   
   uStack_4 = 0xffffffff;
-  FUN_00419f40((int)this);
+  DirectDraw1Context::shutdownDirectDraw((int)this);
   *(int *)((int)this + 0x74) = param_1;
   *(int *)((int)this + 0x78) = param_2;
   if (DAT_513e4c == (HMODULE)0x0) {
@@ -805,13 +805,13 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
   iVar4 = param_4;
   piVar6 = param_3;
   if (!bVar2) {
-    uVar5 = FUN_00419f40((int)this);
+    uVar5 = DirectDraw1Context::shutdownDirectDraw((int)this);
     return uVar5;
   }
   *(bool *)((int)this + 0x4b0) = param_4 != 0;
   pHVar1 = *(HWND *)((int)this + 0x74);
   if (param_4 != 0) {
-    FUN_00428be0(this,pHVar1,param_3,param_5);
+    WindowContext::configureFullscreen(this,pHVar1,param_3,param_5);
     pcVar12 = "DDraw->SetCooperativeLevel ( Window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN )";
     iVar11 = (**(code **)(*(int *)*puVar8 + 0x50))
                        ((int *)*puVar8,*(undefined4 *)((int)this + 0x74),0x11);
@@ -819,7 +819,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
     if (!bVar2) {
       return 0;
     }
-    uVar5 = FUN_00419cb0(iVar4);
+    uVar5 = DirectDraw1Context::displayBitsPerPixel(iVar4);
     iVar4 = (**(code **)(*(int *)*puVar8 + 0x54))((int *)*puVar8,*piVar6,piVar6[1]);
     if (DAT_513e50 != '\0') {
       FUN_004228a0("DDraw->SetDisplayMode");
@@ -835,7 +835,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
   }
   else {
     if (*(HWND *)((int)this + 0x78) == pHVar1) {
-      FUN_00428af0(this,pHVar1,param_3,param_5);
+      WindowContext::configureWindowed(this,pHVar1,param_3,param_5);
     }
     pcVar12 = "DDraw->SetCooperativeLevel ( Window, DDSCL_NORMAL )";
     iVar4 = (**(code **)(*(int *)*puVar8 + 0x50))
@@ -845,7 +845,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
       return 0;
     }
   }
-  iVar4 = FUN_0041a000(this,*piVar6,piVar6[1],param_7);
+  iVar4 = DirectDraw1Context::createDisplaySurfaces(this,*piVar6,piVar6[1],param_7);
   if (iVar4 == 0) goto LAB_0041a7ab;
   *(undefined4 *)((int)this + 0x4b4) = 0;
   piVar10 = extraout_ECX;
@@ -853,7 +853,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
   case 1:
     piVar6 = FUN_00416e60(&param_3,piVar6,3);
     uStack_4 = 0;
-    FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+    RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
     uStack_4 = 0xffffffff;
     FUN_0044bb80((int *)&param_3);
     piVar10 = extraout_ECX_00;
@@ -861,7 +861,7 @@ FUN_0041a280(void *this,int param_1,int param_2,int *param_3,int param_4,LPCWSTR
   case 3:
     piVar6 = FUN_00416e60(&param_5,piVar6,3);
     uStack_4 = 1;
-    FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+    RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
     uStack_4 = 0xffffffff;
     FUN_0044bb80((int *)&param_5);
     puVar7 = &LAB_004280d0;
@@ -875,7 +875,7 @@ LAB_0041a656:
   case 6:
     piVar6 = FUN_00416e60(&param_2,piVar6,6);
     uStack_4 = 3;
-    FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+    RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
     uStack_4 = 0xffffffff;
     FUN_0044bb80(&param_2);
     piVar10 = extraout_ECX_03;
@@ -883,7 +883,7 @@ LAB_0041a656:
   case 8:
     piVar6 = FUN_00416e60(&param_1,piVar6,8);
     uStack_4 = 2;
-    FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+    RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
     uStack_4 = 0xffffffff;
     FUN_0044bb80(&param_1);
     piVar10 = extraout_ECX_02;
@@ -892,7 +892,7 @@ LAB_0041a656:
     if (*(int *)((int)this + 0x49c) == 0) {
       piVar6 = FUN_00416e60(&param_7,piVar6,6);
       uStack_4 = 5;
-      FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+      RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
       uStack_4 = 0xffffffff;
       FUN_0044bb80(&param_7);
       puVar7 = &LAB_00427d20;
@@ -904,7 +904,7 @@ LAB_0041a656:
     }
     piVar6 = FUN_00416e60(&param_4,piVar6,0xf);
     uStack_4 = 4;
-    FUN_0045f670((void *)((int)this + 0x4a0),piVar6);
+    RefSlot::assignRetaining((void *)((int)this + 0x4a0),piVar6);
     uStack_4 = 0xffffffff;
     FUN_0044bb80(&param_4);
     piVar10 = extraout_ECX_04;
@@ -915,14 +915,14 @@ LAB_0041a656:
         *(undefined1 **)((int)this + 0x4b4) = &LAB_00427630;
       }
       else {
-        *(code **)((int)this + 0x4b4) = FUN_00427230;
+        *(code **)((int)this + 0x4b4) = DirectDraw1Context::presentWindow_8_16_32_80386;
       }
     }
     else if (*(int *)((int)this + 0x4bc) == 1) {
       *(undefined1 **)((int)this + 0x4b4) = &LAB_00428690;
     }
     else {
-      *(code **)((int)this + 0x4b4) = FUN_004282e0;
+      *(code **)((int)this + 0x4b4) = DirectDraw1Context::presentFullScreen_8_16_32_80386;
     }
   }
   if (DAT_513e50 != '\0') {
@@ -944,7 +944,7 @@ LAB_0041a656:
   if ((*(int *)((int)this + 0x4a0) != 0) && (*(int *)((int)this + 0x4b4) != 0)) {
     param_3 = (int *)&stack0xffffffd0;
     FUN_00409860(&stack0xffffffd0,piVar6);
-    FUN_00424940(this,piVar10);
+    Context::initFromSurface(this,piVar10);
     puVar8 = (undefined4 *)(**(code **)(*(int *)*piVar6 + 0x10))();
     *(undefined4 *)((int)this + 0x4a4) = *puVar8;
     *(undefined4 *)((int)this + 0x4a8) = puVar8[1];
@@ -954,12 +954,30 @@ LAB_0041a656:
     return 1;
   }
 LAB_0041a7ab:
-  FUN_00419b90((int)this);
+  DirectDraw1Context::releaseDisplayResources((int)this);
   return 0;
 }
 
-// ===== 0x41a8b0  FUN_0041a8b0  (36 байт)
-void __fastcall FUN_0041a8b0(int param_1)
+// ===== 0x41a800  DirectDraw1Context::pumpPresent  (163 байта)  [high: context+0x3c, 0x4dcc74; пропуск Ghidra]
+// Lifted from x86 0x41a800..0x41a8a2. Ref32 and the helpers describe
+// interface inputs, not an assertion of original C++ class types.
+void __thiscall DirectDraw1Context::pumpPresent(void *self)
+{
+    POINT cursor;
+    GetCursorPos(&cursor);
+    MapWindowPoints(nullptr, readWindow(self, 0x3c), &cursor, 1);
+    updateCursor_00428d70(self, &cursor);
+    const auto surface = refAt(self, 0x4a0);
+    if (const auto bmp = refAt(self, 0x4c0))
+        BmpCapture::queueScreenshot(bmp, surface);
+    if (const auto avi = refAt(self, 0x4c4))
+        CAVIFile::captureIfDue(avi, retainIfNonNull(surface));
+    if (const auto present = nativeFunctionAt(self, 0x4b4))
+        callWithECX(present, self);
+}
+
+// ===== 0x41a8b0  DirectDraw1Context::releaseAviRecorder  (36 байт)  [high: Video_ddraw_crash.cpp:961. Release и очистка +4c4; 0x41a990 создаёт и запускает в этом поле запись AVI]
+void __fastcall DirectDraw1Context::releaseAviRecorder(int param_1)
 
 {
   int *piVar1;
@@ -974,8 +992,8 @@ void __fastcall FUN_0041a8b0(int param_1)
   return;
 }
 
-// ===== 0x41a910  FUN_0041a910  (123 байт)
-undefined4 * __fastcall FUN_0041a910(undefined4 *param_1)
+// ===== 0x41a910  createRefCountedAviRecorder  (123 байт)  [high: Video_ddraw_crash.cpp:977. 0x21c байт; 0x423860 вызывает AVIFileInit; vtable 0x4dc82c; возврат с AddRef]
+undefined4 * __fastcall createRefCountedAviRecorder(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -985,7 +1003,7 @@ undefined4 * __fastcall FUN_0041a910(undefined4 *param_1)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_00423860(puVar1);
+    CAVIFile::construct(puVar1);
     *puVar1 = &PTR_FUN_004dc82c;
     puVar1[0x86] = 0;
   }
@@ -996,10 +1014,10 @@ undefined4 * __fastcall FUN_0041a910(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x41a990  FUN_0041a990  (292 байт)
+// ===== 0x41a990  DirectDraw1Context::startAviCapture  (292 байт)  [high: Video_ddraw_crash.cpp:999. В +4c4 сохраняет результат 0x41a910 и передаёт имя и буфер +4a0 в 0x423b60]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void __thiscall FUN_0041a990(void *this,undefined4 *param_1,int param_2)
+void __thiscall DirectDraw1Context::startAviCapture(void *this,undefined4 *param_1,int param_2)
 
 {
   int *piVar1;
@@ -1019,7 +1037,7 @@ void __thiscall FUN_0041a990(void *this,undefined4 *param_1,int param_2)
   local_14 = ExceptionList;
   local_1c = DAT_512dfc ^ unaff_retaddr;
   if (param_1 != (undefined4 *)0x0) {
-    piVar2 = FUN_0041a910(&local_124);
+    piVar2 = createRefCountedAviRecorder(&local_124);
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar2)();
     }
@@ -1049,7 +1067,7 @@ void __thiscall FUN_0041a990(void *this,undefined4 *param_1,int param_2)
         piVar1 = local_124;
       }
       local_124 = piVar1;
-      FUN_00423b60(*(void **)((int)this + 0x4c4),&cStack_120,piVar2,param_2);
+      CAVIFile::startFromSurface(*(void **)((int)this + 0x4c4),&cStack_120,piVar2,param_2);
     }
   }
   return;
@@ -1098,10 +1116,10 @@ void FUN_0041ab30(int param_1,int param_2)
   return;
 }
 
-// ===== 0x41ab60  FUN_0041ab60  (336 байт)
+// ===== 0x41ab60  DirectDraw1Context::configureBmpCapture  (336 байт)  [medium: Video_ddraw_crash.cpp:1101. Устанавливает +4c0; строка с +0c и счётчик +08 совпадают со схемой имён BMP в 0x423680]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void __thiscall FUN_0041ab60(void *this,undefined4 *param_1)
+void __thiscall DirectDraw1Context::configureBmpCapture(void *this,undefined4 *param_1)
 
 {
   char cVar1;
@@ -1212,8 +1230,8 @@ void __fastcall FUN_0041ad00(int param_1)
   return;
 }
 
-// ===== 0x41ad10  FUN_0041ad10  (100 байт)
-void __fastcall FUN_0041ad10(undefined4 *param_1)
+// ===== 0x41ad10  WindowContext::destroy  (100 байт)  [medium: Video_ddraw_crash.cpp:1215. Базовая очистка из 0x41ad80: вектор +54 и ссылка +48; затем деструктор Context 0x426b00]
+void __fastcall WindowContext::destroy(undefined4 *param_1)
 
 {
   
@@ -1222,17 +1240,17 @@ void __fastcall FUN_0041ad10(undefined4 *param_1)
     (**(code **)(*(int *)param_1[0x12] + 4))();
   }
   param_1[0x12] = 0;
-  FUN_00426b00(param_1);
+  Context::destroy(param_1);
   return;
 }
 
-// ===== 0x41ad80  FUN_0041ad80  (160 байт)
-void __fastcall FUN_0041ad80(undefined4 *param_1)
+// ===== 0x41ad80  DirectDraw1Context::destroy  (160 байт)  [high: Video_ddraw_crash.cpp:1229. Vtable 0x4dcbc0; 0x419f40 и Release +4c4/+4c0/+4a0; вызов из 0x41af20]
+void __fastcall DirectDraw1Context::destroy(undefined4 *param_1)
 
 {
   
   *param_1 = &PTR_LAB_004dcbc0;
-  FUN_00419f40((int)param_1);
+  DirectDraw1Context::shutdownDirectDraw((int)param_1);
   local_4._0_1_ = 2;
   if ((int *)param_1[0x131] != (int *)0x0) {
     (**(code **)(*(int *)param_1[0x131] + 4))();
@@ -1247,7 +1265,7 @@ void __fastcall FUN_0041ad80(undefined4 *param_1)
     (**(code **)(*(int *)param_1[0x128] + 4))();
   }
   param_1[0x128] = 0;
-  FUN_0041ad10(param_1);
+  WindowContext::destroy(param_1);
   return;
 }
 
@@ -1274,13 +1292,13 @@ int * __thiscall FUN_0041ae40(void *this,int *param_1)
   return param_1;
 }
 
-// ===== 0x41ae70  FUN_0041ae70  (163 байт)
-undefined4 * __fastcall FUN_0041ae70(undefined4 *param_1)
+// ===== 0x41ae70  DirectDraw1Context::construct  (163 байт)  [high: Video_ddraw_crash.cpp:1277. После 0x4297e0 ставит vtable 0x4dcbc0 и инициализирует +4bc из 0x418300; вызов в 0x41afc0]
+undefined4 * __fastcall DirectDraw1Context::construct(undefined4 *param_1)
 
 {
   undefined4 uVar1;
   
-  FUN_004297e0(param_1);
+  WindowContext::construct(param_1);
   *param_1 = &PTR_LAB_004dcbc0;
   param_1[0x19] = 0;
   param_1[0x1a] = 0;
@@ -1302,27 +1320,27 @@ undefined4 * __fastcall FUN_0041ae70(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x41af20  FUN_0041af20  (30 байт)
-undefined4 * __thiscall FUN_0041af20(void *this,byte param_1)
+// ===== 0x41af20  DirectDraw1Context::scalarDeletingDestructor  (30 байт)  [high: Video_ddraw_crash.cpp:1305. 0x41ad80; _free(this) только при бите 0 аргумента]
+undefined4 * __thiscall DirectDraw1Context::scalarDeletingDestructor(void *this,byte param_1)
 
 {
-  FUN_0041ad80(this);
+  DirectDraw1Context::destroy(this);
   if ((param_1 & 1) != 0) {
     _free(this);
   }
   return this;
 }
 
-// ===== 0x41af40  FUN_0041af40  (20 байт)
-void __fastcall FUN_0041af40(int param_1)
+// ===== 0x41af40  RefCountedDirectDraw1Context::addRef  (20 байт)  [high: Video_ddraw_crash.cpp:1316. Инкремент +4c8; 0x41afc0 зануляет именно этот счётчик перед вызовом слота 0]
+void __fastcall RefCountedDirectDraw1Context::addRef(int param_1)
 
 {
   *(int *)(param_1 + 0x4c8) = *(int *)(param_1 + 0x4c8) + 1;
   return;
 }
 
-// ===== 0x41af90  FUN_0041af90  (30 байт)
-undefined4 * __thiscall FUN_0041af90(void *this,byte param_1)
+// ===== 0x41af90  RefCountedDirectDraw1Context::scalarDeletingDestructor  (30 байт)  [medium: Video_ddraw_crash.cpp:1324. Thunk 0x41ad80 и условный _free; вторая оболочка деструктора рядом с 0x41af40]
+undefined4 * __thiscall RefCountedDirectDraw1Context::scalarDeletingDestructor(void *this,byte param_1)
 
 {
   thunk_FUN_0041ad80(this);
@@ -1340,7 +1358,7 @@ void __fastcall thunk_FUN_0041ad80(undefined4 *param_1)
   
   *param_1 = &PTR_LAB_004dcbc0;
   iStack_4 = 3;
-  FUN_00419f40((int)param_1);
+  DirectDraw1Context::shutdownDirectDraw((int)param_1);
   iStack_4._0_1_ = 2;
   if ((int *)param_1[0x131] != (int *)0x0) {
     (**(code **)(*(int *)param_1[0x131] + 4))();
@@ -1357,12 +1375,12 @@ void __fastcall thunk_FUN_0041ad80(undefined4 *param_1)
   }
   param_1[0x128] = 0;
   iStack_4 = 0xffffffff;
-  FUN_0041ad10(param_1);
+  WindowContext::destroy(param_1);
   return;
 }
 
-// ===== 0x41afc0  FUN_0041afc0  (123 байт)
-undefined4 * __fastcall FUN_0041afc0(undefined4 *param_1)
+// ===== 0x41afc0  allocateRefCountedDirectDraw1Context  (123 байт)  [high: Video_ddraw_crash.cpp:1364. 0x4cc байт; 0x41ae70; vtable 0x4dcc38; счётчик +4c8; вызов из 0x41b040]
+undefined4 * __fastcall allocateRefCountedDirectDraw1Context(undefined4 *param_1)
 
 {
   undefined4 *puVar1;
@@ -1372,7 +1390,7 @@ undefined4 * __fastcall FUN_0041afc0(undefined4 *param_1)
     puVar1 = (undefined4 *)0x0;
   }
   else {
-    FUN_0041ae70(puVar1);
+    DirectDraw1Context::construct(puVar1);
     *puVar1 = &PTR_FUN_004dcc38;
     puVar1[0x132] = 0;
   }
@@ -1383,9 +1401,9 @@ undefined4 * __fastcall FUN_0041afc0(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x41b040  FUN_0041b040  (353 байт)
+// ===== 0x41b040  video::software::createDirectDraw1Context  (353 байт)  [high: Video_ddraw_crash.cpp:1386. Точное имя в трассировке; вызывает 0x41afc0 и 0x41a280 и возвращает ссылку]
 undefined4 * __cdecl
-FUN_0041b040(undefined4 *param_1,int param_2,int param_3,int *param_4,int param_5,LPCWSTR param_6,
+video::software::createDirectDraw1Context(undefined4 *param_1,int param_2,int param_3,int *param_4,int param_5,LPCWSTR param_6,
             int param_7)
 
 {
@@ -1398,7 +1416,7 @@ FUN_0041b040(undefined4 *param_1,int param_2,int param_3,int *param_4,int param_
   int aiStack_18 [3];
   
   local_20 = 0;
-  puVar1 = FUN_0041afc0(&local_24);
+  puVar1 = allocateRefCountedDirectDraw1Context(&local_24);
   this = (int *)*puVar1;
   local_1c = this;
   if (this != (int *)0x0) {
@@ -1425,7 +1443,7 @@ FUN_0041b040(undefined4 *param_1,int param_2,int param_3,int *param_4,int param_
                     /* WARNING: Subroutine does not return */
     __CxxThrowException_8(aiStack_18,&DAT_4e9e74);
   }
-  aiStack_18[0] = FUN_0041a280(this,param_2,param_3,param_4,param_5,param_6,aiStack_18,param_7);
+  aiStack_18[0] = DirectDraw1Context::initialize(this,param_2,param_3,param_4,param_5,param_6,aiStack_18,param_7);
   if (aiStack_18[0] == 0) {
     aiStack_18[1] = 0;
                     /* WARNING: Subroutine does not return */
@@ -1438,17 +1456,17 @@ FUN_0041b040(undefined4 *param_1,int param_2,int param_3,int *param_4,int param_
   return param_1;
 }
 
-// ===== 0x41b1b0  FUN_0041b1b0  (54 байт)
+// ===== 0x41b1b0  video::software::createDirectDraw1ContextSingleWindow  (54 байт)  [high: Video_ddraw_crash.cpp:1441. Обёртка 0x41b040; передаёт один и тот же HWND в двух позициях]
 undefined4 * __cdecl
-FUN_0041b1b0(undefined4 *param_1,int param_2,int *param_3,int param_4,LPCWSTR param_5,int param_6)
+video::software::createDirectDraw1ContextSingleWindow(undefined4 *param_1,int param_2,int *param_3,int param_4,LPCWSTR param_5,int param_6)
 
 {
-  FUN_0041b040(param_1,param_2,param_2,param_3,param_4,param_5,param_6);
+  video::software::createDirectDraw1Context(param_1,param_2,param_2,param_3,param_4,param_5,param_6);
   return param_1;
 }
 
-// ===== 0x41b1f0  FUN_0041b1f0  (10 байт)
-void __cdecl FUN_0041b1f0(undefined1 param_1)
+// ===== 0x41b1f0  video::setTraceEnabled  (10 байт)  [high: Video_ddraw_crash.cpp:1450. Запись DAT_513e50; этим флагом ограждены группы логирования 0x41b040/0x41a280/0x425c40]
+void __cdecl video::setTraceEnabled(undefined1 param_1)
 
 {
   DAT_513e50 = param_1;
@@ -1491,8 +1509,8 @@ undefined1 FUN_0041b280(void)
   return DAT_513e51;
 }
 
-// ===== 0x41b2a0  FUN_0041b2a0  (85 байт)
-LPSTR __cdecl FUN_0041b2a0(LPCWSTR param_1)
+// ===== 0x41b2a0  WindowCompat::wideToAnsiAlloc  (85 байт)  [high: Video_ddraw_crash.cpp:1494. Два вызова WideCharToMultiByte с CP_ACP и выделение буфера длина+1; 0x41b360]
+LPSTR __cdecl WindowCompat::wideToAnsiAlloc(LPCWSTR param_1)
 
 {
   int iVar1;
@@ -1572,8 +1590,8 @@ void __cdecl FUN_0041b350(LPCSTR param_1)
   return;
 }
 
-// ===== 0x41b360  FUN_0041b360  (65 байт)
-void __cdecl FUN_0041b360(HWND param_1,LPCWSTR param_2)
+// ===== 0x41b360  WindowCompat::setWindowTitle  (65 байт)  [high: Video_ddraw_crash.cpp:1575. SetWindowTextW либо 0x41b2a0 и SetWindowTextA; вызовы из обеих веток 0x428af0/0x428be0]
+void __cdecl WindowCompat::setWindowTitle(HWND param_1,LPCWSTR param_2)
 
 {
   char cVar1;
@@ -1584,14 +1602,14 @@ void __cdecl FUN_0041b360(HWND param_1,LPCWSTR param_2)
     SetWindowTextW(param_1,param_2);
     return;
   }
-  lpString = FUN_0041b2a0(param_2);
+  lpString = WindowCompat::wideToAnsiAlloc(param_2);
   SetWindowTextA(param_1,lpString);
   _free(lpString);
   return;
 }
 
-// ===== 0x41b3b0  FUN_0041b3b0  (44 байт)
-undefined4 __cdecl FUN_0041b3b0(ushort param_1)
+// ===== 0x41b3b0  WindowCompat::setClassIconFromResource  (44 байт)  [high: Video_ddraw_crash.cpp:1593. LoadImageA с типом 1 и SetClassLongA с индексом -14 для окна 0x412e20]
+undefined4 __cdecl WindowCompat::setClassIconFromResource(ushort param_1)
 
 {
   LPCSTR name;
@@ -1612,7 +1630,7 @@ undefined4 __cdecl FUN_0041b3b0(ushort param_1)
   hInst = (HINSTANCE)FUN_00412e30();
   dwNewLong = LoadImageA(hInst,name,type,iVar2,cy,fuLoad);
   iVar2 = -0xe;
-  hWnd = (HWND)FUN_00412e20();
+  hWnd = (HWND)Window::getHandle();
   DVar1 = SetClassLongA(hWnd,iVar2,(LONG)dwNewLong);
   return CONCAT31((int3)(DVar1 >> 8),1);
 }
@@ -2776,7 +2794,7 @@ void __cdecl FUN_0041c3f0(int *param_1,uint param_2,undefined4 *param_3)
   FUN_0041b4c0(this_00,param_2);
   FUN_0041b5f0(extraout_ECX);
   FUN_0041b540(this_01,"Version");
-  FUN_00412e40((undefined4 *)&local_8);
+  Window::copyVersionWords((undefined4 *)&local_8);
   FUN_0041b570(param_1,(uint)local_8);
   FUN_0041b490(param_1,".");
   FUN_0041b570(this_02,(uint)local_6);

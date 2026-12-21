@@ -43,6 +43,7 @@ int main() {
         log("init runs", runs)
         on("tick", function(t) if t <= 3 then log("tick", t) end end)
         on("object_setup", function(actor, room) log("setup", actor, room) end)
+        on("level_end", function(name) log("closed level", name) end)
         on("ask", function(a) if a == "no" then return false end end)
     )"},
         {"scripts/levels/level_peep.lua",R"( log("peep level file", game.level) )"},
@@ -65,6 +66,11 @@ int main() {
     check(count("tick")==3&&logged("tick 3"),"one tick per clock step, other worlds ignored");
     ScriptEngineClock(&world,5000);
     check(!logged("ran too long"),"clock jump is capped");
+    ScriptEngineLevelEnd();
+    ScriptEngineLevelEnd(); // idempotent and late callbacks from the released World are ignored
+    ScriptEngineClock(&world,5001);
+    check(count("closed level level_peep")==1&&ScriptEngine::level.empty()&&ScriptEngine::tickWorld==nullptr,
+          "level exit clears scope and retires the World");
     ScriptEngineLevelStart(&world,L"..\\evil");
     check(!logged("evil"),"unsafe level name ignored");
     packScripts(data,{{"scripts/init.lua",R"( log("reloaded init", store.get("runs")) )"}});

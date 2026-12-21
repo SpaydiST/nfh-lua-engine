@@ -51,6 +51,24 @@ static void testScriptPlan() {
     auto* routine=new FixtureRoutine();
     queueOriginal(first.value,routine,&world,false);
     ScriptActors::Live live(&world);
+
+    {   // World pointer reuse still starts a fresh run.
+        double number=0;wchar_t text[64]{};
+        const auto run=[&](const char* cmd,double x) {
+            return ScriptActors::command(cmd,L"*",L"",L"",x,0,0,&number,text,64);
+        };
+        check(run("goal_set",5)==1&&run("level_win",0)==1&&ScriptActors::winRequested,
+            "running world accepts an explicit goal and a result");
+        {
+            ScriptActors::NoWorld noWorld;
+            check(run("goal_set",9)==-1&&run("score_get",0)==-1,
+                "teardown cannot change the next world's native rules");
+        }
+        ScriptActors::reset(&world);
+        check(run("goal_get",0)==3&&number==100&&!ScriptActors::winRequested
+            &&!ScriptActors::loseRequested&&!ScriptActors::catchRequested,
+            "new run in reused World returns to default result state");
+    }
     auto command=[&]() {
         Ref approach;
         native<void**(__cdecl*)(void**,void*,bool)>(0x434cc0)(&approach.value,targetName.value,true);
@@ -92,6 +110,51 @@ static void testScriptPlan() {
     queue=jobs(first.value);
     check(newer->ok&&std::find(queue.begin(),queue.end(),older)==queue.end()&&!queue.empty()&&queue[0]==routine2,"only the routine is left");
     release(older);release(newer);
+
+    // A Use which is dropped by the real installed veto hook is not a
+    // successful script command, even when its approach finished first.
+    {
+        static unsigned vetoes=0,completions=0;
+        vetoes=completions=0;
+        const auto previous=ScriptBridge::emitEvent3;
+        ScriptBridge::emitEvent3=[](const char* ev,const wchar_t* who,const wchar_t* what,const wchar_t* action,double)->int {
+            if(wcscmp(who,L"neighbor")||wcscmp(what,L"kit/desk")||wcscmp(action,L"read"))return 0;
+            if(!strcmp(ev,"actor_action")) { ++vetoes;return 1; }
+            if(!strcmp(ev,"action_done"))++completions;
+            return 0;
+        };
+        auto* refused=command();
+        for(unsigned i=0;i<600&&!ScriptActors::plans.empty();++i)tick();
+        ScriptBridge::emitEvent3=previous;
+        check(ScriptActors::plans.empty()&&vetoes==1&&completions==0&&!refused->ok,
+            "a vetoed Use ends the script plan without success");
+        release(refused);
+    }
+    {
+        ScriptActors::seen.push_back({first.value,room.value,{}});
+        static unsigned stops=0;
+        stops=0;
+        retain(routine2);
+        auto* stopped=command();
+        const auto previous=ScriptBridge::emitEvent;
+        ScriptBridge::emitEvent=[](const char* ev,const wchar_t* who,const wchar_t* kind,double ok)->int {
+            if(!strcmp(ev,"actor_done")&&!wcscmp(who,L"neighbor")&&!wcscmp(kind,L"use")&&ok==0)++stops;
+            return 0;
+        };
+        wchar_t text[64]{};
+        check(ScriptActors::command("actor_stop",L"neighbor",L"",L"",0,0,0,nullptr,text,64)==1
+            &&ScriptActors::plans.empty()&&stopped->cancelled&&stops==1,
+            "public actor.stop reports exactly one failure");
+        check(ScriptActors::command("actor_stop",L"neighbor",L"",L"",0,0,0,nullptr,text,64)==1
+            &&stops==1,"stopping an empty plan does not send a spurious completion");
+        ScriptBridge::emitEvent=previous;
+        ScriptActors::seen.clear();
+        release(stopped);
+        // Full interruption drops other jobs too; restore a routine for
+        // the following puppet tests without calling the script API.
+        if(!queued(first.value,routine2))queueOriginal(first.value,routine2,&world,false);
+        release(routine2);
+    }
     // Puppet: a Hold sits in front of the routine; commands run ahead of it; releasing resumes the routine.
     {
         stage="puppet hold keeps the routine waiting";
@@ -179,6 +242,33 @@ static void testScriptPlan() {
         check(run("object_x",L"kit/desk",L"",0,0,0)==3&&number==100,"object x");
         check(run("object_hx",L"kit/desk",L"neighbor",0,0,0)==3&&number==700,"approach point = XML offset 600 + shift 100");
         check(run("object_move",L"kit/desk",L"",321,0,0)==1&&field<LONG>(target.value,0x28)==321&&field<LONG>(target.value,0x2c)==0,"object moves");
+
+        // Build 84 updates the eligible actor's depth only when crossing
+        // path1.y. The queue receives layer 4, then layer 3 on return.
+        {
+            static std::vector<unsigned> depth;
+            static unsigned positions;
+            depth.clear();positions=0;
+            struct MoveQueue {
+                static void __fastcall post(void*,void*,void* msg) {
+                    const auto vt=field<void*>(msg,0);
+                    if(!named(field<void*>(msg,4),L"neighbor"))return;
+                    if(vt==native<void*>(0x4e09b0))depth.push_back(field<unsigned>(msg,8));
+                    if(vt==native<void*>(0x4e0974))++positions;
+                }
+            };
+            void* table[3]={nullptr,nullptr,reinterpret_cast<void*>(&MoveQueue::post)};
+            void* fakeQueue[1]={table};
+            void* saved=field<void*>(&world,8);field<void*>(&world,8)=fakeQueue;
+            field<LONG>(first.value,0x2c)=420;
+            const bool moved=run("object_move",L"neighbor",L"",100,419,0)==1
+                &&run("object_move",L"neighbor",L"",100,418,0)==1
+                &&run("object_move",L"neighbor",L"",100,420,0)==1;
+            field<void*>(&world,8)=saved;
+            check(moved&&depth==std::vector<unsigned>{4,3}&&positions==3
+                &&field<LONG>(first.value,0x2c)==420,
+                "object.move follows the native actor layer boundary and posts every position");
+        }
         {   // The graphic object follows through the game's own position message on the world queue.
             struct Posted { std::vector<std::wstring> names;std::vector<POINT> points;bool ok=true;void* kept=nullptr;void* delivered=nullptr; };
             static Posted posted;posted=Posted{};

@@ -4,8 +4,8 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x40c080  FUN_0040c080  (305 байт)
-void __thiscall FUN_0040c080(void *this,int *param_1,int *param_2)
+// ===== 0x40c080  UserData::loadProfile  (305 байт)  [medium: src/app/App_progress.cpp:7 — Путь в +0x28; флаг сброса очищает два контейнера; разбор через 0x40e470 и 0x40e4f0 с продолжением 0x40c1c7]
+void __thiscall UserData::loadProfile(void *this,int *param_1,int *param_2)
 
 {
   int iVar1;
@@ -274,8 +274,8 @@ void FUN_0040c301(void)
   return;
 }
 
-// ===== 0x40c350  FUN_0040c350  (724 байт)
-void __fastcall FUN_0040c350(void *param_1)
+// ===== 0x40c350  UserData::writeXml  (724 байт)  [high: src/app/App_progress.cpp:277 — После 0x40c6d0 пишет userdata и level через XML writer; name/state/score/quota]
+void __fastcall UserData::writeXml(void *param_1)
 
 {
   int *piVar1;
@@ -293,7 +293,7 @@ void __fastcall FUN_0040c350(void *param_1)
   puStack_c = &LAB_004960d7;
   pvStack_10 = ExceptionList;
   local_14 = &stack0xffffffcc;
-  FUN_0040c6d0(param_1,&local_1c);
+  UserData::updateSetAwards(param_1,&local_1c);
   local_8 = 1;
   psVar4 = (short *)((int)param_1 + 0x28);
   ppiVar3 = &local_18;
@@ -418,8 +418,8 @@ int * FUN_0040c63e(void)
   return piVar2;
 }
 
-// ===== 0x40c6d0  FUN_0040c6d0  (583 байт)
-undefined4 * __thiscall FUN_0040c6d0(void *this,undefined4 *param_1)
+// ===== 0x40c6d0  UserData::updateSetAwards  (583 байт)  [medium: src/app/App_progress.cpp:421 — По вызову 0x40c350 обходит наборы с индекса 1 и сравнивает состояния 4/5/6; счётчики в выводе Ghidra искажены]
+undefined4 * __thiscall UserData::updateSetAwards(void *this,undefined4 *param_1)
 
 {
   int iVar1;
@@ -516,7 +516,7 @@ LAB_0040c780:
                   (**(code **)(*(int *)this + 0x24))();
 LAB_0040c8ef:
                   puStackY_3c = (undefined4 *)0x40c8fe;
-                  FUN_0045f670(&local_20,(int *)(*piVar9 + 4));
+                  RefSlot::assignRetaining(&local_20,(int *)(*piVar9 + 4));
                 }
               }
               else if (*(int *)(iVar1 + 0x1c) != 5) {
@@ -559,14 +559,14 @@ LAB_0040c811:
   return param_1;
 }
 
-// ===== 0x40c920  FUN_0040c920  (170 байт)
-int * __cdecl FUN_0040c920(int *param_1,undefined4 param_2,undefined4 param_3)
+// ===== 0x40c920  UserData::createAndLoad  (170 байт)  [high: src/app/App_progress.cpp:562 — 0x40eb00 передаёт userdata.ngh; 0x40e580 и виртуальный +0x30 с флагом 0]
+int * __cdecl UserData::createAndLoad(int *param_1,undefined4 param_2,undefined4 param_3)
 
 {
   int *piVar1;
   int *local_18;
   
-  piVar1 = (int *)FUN_0040e580(&param_2);
+  piVar1 = (int *)UserData::allocate(&param_2);
   piVar1 = (int *)*piVar1;
   local_4._0_1_ = 2;
   if (piVar1 != (int *)0x0) {
@@ -600,11 +600,11 @@ undefined4 * FUN_0040c9d0(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x40ca40  FUN_0040ca40  (1752 байт)
+// ===== 0x40ca40  UserDataXml::applyElement  (1752 байт)  [medium: src/app/App_progress.cpp:603 — Читает только существующий level через +0x10; state/score/reachable/quota/minquota/time; нет создания через 0x40d9a0]
 /* WARNING: Removing unreachable block (ram,0x0040cf56) */
 /* WARNING: Removing unreachable block (ram,0x0040cfef) */
 
-void __thiscall FUN_0040ca40(void *this,undefined4 *param_1,int *param_2)
+void __thiscall UserDataXml::applyElement(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -887,10 +887,10 @@ void FUN_0040d120(undefined4 *param_1)
   return;
 }
 
-// ===== 0x40d170  FUN_0040d170  (1988 байт)
+// ===== 0x40d170  LevelDataXml::defineElement  (1988 байт)  [medium: src/app/App_progress.cpp:890 — Парсит nextset и level; если запись не найдена вызывает 0x40d9a0; state меняется только из нуля]
 /* WARNING: Removing unreachable block (ram,0x0040d463) */
 
-void __thiscall FUN_0040d170(void *this,undefined4 *param_1,int *param_2)
+void __thiscall LevelDataXml::defineElement(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -1000,7 +1000,7 @@ void __thiscall FUN_0040d170(void *this,undefined4 *param_1,int *param_2)
       (**(code **)(**(int **)((int)this + 4) + 0x10))();
       local_14 = (int *)CONCAT31(local_14._1_3_,10);
       if (unaff_EDI == (int *)0x0) {
-        piVar3 = (int *)FUN_0040d9a0();
+        piVar3 = (int *)LevelProgress::allocateZeroed();
         local_14._0_1_ = 0xb;
         piVar14 = piStack_2c;
         if ((undefined4 *)*piVar3 != (undefined4 *)0x0) {
@@ -1205,8 +1205,8 @@ void FUN_0040d940(void)
   return;
 }
 
-// ===== 0x40d9a0  FUN_0040d9a0  (68 байт)
-void FUN_0040d9a0(void)
+// ===== 0x40d9a0  LevelProgress::allocateZeroed  (68 байт)  [high: src/app/App_progress.cpp:1208 — Ветка отсутствующего уровня 0x40d170: 0x28 байт и vtable 0x4e7184; девять остальных слов обнулены]
+void LevelProgress::allocateZeroed(void)
 
 {
   undefined4 *puVar1;

@@ -4,8 +4,25 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x409110  FUN_00409110  (166 байт)
-void FUN_00409110(int param_1)
+// B84 static: см. ../../EPISODE_INTRO_B84.md и ../../tools/verify_episode_intro_b84.py.
+// 409110, 4091cc, 4092a3, 40935e — части одного пути с EDI=view, общим EBP
+// и EH-блоками; не вызывать их как четыре самостоятельные C++ функции.
+// Успешный путь без ref/EH (v — виртуальный вызов, смещения в hex):
+//   q = createMsgList(); strings = v(view[08],44)(); v(strings,18)()
+//   load(path) = v(strings,14)(v(404d40(...),14)(path))
+//   load("generic\\strings.xml")
+//   key = 413940(view[4c], buffer=ebp-234h, limit=100h)
+//   load(format("%s\\strings.xml", key))
+//   load(format("dialogs\\briefing\\%s.xml", key))   // 4092a3, та же строка key
+//   v(view[04][18],18)(v(strings,0c)("loading","analyse"))
+//   v(view[2c],08)(q, view[4c])                     // 409437: GameLoader
+//   for dst in {view[10],view[14],view[1c]}: v(q,18)(dst)
+//   sink = 409c20(&view[20]); while !v(q,10)(): v(v(q,0c)(),08)(sink)
+// Не смешивать с очередью view[18]: она позднее принимает из World 4e09a4
+// для отдельной анимации GFX:10011ff0, где 10012249 ищет briefing/title.
+//
+// ===== 0x409110  Loading::loadGenericStrings  (166 байт)  [high: src/app/App_options_loading.cpp:7 — 0x409560 и 0x409660 → generic\strings.xml → 0x4091cc]
+void Loading::loadGenericStrings(int param_1)
 
 {
   undefined4 *puVar1;
@@ -57,7 +74,7 @@ void FUN_00409110(int param_1)
   local_38 = (int *)0x0;
   local_8 = CONCAT31(local_8._1_3_,5);
   (**(code **)(*local_30[0] + 0x14))();
-  FUN_004091cc();
+  Loading::loadLevelStringsPart();
   return;
 }
 
@@ -69,8 +86,8 @@ undefined * Catch_004091b6(void)
   return &DAT_4091c9;
 }
 
-// ===== 0x4091cc  FUN_004091cc  (191 байт)
-void FUN_004091cc(void)
+// ===== 0x4091cc  Loading::loadLevelStringsPart  (191 байт)  [high: src/app/App_options_loading.cpp:72 — Продолжение 0x409110: путь %s\strings.xml из поля +0x4c и вызов 0x4092a3]
+void Loading::loadLevelStringsPart(void)
 
 {
   int iVar1;
@@ -110,7 +127,7 @@ void FUN_004091cc(void)
   *(undefined1 *)(unaff_EBP + -4) = 9;
   *(undefined1 **)(unaff_EBP + -0x30) = &stack0xfffffff4;
   (**(code **)(iVar1 + 0x14))();
-  FUN_004092a3();
+  Loading::loadBriefingPart();
   return;
 }
 
@@ -124,8 +141,8 @@ undefined * Catch_0040928b(void)
   return &DAT_4092a0;
 }
 
-// ===== 0x4092a3  FUN_004092a3  (163 байт)
-void FUN_004092a3(void)
+// ===== 0x4092a3  Loading::loadBriefingPart  (163 байт)  [high: src/app/App_options_loading.cpp:127 — Продолжение 0x4091cc: формат dialogs\briefing\%s.xml и передача результата через слот +0x14]
+void Loading::loadBriefingPart(void)
 
 {
   int iVar1;
@@ -175,10 +192,10 @@ undefined * Catch_00409346(void)
   return &DAT_40935b;
 }
 
-// ===== 0x40935e  App::handleShortcut  (510 байт)  [medium: содержит строки fill_inventory/toggle_ui/toggle_applause/analyse]
+// ===== 0x40935e  Loading::dispatchInitialEpisodeMessagesPart  (510 байт)  [high: 409344 → 40935e; общий кадр 409110, подпись loading/analyse и GameLoader+08 → три очереди]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-void App::handleShortcut(void)
+void Loading::dispatchInitialEpisodeMessagesPart(void)
 
 {
   int iVar1;
@@ -335,7 +352,7 @@ int * __cdecl FUN_00409560(int *param_1)
     (**(code **)(*local_1c + 4))();
   }
   local_8 = CONCAT31(local_8._1_3_,6);
-  FUN_00409110((int)piVar1);
+  Loading::loadGenericStrings((int)piVar1);
   local_8 = 5;
   *param_1 = (int)piVar1;
   if (piVar1 != (int *)0x0) {
@@ -395,7 +412,7 @@ int * __cdecl FUN_00409660(int *param_1)
     (**(code **)(*local_1c + 4))();
   }
   local_8 = CONCAT31(local_8._1_3_,5);
-  FUN_00409110((int)piVar1);
+  Loading::loadGenericStrings((int)piVar1);
   local_8 = 4;
   *param_1 = (int)piVar1;
   if (piVar1 != (int *)0x0) {
@@ -1008,8 +1025,8 @@ undefined4 * FUN_00409e80(undefined4 *param_1,undefined4 *param_2)
   return param_1;
 }
 
-// ===== 0x409ef0  FUN_00409ef0  (2512 байт)
-void __thiscall FUN_00409ef0(void *this,undefined4 *param_1,int *param_2)
+// ===== 0x409ef0  GameOptionsXml::onElement  (2512 байт)  [high: src/app/App_options_loading.cpp:1011 — Читает ingame/screen/sfx/system/capture через атрибуты +0x14; пара к сериализатору 0x40a920]
+void __thiscall GameOptionsXml::onElement(void *this,undefined4 *param_1,int *param_2)
 
 {
   bool bVar1;
@@ -1166,18 +1183,18 @@ void __thiscall FUN_00409ef0(void *this,undefined4 *param_1,int *param_2)
           local_10 = &stack0xffffffc8;
           piVar2 = (int *)(**(code **)(*param_2 + 0x14))();
           local_c._0_1_ = 0x16;
-          FUN_0045f670((void *)(*(int *)((int)this + 4) + 0x38),piVar2);
+          RefSlot::assignRetaining((void *)(*(int *)((int)this + 4) + 0x38),piVar2);
           FUN_0044bb80((int *)&piStack_18);
           piStack_18 = (int *)&stack0xffffffc0;
           piVar2 = (int *)(**(code **)(*param_2 + 0x14))();
           piStack_14._0_1_ = 0x17;
-          FUN_0045f670((void *)(*(int *)((int)this + 4) + 0x3c),piVar2);
+          RefSlot::assignRetaining((void *)(*(int *)((int)this + 4) + 0x3c),piVar2);
           piStack_14 = (int *)CONCAT31(piStack_14._1_3_,1);
           FUN_0044bb80((int *)&local_20);
           local_20 = (int *)&stack0xffffffb8;
           piVar2 = (int *)(**(code **)(*param_2 + 0x14))();
           piStack_1c._0_1_ = 0x18;
-          FUN_0045f670((void *)(*(int *)((int)this + 4) + 0x40),piVar2);
+          RefSlot::assignRetaining((void *)(*(int *)((int)this + 4) + 0x40),piVar2);
           piStack_1c = (int *)CONCAT31(piStack_1c._1_3_,1);
           FUN_0044bb80((int *)&stack0xffffffd8);
           (**(code **)(*param_2 + 0x14))();
@@ -1386,8 +1403,8 @@ void FUN_0040a8c0(void)
   return;
 }
 
-// ===== 0x40a920  FUN_0040a920  (1405 байт)
-void __thiscall FUN_0040a920(void *this,int *param_1)
+// ===== 0x40a920  GameOptions::writeXml  (1405 байт)  [high: src/app/App_options_loading.cpp:1389 — 0x40f0a0 → gameoptions.xml с корнем gameoptions и пятью секциями; bitdepth и backbuffer пишутся константами]
+void __thiscall GameOptions::writeXml(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -1576,7 +1593,7 @@ undefined4 FUN_0040afb0(void)
   undefined1 *puStack_14;
   void *pvStack_10;
   
-  puVar1 = (undefined4 *)FUN_00401150();
+  puVar1 = (undefined4 *)App::retainUserData();
   (**(code **)(*(int *)*puVar1 + 0x48))();
   puStack_8._0_1_ = 3;
   if (local_3c != (int *)0x0) {
@@ -1619,7 +1636,7 @@ undefined4 FUN_0040afb0(void)
     goto switchD_0040b01b_caseD_2;
   case 3:
     if (*(int *)(unaff_retaddr + 8) == 2) {
-      puVar1 = (undefined4 *)FUN_00401150();
+      puVar1 = (undefined4 *)App::retainUserData();
       puStack_8._0_1_ = 10;
       piStackY_58 = (int *)0x40b0db;
       uVar3 = (**(code **)(*(int *)*puVar1 + 0x38))();
@@ -1629,7 +1646,7 @@ undefined4 FUN_0040afb0(void)
       }
       goto switchD_0040b01b_caseD_2;
     }
-    puVar1 = (undefined4 *)FUN_00401150();
+    puVar1 = (undefined4 *)App::retainUserData();
     piStackY_58 = (int *)0x40b10b;
     (**(code **)(*(int *)*puVar1 + 0x38))();
     pvStack_c._0_1_ = 3;
@@ -1662,7 +1679,7 @@ undefined4 FUN_0040afb0(void)
     iVar4 = *piVar2;
     goto LAB_0040b1ff;
   case 4:
-    puVar1 = (undefined4 *)FUN_00401150();
+    puVar1 = (undefined4 *)App::retainUserData();
     piStackY_58 = (int *)0x40b1c1;
     uVar3 = (**(code **)(*(int *)*puVar1 + 0x38))();
     break;
@@ -1697,7 +1714,7 @@ undefined4 __thiscall FUN_0040b250(void *this,int param_1)
   undefined4 uVar2;
   int *unaff_ESI;
   
-  puVar1 = (undefined4 *)FUN_00401150();
+  puVar1 = (undefined4 *)App::retainUserData();
   uVar2 = (**(code **)(*(int *)*puVar1 + 0x38))(*(undefined1 *)(param_1 + 4));
   if (unaff_ESI != (int *)0x0) {
     uVar2 = (**(code **)(*unaff_ESI + 4))();
@@ -1857,8 +1874,8 @@ undefined4 __thiscall FUN_0040b5c0(void *this,undefined4 param_1)
   return CONCAT31((int3)((uint)uVar1 >> 8),1);
 }
 
-// ===== 0x40b610  FUN_0040b610  (124 байт)
-undefined4 * FUN_0040b610(undefined4 *param_1,undefined4 *param_2)
+// ===== 0x40b610  UserData::initStorage  (124 байт)  [medium: src/app/App_options_loading.cpp:1860 — 0x40e580 → обнуление векторов +8/+0x18 и сохранение интерфейса +0x24 для 0x40c350]
+undefined4 * UserData::initStorage(undefined4 *param_1,undefined4 *param_2)
 
 {
   

@@ -129,13 +129,13 @@ template<class Available,class Draw>
 const Choice* pick(const Choices& choices,Available available,Draw draw) {
     if(choices.empty()||choices.size()>maxChoices)return nullptr;
     std::array<const Choice*,maxChoices> live{};
-    size_t count=0;unsigned total=0;
+    size_t count=0;unsigned weightSum=0;
     for(const auto& c:choices)if(c.weight>=1&&c.weight<=10000&&available(c.action)) {
-        total+=c.weight;live[count++]=&c;
+        weightSum+=c.weight;live[count++]=&c;
     }
-    if(!total)return nullptr;
-    auto roll=draw(total); // uniform 0..total-1, once per attempt
-    if(roll>=total)return nullptr;
+    if(!weightSum)return nullptr;
+    auto roll=draw(weightSum); // uniform 0..weightSum-1, once per attempt
+    if(roll>=weightSum)return nullptr;
     for(size_t i=0;i<count;++i) {
         if(roll<live[i]->weight)return live[i];
         roll-=live[i]->weight;

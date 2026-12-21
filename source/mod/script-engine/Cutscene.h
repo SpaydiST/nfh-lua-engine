@@ -170,7 +170,7 @@ static bool playVideo(const std::wstring& root,const std::wstring& relative,bool
         std::vector<BYTE> rows;
         const DWORD pid=GetCurrentProcessId();
         const ULONGLONG begin=GetTickCount64();
-        bool skipped=false;
+        bool skipped=false,completed=false;
         for(;;) {
             MSG message{};
             while(PeekMessageW(&message,screen,0,0,PM_REMOVE)) { TranslateMessage(&message);DispatchMessageW(&message); }
@@ -178,7 +178,7 @@ static bool playVideo(const std::wstring& root,const std::wstring& relative,bool
             if(skippable&&skipKey(foreground,0,pid,GetAsyncKeyState(VK_ESCAPE))) { skipped=true;break; }
             const BYTE* frame=nullptr;size_t size=0;
             const int status=decoder->next(&frame,&size);
-            if(status==2)break;
+            if(status==2) { completed=SUCCEEDED(decoder->error());break; }
             if(status==1)showFrame(screen,frame,size,width,height,rows);
             else MsgWaitForMultipleObjectsEx(0,nullptr,5,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
             if(GetTickCount64()-begin>6ull*60*60*1000)break;
@@ -188,14 +188,31 @@ static bool playVideo(const std::wstring& root,const std::wstring& relative,bool
         // Keys pressed during the clip (the skip included) must not reach the menu.
         MSG key{};while(PeekMessageW(&key,game,WM_KEYFIRST,WM_KEYLAST,PM_REMOVE)) {}
         if(skipped)log("Cutscene skipped by the player.");
-        return true;
+        return skipped||completed;
     } catch(...) { log("Cutscene failed; continuing."); }
     return false;
 }
 
 // ---- frame sequences: <folder>/0001.tga, 0002.tga ... in gfxdata.bnd (or modloader.bnd), shown at fps ----
-static bool (*playSoundFile)(const std::string&);
-static void (*stopSoundFile)(const std::string&);      // set by the engine: sfxdata.bnd path through the game's sound
+// Open through the game's active sound filesystem (stock quality selection and
+// mod overlays), but play a private Miles sample. Stopping a cutscene then
+// cannot stop other users of the same filename.
+static std::vector<BYTE> readFrameSound(const std::string& path) {
+    auto** owner=CustomLoading::LoadingAudio::engineSlot;
+    if(path.empty()||!owner||!*owner||!field<BYTE>(*owner,0x54))return {};
+    void* engine=*owner;
+    CustomLoading::LoadingAudio::Lock lock(engine);
+    void* fs=field<void*>(engine,0x48);
+    if(!fs)return {};
+    struct File { void* handle=nullptr;~File(){CustomLoading::release(handle);} } f;
+    method<void**(__thiscall*)(void*,void**,const char*)>(fs,0x10)(fs,&f.handle,path.c_str());
+    if(!f.handle)return {};
+    const auto size=method<unsigned(__thiscall*)(void*)>(f.handle,0x1c)(f.handle);
+    if(!size||size>(64u<<20))return {};
+    std::vector<BYTE> bytes(size);
+    if(method<unsigned(__thiscall*)(void*,void*,unsigned)>(f.handle,0x18)(f.handle,bytes.data(),size)!=size)return {};
+    return bytes;
+}
 static bool readFrame(const std::wstring& root,const std::string& name,std::vector<BYTE>& out) {
     std::wstring relative;for(char c:name)relative.push_back(c=='/'?L'\\':static_cast<wchar_t>(static_cast<unsigned char>(c)));
     const auto data=ModStorage::dataRoot();
@@ -239,10 +256,16 @@ static bool playFrames(const std::wstring& root,const std::string& folder,int fp
         RECT client{};GetClientRect(game,&client);POINT origin{0,0};ClientToScreen(game,&origin);
         const int width=client.right,height=client.bottom;
         if(width<=0||height<=0)return false;
-        Pause pause;
+        auto samples=readFrameSound(sound); // owns the PCM bytes until after the private voice stops
+        std::unique_ptr<Pause> pause;
+        CustomLoading::LoadingAudio voice;
+        const bool audible=CustomLoading::validWav(samples)&&voice.play(samples,1);
+        if(!audible) {
+            if(!sound.empty())log(("Cutscene '"+label+"': cannot play "+sound+".").c_str());
+            pause=std::make_unique<Pause>();
+        }
         HWND screen=makeScreen(game,origin.x,origin.y,width,height);
         if(!screen) { log("Cannot create the cutscene window; continuing.");return false; }
-        if(!sound.empty()&&playSoundFile&&!playSoundFile(sound))log(("Cutscene '"+label+"': cannot play "+sound+".").c_str());
         log(("Playing frames '"+label+"' ("+std::to_string(frames.size())+" at "+std::to_string(fps)+" fps)"+(skippable?"; Esc skips.":"; it cannot be skipped.")).c_str());
         const DWORD pid=GetCurrentProcessId();
         const ULONGLONG begin=GetTickCount64();
@@ -255,10 +278,11 @@ static bool playFrames(const std::wstring& root,const std::string& folder,int fp
             const size_t index=static_cast<size_t>((GetTickCount64()-begin)*fps/1000);
             if(index>=frames.size())break;
             if(index!=shown) { showTga(screen,frames[index],width,height);shown=index; }
+            if(audible)voice.update();
             MsgWaitForMultipleObjectsEx(0,nullptr,4,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
         }
         DestroyWindow(screen);
-        if(!sound.empty()&&skipped){ if(stopSoundFile)stopSoundFile(sound); }
+        voice.stop(); // normal end, Escape, and exceptions all release the owned sample
         MSG key{};while(PeekMessageW(&key,game,WM_KEYFIRST,WM_KEYLAST,PM_REMOVE)) {}
         if(skipped)log("Cutscene skipped by the player.");
         return true;
@@ -327,7 +351,8 @@ static bool playEntry(const std::wstring& root,const CutsceneXml::Entry& e) {
     bool done=false;
     if(e.type==CutsceneXml::Video)done=playVideo(root,videoPath(e),e.skippable,e.name);
     else if(e.type==CutsceneXml::Frames)done=playFrames(root,e.file,e.fps,e.sound,e.skippable,e.name);
-    else if(e.type==CutsceneXml::Scene)done=startScene&&startScene(e.name,e.file,e.live,e.skippable);
+    else if(e.type==CutsceneXml::Scene)
+        return startScene&&startScene(e.name,e.file,e.live,e.skippable); // asynchronous; Lua reports completion
     if(done&&e.once) { seen.insert(e.name);saveSeen(); }
     return done;
 }
@@ -338,7 +363,7 @@ static int fire(const std::wstring& root,const std::string& event,const std::wst
     for(wchar_t c:level)narrow.push_back(c<128?static_cast<char>(c):'?');
     int declared=0;
     for(const auto& e:entries) {
-        if(e.on!=event||(!e.level.empty()&&!level.empty()&&e.level!=narrow))continue;
+        if(e.on!=event||(!e.level.empty()&&e.level!=narrow))continue;
         ++declared;playEntry(root,e);
     }
     return declared;
@@ -371,7 +396,17 @@ static ScriptCore::Value command(const std::string& name,const std::vector<Scrip
         log(("cutscene.play: no cutscene '"+text+"' in dialogs/cutscenes.xml.").c_str());
         return Value(false);
     }
-    if(name=="cutscene_fire")return Value(static_cast<double>(playing?0:fire(currentRoot(),text,currentLevel)));
+    if(name=="cutscene_fire") {
+        const auto level=args.size()>1&&args[1].type==Value::Text?widen(args[1].text):currentLevel;
+        return Value(static_cast<double>(playing?0:fire(currentRoot(),text,level)));
+    }
+    if(name=="cutscene_scene_done") {
+        for(const auto& e:entries)if(e.name==text&&e.type==CutsceneXml::Scene&&e.once) {
+            if(seen.insert(text).second)saveSeen();
+            return Value(true);
+        }
+        return Value(false);
+    }
     if(name=="cutscene_level") { currentLevel=widen(text);return Value(true); }
     if(name=="cutscene_reset") {
         if(text.empty())seen.clear(); else seen.erase(text);

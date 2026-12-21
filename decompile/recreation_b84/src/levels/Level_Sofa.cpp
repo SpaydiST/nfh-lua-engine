@@ -4,8 +4,8 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x46f1a0  FUN_0046f1a0  (36 байт)
-void __fastcall FUN_0046f1a0(undefined4 *param_1)
+// ===== 0x46f1a0  Level_Sofa::initFields  (36 байт)  [high: Level_Sofa.cpp:7. 0x470600 create_Level_Sofa: new(0x24) → инициализация с PTR_LAB_004e4f78 → PTR_FUN_004e4f90]
+void __fastcall Level_Sofa::initFields(undefined4 *param_1)
 
 {
   *(undefined1 *)(param_1 + 1) = 0;
@@ -30,8 +30,8 @@ void __fastcall FUN_0046f1d0(void *param_1)
   return;
 }
 
-// ===== 0x46f1f0  FUN_0046f1f0  (109 байт)
-int * FUN_0046f1f0(int *param_1,void *param_2)
+// ===== 0x46f1f0  Level_Sofa::resolveSofaName  (109 байт)  [high: Level_Sofa.cpp:33. обёртка 0x47a0b0 с STR_lir_sofa; результат используется в 0x46f4c0 и 0x46f650 для sit и surprise]
+int * Level_Sofa::resolveSofaName(int *param_1,void *param_2)
 
 {
   
@@ -39,8 +39,8 @@ int * FUN_0046f1f0(int *param_1,void *param_2)
   return param_1;
 }
 
-// ===== 0x46f260  FUN_0046f260  (109 байт)
-int * FUN_0046f260(int *param_1,void *param_2)
+// ===== 0x46f260  Level_Sofa::resolveToiletName  (109 байт)  [high: Level_Sofa.cpp:42. обёртка 0x47a0b0 с STR_toi_toilet; 0x46f650 case 11 использует результат для действия с бумагой и без неё]
+int * Level_Sofa::resolveToiletName(int *param_1,void *param_2)
 
 {
   
@@ -48,9 +48,9 @@ int * FUN_0046f260(int *param_1,void *param_2)
   return param_1;
 }
 
-// ===== 0x46f2d0  FUN_0046f2d0  (384 байт)
+// ===== 0x46f2d0  Level_Sofa::handleTrigger  (384 байт)  [medium: Level_Sofa.cpp:51. строка Level05::handleTrigger; +0x0c ← +0x10; затем 0x47e120; привязка к Sofa по блоку адресов и полям]
 void __thiscall
-FUN_0046f2d0(void *this,void *param_1,void *param_2,undefined4 *param_3,int *param_4,int *param_5)
+Level_Sofa::handleTrigger(void *this,void *param_1,void *param_2,undefined4 *param_3,int *param_4,int *param_5)
 
 {
   int *piVar1;
@@ -67,13 +67,13 @@ FUN_0046f2d0(void *this,void *param_1,void *param_2,undefined4 *param_3,int *par
     uStack_3 = 0;
     piVar2 = param_4;
     piVar1 = FUN_00418130(param_1,(int *)&local_1c);
-    FUN_00448bf0((void *)*piVar1,&param_5,piVar2);
+    Level::findGLObject((void *)*piVar1,&param_5,piVar2);
     if (local_1c != (int *)0x0) {
       (**(code **)(*local_1c + 4))();
     }
     local_1c = (int *)0x0;
     FUN_00422c40(param_5 != (int *)0x0,"Level05::handleTrigger : Object not found");
-    piVar2 = FUN_00444b00(param_5,(int *)&local_10);
+    piVar2 = GLObject::getRoom(param_5,(int *)&local_10);
     piVar2 = FUN_00418130((void *)*piVar2,(int *)&piStack_14);
     if ((undefined4 *)*piVar2 != (undefined4 *)0x0) {
       (*(code *)**(undefined4 **)*piVar2)();
@@ -108,8 +108,8 @@ FUN_0046f2d0(void *this,void *param_1,void *param_2,undefined4 *param_3,int *par
   return;
 }
 
-// ===== 0x46f4c0  FUN_0046f4c0  (388 байт)
-void __thiscall FUN_0046f4c0(void *this,void *param_1,void *param_2)
+// ===== 0x46f4c0  Level_Sofa::queueSofaSit  (388 байт)  [high: Level_Sofa.cpp:111. 0x46f650 case 1; индекс +0x14: 0/4 → sit_beer; 1 → sit_remo; прочие → sit; цель 0x46f1f0 передаётся в 0x479c70]
+void __thiscall Level_Sofa::queueSofaSit(void *this,void *param_1,void *param_2)
 
 {
   int iVar1;
@@ -128,7 +128,7 @@ void __thiscall FUN_0046f4c0(void *this,void *param_1,void *param_2)
       local_10 = &stack0xffffffd0;
       local_14 = &stack0xffffffcc;
       puVar3 = STR_sit_remo;
-      piVar2 = FUN_0046f1f0((int *)&local_1c,param_1);
+      piVar2 = Level_Sofa::resolveSofaName((int *)&local_1c,param_1);
       local_10 = &stack0xffffffc4;
       _local_4 = CONCAT31(uStack_3,4);
       FUN_00479c70(param_1,param_2,(int *)*piVar2,puVar3);
@@ -139,7 +139,7 @@ void __thiscall FUN_0046f4c0(void *this,void *param_1,void *param_2)
       local_14 = &stack0xffffffd0;
       local_10 = &stack0xffffffcc;
       puVar3 = STR_sit;
-      piVar2 = FUN_0046f1f0((int *)&local_20,param_1);
+      piVar2 = Level_Sofa::resolveSofaName((int *)&local_20,param_1);
       local_10 = &stack0xffffffc4;
       _local_4 = CONCAT31(uStack_3,10);
       FUN_00479c70(param_1,param_2,(int *)*piVar2,puVar3);
@@ -149,7 +149,7 @@ void __thiscall FUN_0046f4c0(void *this,void *param_1,void *param_2)
   local_10 = &stack0xffffffd0;
   local_14 = &stack0xffffffcc;
   puVar3 = STR_sit_beer;
-  piVar2 = FUN_0046f1f0((int *)&local_18,param_1);
+  piVar2 = Level_Sofa::resolveSofaName((int *)&local_18,param_1);
   local_10 = &stack0xffffffc4;
   _local_4 = CONCAT31(uStack_3,7);
   FUN_00479c70(param_1,param_2,(int *)*piVar2,puVar3);
@@ -244,7 +244,7 @@ switchD_0046f6a1_caseD_0:
     break;
   case (void *)0x1:
     uStack_3 = uVar2;
-    FUN_0046f4c0(this,param_1,param_2);
+    Level_Sofa::queueSofaSit(this,param_1,param_2);
     if ((*(char *)((int)this + 0x1c) == '\0') || (*(int *)((int)this + 0x14) != 0)) {
       pvVar8 = (void *)(*(int *)((int)this + 0x14) + 1);
       *(void **)((int)this + 0x14) = pvVar8;
@@ -268,15 +268,15 @@ switchD_0046f6a1_caseD_0:
     FUN_0047a0b0((int *)&local_a0,param_1,STR_kit_beer);
     bVar3 = wstring_equals(local_a0,STR_kit_laxativebeer);
     *(bool *)((int)this + 0x1c) = bVar3;
-    piVar9 = FUN_00476770(&local_34);
-    FUN_0045f670(&local_9c,piVar9);
+    piVar9 = makeSequenceJob(&local_34);
+    RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_34);
-    puVar7 = FUN_00477f60(&local_20,local_a0,STR_take);
+    puVar7 = makeUseJob(&local_20,local_a0,STR_take);
     piVar9 = local_9c;
-    FUN_004766e0(local_9c,(int *)*puVar7);
+    SequenceJob::append(local_9c,(int *)*puVar7);
     FUN_0044bb80(&local_20);
-    FUN_00444d30(param_2,piVar9,param_1,'\0');
-    FUN_004706a0(this,4,*(undefined4 *)((int)this + 0xc));
+    Actor::queueJob(param_2,piVar9,param_1,'\0');
+    ScriptState::setStateAndResume(this,4,*(undefined4 *)((int)this + 0xc));
     pvVar8 = (void *)FUN_0044bb80((int *)&local_a0);
     goto switchD_0046f6a1_caseD_f;
   case (void *)0x4:
@@ -284,8 +284,8 @@ switchD_0046f6a1_caseD_0:
     FUN_00437f70(param_1,STR_sofa,(int *)0x0,(int *)0x0);
     cVar11 = '\0';
     local_a0 = (int *)&stack0xffffff3c;
-    piVar4 = FUN_004764b0(&local_18);
-    FUN_00444d30(param_2,(int *)*piVar4,param_1,cVar11);
+    piVar4 = makeWalkToRoomJob(&local_18);
+    Actor::queueJob(param_2,(int *)*piVar4,param_1,cVar11);
     FUN_0044bb80(&local_18);
     uVar6 = *(undefined4 *)((int)this + 0xc);
     uVar10 = 5;
@@ -302,60 +302,60 @@ switchD_0046f6a1_caseD_0:
     break;
   case (void *)0x7:
     uStack_3 = uVar2;
-    piVar9 = FUN_00476770(&local_2c);
-    FUN_0045f670(&local_9c,piVar9);
+    piVar9 = makeSequenceJob(&local_2c);
+    RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_2c);
-    piVar4 = FUN_0047c6c0(&local_7c,FUN_0047b350);
+    piVar4 = makeFunctionCallbackJob(&local_7c,FUN_0047b350);
     piVar9 = local_9c;
-    FUN_004766e0(local_9c,(int *)*piVar4);
+    SequenceJob::append(local_9c,(int *)*piVar4);
     FUN_0044bb80(&local_7c);
     local_a0 = (int *)&stack0xffffff38;
     puVar7 = STR_surprise;
-    piVar4 = FUN_0046f1f0(&local_74,param_1);
-    puVar7 = FUN_00477f60(&local_44,(int *)*piVar4,puVar7);
-    FUN_004766e0(piVar9,(int *)*puVar7);
+    piVar4 = Level_Sofa::resolveSofaName(&local_74,param_1);
+    puVar7 = makeUseJob(&local_44,(int *)*piVar4,puVar7);
+    SequenceJob::append(piVar9,(int *)*puVar7);
     FUN_0044bb80(&local_44);
     FUN_0044bb80(&local_74);
-    FUN_00476770((int *)&local_a0);
-    piVar4 = FUN_00473ea0(&local_1c);
-    FUN_004766e0(local_a0,(int *)*piVar4);
+    makeSequenceJob((int *)&local_a0);
+    piVar4 = makeLeaveJob(&local_1c);
+    SequenceJob::append(local_a0,(int *)*piVar4);
     FUN_0044bb80(&local_1c);
-    puVar7 = FUN_00477f60(&local_6c,STR_neighbor,STR_spit);
-    FUN_004766e0(local_a0,(int *)*puVar7);
+    puVar7 = makeUseJob(&local_6c,STR_neighbor,STR_spit);
+    SequenceJob::append(local_a0,(int *)*puVar7);
     FUN_0044bb80(&local_6c);
-    piVar4 = FUN_0047c3b0(&local_3c);
-    FUN_004766e0(piVar9,(int *)*piVar4);
+    piVar4 = makeTrickReactionJobWithSequence(&local_3c);
+    SequenceJob::append(piVar9,(int *)*piVar4);
     FUN_0044bb80(&local_3c);
     FUN_0044bb80((int *)&local_a0);
-    FUN_00444d30(param_2,piVar9,param_1,'\0');
+    Actor::queueJob(param_2,piVar9,param_1,'\0');
     uVar6 = *(undefined4 *)((int)this + 0xc);
     uVar10 = 10;
     break;
   case (void *)0x8:
     uStack_3 = uVar2;
     FUN_00437f70(param_1,STR_shout,(int *)0x0,(int *)0x0);
-    piVar9 = FUN_00476770(&local_64);
-    FUN_0045f670(&local_9c,piVar9);
+    piVar9 = makeSequenceJob(&local_64);
+    RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_64);
     local_a0 = (int *)0x2;
     piVar9 = FUN_0045f6b0(&local_24,&local_a0);
-    FUN_0045f670(&local_98,piVar9);
+    RefSlot::assignRetaining(&local_98,piVar9);
     FUN_0044bb80(&local_24);
-    piVar4 = FUN_0047c640(&local_5c);
+    piVar4 = makeCallbackJob(&local_5c);
     piVar9 = local_9c;
-    FUN_004766e0(local_9c,(int *)*piVar4);
+    SequenceJob::append(local_9c,(int *)*piVar4);
     FUN_0044bb80(&local_5c);
-    piVar4 = FUN_0044ac80(&local_90);
-    FUN_004766e0(piVar9,(int *)*piVar4);
+    piVar4 = create_ApproachJob(&local_90);
+    SequenceJob::append(piVar9,(int *)*piVar4);
     FUN_0044bb80(&local_90);
     local_a0 = (int *)0x0;
     piVar4 = FUN_0045f6b0(&local_54,&local_a0);
-    FUN_0045f670(&local_98,piVar4);
+    RefSlot::assignRetaining(&local_98,piVar4);
     FUN_0044bb80(&local_54);
-    piVar4 = FUN_0047c640(&local_14);
-    FUN_004766e0(piVar9,(int *)*piVar4);
+    piVar4 = makeCallbackJob(&local_14);
+    SequenceJob::append(piVar9,(int *)*piVar4);
     FUN_0044bb80(&local_14);
-    FUN_00444d30(param_2,piVar9,param_1,'\0');
+    Actor::queueJob(param_2,piVar9,param_1,'\0');
     uVar6 = *(undefined4 *)((int)this + 0xc);
     uVar10 = 9;
     break;
@@ -376,62 +376,62 @@ switchD_0046f6a1_caseD_0:
   case (void *)0xb:
     *(undefined4 *)((int)param_2 + 0x38) = 0;
     uStack_3 = uVar2;
-    piVar9 = FUN_00476770(&local_8c);
-    FUN_0045f670(&local_9c,piVar9);
+    piVar9 = makeSequenceJob(&local_8c);
+    RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_8c);
     puVar7 = STR_toi_paperbracket;
     piVar9 = FUN_00418130(param_1,&local_88);
-    FUN_00448bf0((void *)*piVar9,&local_a0,puVar7);
+    Level::findGLObject((void *)*piVar9,&local_a0,puVar7);
     FUN_0044bb80(&local_88);
-    iVar5 = FUN_00446020(local_a0,STR_toiletpaper);
+    iVar5 = GLObject::getContentCount(local_a0,STR_toiletpaper);
     if (iVar5 < 1) {
-      piVar4 = FUN_0047c6c0(&local_58,FUN_0047b350);
+      piVar4 = makeFunctionCallbackJob(&local_58,FUN_0047b350);
       piVar9 = local_9c;
-      FUN_004766e0(local_9c,(int *)*piVar4);
+      SequenceJob::append(local_9c,(int *)*piVar4);
       FUN_0044bb80(&local_58);
       puVar7 = STR_shit_without_paper;
-      piVar4 = FUN_0046f260(&local_48,param_1);
-      puVar7 = FUN_00477f60(&local_50,(int *)*piVar4,puVar7);
-      FUN_004766e0(piVar9,(int *)*puVar7);
+      piVar4 = Level_Sofa::resolveToiletName(&local_48,param_1);
+      puVar7 = makeUseJob(&local_50,(int *)*piVar4,puVar7);
+      SequenceJob::append(piVar9,(int *)*puVar7);
       FUN_0044bb80(&local_50);
       FUN_0044bb80(&local_48);
-      FUN_0046f260(&local_38,param_1);
-      piVar4 = FUN_0047c320(&local_40);
-      FUN_004766e0(piVar9,(int *)*piVar4);
+      Level_Sofa::resolveToiletName(&local_38,param_1);
+      piVar4 = makeTrickReactionJobWithAction(&local_40);
+      SequenceJob::append(piVar9,(int *)*piVar4);
       FUN_0044bb80(&local_40);
       _local_4 = CONCAT31(uStack_3,0x22);
       FUN_0044bb80(&local_38);
     }
     else {
       puVar7 = STR_shit_with_paper;
-      piVar9 = FUN_0046f260(&local_78,param_1);
-      puVar7 = FUN_00477f60(&local_80,(int *)*piVar9,puVar7);
+      piVar9 = Level_Sofa::resolveToiletName(&local_78,param_1);
+      puVar7 = makeUseJob(&local_80,(int *)*piVar9,puVar7);
       piVar9 = local_9c;
-      FUN_004766e0(local_9c,(int *)*puVar7);
+      SequenceJob::append(local_9c,(int *)*puVar7);
       FUN_0044bb80(&local_80);
       FUN_0044bb80(&local_78);
       puVar7 = STR_grabpaper;
-      piVar4 = FUN_0046f260(&local_68,param_1);
-      puVar7 = FUN_00477f60(&local_70,(int *)*piVar4,puVar7);
-      FUN_004766e0(piVar9,(int *)*puVar7);
+      piVar4 = Level_Sofa::resolveToiletName(&local_68,param_1);
+      puVar7 = makeUseJob(&local_70,(int *)*piVar4,puVar7);
+      SequenceJob::append(piVar9,(int *)*puVar7);
       FUN_0044bb80(&local_70);
       FUN_0044bb80(&local_68);
-      piVar4 = FUN_0047c6c0(&local_60,FUN_0047bc90);
-      FUN_004766e0(piVar9,(int *)*piVar4);
+      piVar4 = makeFunctionCallbackJob(&local_60,markLevelModeDirty);
+      SequenceJob::append(piVar9,(int *)*piVar4);
       _local_4 = CONCAT31(uStack_3,0x22);
       FUN_0044bb80(&local_60);
     }
-    FUN_00444d30(param_2,piVar9,param_1,'\0');
-    FUN_004706a0(this,0xc,0xc);
+    Actor::queueJob(param_2,piVar9,param_1,'\0');
+    ScriptState::setStateAndResume(this,0xc,0xc);
     pvVar8 = (void *)FUN_0044bb80((int *)&local_a0);
     goto switchD_0046f6a1_caseD_f;
   case (void *)0xc:
     cVar11 = '\0';
     uStack_3 = 0;
     pvVar8 = param_1;
-    FUN_0046f260(&local_28,param_1);
-    piVar4 = FUN_00473ea0(&local_30);
-    FUN_00444d30(param_2,(int *)*piVar4,pvVar8,cVar11);
+    Level_Sofa::resolveToiletName(&local_28,param_1);
+    piVar4 = makeLeaveJob(&local_30);
+    Actor::queueJob(param_2,(int *)*piVar4,pvVar8,cVar11);
     FUN_0044bb80(&local_30);
     FUN_0044bb80(&local_28);
     uVar6 = FUN_0047a130(param_1,STR_toi_toilet,STR_toi_toiletstuffed);
@@ -443,7 +443,7 @@ switchD_0046f6a1_caseD_0:
     cVar11 = '\0';
     uStack_3 = 0;
     puVar7 = FUN_0047d9e0(&local_94,param_1,param_2);
-    FUN_00444d30(param_2,(int *)*puVar7,param_1,cVar11);
+    Actor::queueJob(param_2,(int *)*puVar7,param_1,cVar11);
     FUN_0044bb80((int *)&local_94);
 LAB_00470563:
     uVar6 = *(undefined4 *)((int)this + 0xc);
@@ -452,18 +452,18 @@ LAB_00470567:
     break;
   case (void *)0xe:
     uStack_3 = uVar2;
-    piVar9 = FUN_00476770(&local_10);
-    FUN_0045f670(&local_9c,piVar9);
+    piVar9 = makeSequenceJob(&local_10);
+    RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_10);
-    piVar4 = FUN_0047c6c0(&local_4c,FUN_0047b350);
+    piVar4 = makeFunctionCallbackJob(&local_4c,FUN_0047b350);
     piVar9 = local_9c;
-    FUN_004766e0(local_9c,(int *)*piVar4);
+    SequenceJob::append(local_9c,(int *)*piVar4);
     FUN_0044bb80(&local_4c);
-    piVar4 = FUN_0047c320(&local_84);
-    FUN_004766e0(piVar9,(int *)*piVar4);
+    piVar4 = makeTrickReactionJobWithAction(&local_84);
+    SequenceJob::append(piVar9,(int *)*piVar4);
     FUN_0044bb80(&local_84);
-    FUN_0047ae70(param_1,param_2,piVar9,STR_lir_sofa_broken);
-    FUN_00444d30(param_2,piVar9,param_1,'\0');
+    AddRepairJobs(param_1,param_2,piVar9,STR_lir_sofa_broken);
+    Actor::queueJob(param_2,piVar9,param_1,'\0');
     uVar6 = *(undefined4 *)((int)this + 0xc);
     uVar10 = 6;
     break;
@@ -474,7 +474,7 @@ LAB_00470567:
     pvVar8 = param_1;
     goto switchD_0046f6a1_caseD_f;
   }
-  pvVar8 = (void *)FUN_004706a0(this,uVar10,uVar6);
+  pvVar8 = (void *)ScriptState::setStateAndResume(this,uVar10,uVar6);
 switchD_0046f6a1_caseD_f:
   if (local_98 != (int *)0x0) {
     pvVar8 = (void *)(**(code **)(*local_98 + 4))();
@@ -497,7 +497,7 @@ undefined4 * __cdecl create_Level_Sofa(undefined4 *param_1)
     piVar1 = (int *)0x0;
   }
   else {
-    FUN_0046f1a0(piVar1);
+    Level_Sofa::initFields(piVar1);
     *piVar1 = (int)&PTR_FUN_004e4f90;
     piVar1[8] = 0;
   }

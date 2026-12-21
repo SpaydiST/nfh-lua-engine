@@ -69,6 +69,9 @@ static std::vector<InputEvent> events;
 static bool keyHeld[256];
 static bool keyCaptured[256];
 static bool buttonCaptured[4],buttonSwallowed[4];
+// Cutscenes lease only their own capture. Ending one must not release a
+// pre-existing user-script capture of the same input.
+static bool sceneMouse,sceneEscape,sceneEscapeSwallowed;
 static bool swallowChar;
 static int mouseX,mouseY;
 static const char* keyName(unsigned vk) {
@@ -97,6 +100,7 @@ static void queueEvent(int type,int code,int x,int y) {
 static void releaseHeld() {
     for(unsigned vk=0;vk<256;++vk)if(keyHeld[vk]) { keyHeld[vk]=false;if(keyName(vk))queueEvent(2,static_cast<int>(vk),0,0); }
     for(auto& b:buttonSwallowed)b=false;
+    sceneEscapeSwallowed=false;
 }
 // true = the game must not see this message.
 static bool observe(UINT message,WPARAM w,LPARAM l) {
@@ -108,24 +112,29 @@ static bool observe(UINT message,WPARAM w,LPARAM l) {
     switch(message) {
     case WM_KEYDOWN: case WM_SYSKEYDOWN: {
         const unsigned vk=static_cast<unsigned>(w)&0xff;
-        if(!keyHeld[vk]&&keyName(vk))queueEvent(1,static_cast<int>(vk),0,0);
+        if(!keyHeld[vk]) {
+            if(keyName(vk))queueEvent(1,static_cast<int>(vk),0,0);
+            if(vk==VK_ESCAPE)sceneEscapeSwallowed=sceneEscape;
+        }
         keyHeld[vk]=true;
-        swallowChar=keyCaptured[vk];
-        return keyCaptured[vk];
+        swallowChar=keyCaptured[vk]||(vk==VK_ESCAPE&&sceneEscapeSwallowed);
+        return swallowChar;
     }
     case WM_KEYUP: case WM_SYSKEYUP: {
         const unsigned vk=static_cast<unsigned>(w)&0xff;
         if(keyHeld[vk]&&keyName(vk))queueEvent(2,static_cast<int>(vk),0,0);
         keyHeld[vk]=false;
-        return keyCaptured[vk];
+        const bool swallow=keyCaptured[vk]||(vk==VK_ESCAPE&&sceneEscapeSwallowed);
+        if(vk==VK_ESCAPE)sceneEscapeSwallowed=false;
+        return swallow;
     }
     case WM_CHAR: if(swallowChar) { swallowChar=false;return true; } return false;
     case WM_MOUSEMOVE: mouseX=x;mouseY=y;queueEvent(4,0,x,y);return false;
     case WM_LBUTTONDOWN: case WM_RBUTTONDOWN: case WM_MBUTTONDOWN: {
         const int b=message==WM_LBUTTONDOWN?1:message==WM_RBUTTONDOWN?2:3;
         mouseX=x;mouseY=y;queueEvent(5,b,x,y);
-        buttonSwallowed[b]=buttonCaptured[b];
-        return buttonCaptured[b];
+        buttonSwallowed[b]=buttonCaptured[b]||(sceneMouse&&b<=2);
+        return buttonSwallowed[b];
     }
     case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_MBUTTONUP: {
         const int b=message==WM_LBUTTONUP?1:message==WM_RBUTTONUP?2:3;
@@ -160,6 +169,11 @@ static void deliverInput() {
 static ScriptCore::Value inputCommand(const std::string& name,const std::vector<ScriptCore::Value>& args) {
     using ScriptCore::Value;
     auto text=[&](size_t i) { return i<args.size()&&args[i].type==Value::Text?args[i].text:std::string(); };
+    if(name=="input_scene_capture") {
+        sceneMouse=args.size()>0&&args[0].type==Value::Bool&&args[0].flag;
+        sceneEscape=args.size()>1&&args[1].type==Value::Bool&&args[1].flag;
+        return Value(true);
+    }
     if(name=="input_capture") {                           // "a,d,left_button" , on
         const bool on=args.size()>1&&args[1].type==Value::Bool&&args[1].flag;
         const std::string list=text(0);

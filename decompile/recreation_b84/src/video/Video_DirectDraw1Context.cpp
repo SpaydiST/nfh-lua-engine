@@ -4,8 +4,8 @@
 // служебный код обработки исключений MSVC (ExceptionList, local_4) убран, строки заменены на STR_*, см. include/strings.h.
 #include "../../include/strings.h"
 
-// ===== 0x423080  FUN_00423080  (20 байт)
-undefined4 __thiscall FUN_00423080(void *this,int param_1)
+// ===== 0x423080  DisplayPalette::buildEntries  (20 байт)  [high: Video_DirectDraw1Context.cpp:7. Из 0x419c20 перед CreatePalette; +41c выбирает 0x422df0 или 0x422ca0]
+undefined4 __thiscall DisplayPalette::buildEntries(void *this,int param_1)
 
 {
   undefined4 uVar1;
@@ -19,10 +19,10 @@ undefined4 __thiscall FUN_00423080(void *this,int param_1)
   return (int)uVar2;
 }
 
-// ===== 0x4230a0  FUN_004230a0  (277 байт)
+// ===== 0x4230a0  CAVIFile::addFrame  (277 байт)  [high: Video_DirectDraw1Context.cpp:22. Имя CAVIFile::addFrame в диагностике; AVIStreamWrite и счётчик +1f8]
 /* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
 
-uint __thiscall FUN_004230a0(void *this,HGLOBAL param_1,uint param_2)
+uint __thiscall CAVIFile::addFrame(void *this,HGLOBAL param_1,uint param_2)
 
 {
   int *hMem;
@@ -62,8 +62,8 @@ uint __thiscall FUN_004230a0(void *this,HGLOBAL param_1,uint param_2)
   return uVar2 & 0xffffff00;
 }
 
-// ===== 0x423290  FUN_00423290  (404 байт)
-int __cdecl FUN_00423290(undefined4 *param_1,int *param_2)
+// ===== 0x423290  BmpCapture::encodeSurface  (404 байт)  [high: Video_DirectDraw1Context.cpp:65. BM 0x4d42; три маски каналов; отрицательная высота и данные с +0x42; из 0x423680 два прохода]
+int __cdecl BmpCapture::encodeSurface(undefined4 *param_1,int *param_2)
 
 {
   undefined4 uVar1;
@@ -142,8 +142,8 @@ int __cdecl FUN_00423290(undefined4 *param_1,int *param_2)
   return iStack_20 * uVar2 + 0x42;
 }
 
-// ===== 0x423430  FUN_00423430  (390 байт)
-int __thiscall FUN_00423430(void *this,undefined4 param_1,int *param_2)
+// ===== 0x423430  CAVIFile::encodeDib24  (390 байт)  [high: Video_DirectDraw1Context.cpp:145. Заголовок 0x28 и 24 бита; строки снизу вверх через 0x418690 и 0x418920; вызов 0x423b60]
+int __thiscall CAVIFile::encodeDib24(void *this,undefined4 param_1,int *param_2)
 
 {
   LPVOID pvVar1;
@@ -202,8 +202,8 @@ int __thiscall FUN_00423430(void *this,undefined4 param_1,int *param_2)
   return iVar2;
 }
 
-// ===== 0x4235c0  FUN_004235c0  (181 байт)
-undefined1 __thiscall FUN_004235c0(void *this,int *param_1,uint param_2)
+// ===== 0x4235c0  CAVIFile::appendSurface  (181 байт)  [high: Video_DirectDraw1Context.cpp:205. Если +200 активен: 0x423430 кодирует в +210 и 0x4230a0 добавляет кадр]
+undefined1 __thiscall CAVIFile::appendSurface(void *this,int *param_1,uint param_2)
 
 {
   undefined1 uVar1;
@@ -214,8 +214,8 @@ undefined1 __thiscall FUN_004235c0(void *this,int *param_1,uint param_2)
     }
     return 0;
   }
-  FUN_00423430(this,*(undefined4 *)((int)this + 0x210),param_1);
-  FUN_004230a0(this,*(HGLOBAL *)((int)this + 0x210),param_2);
+  CAVIFile::encodeDib24(this,*(undefined4 *)((int)this + 0x210),param_1);
+  CAVIFile::addFrame(this,*(HGLOBAL *)((int)this + 0x210),param_2);
   uVar1 = *(undefined1 *)((int)this + 0x200);
   if (param_1 != (int *)0x0) {
     (**(code **)(*param_1 + 4))();
@@ -223,8 +223,8 @@ undefined1 __thiscall FUN_004235c0(void *this,int *param_1,uint param_2)
   return uVar1;
 }
 
-// ===== 0x423680  FUN_00423680  (299 байт)
-void __thiscall FUN_00423680(void *this,int *param_1)
+// ===== 0x423680  BmpCapture::queueScreenshot  (299 байт)  [high: Video_DirectDraw1Context.cpp:226. Формат %s_%04d.bmp и 0x423290 для размера и заполнения; затем CreateThread]
+void __thiscall BmpCapture::queueScreenshot(void *this,int *param_1)
 
 {
   void *pvVar1;
@@ -254,7 +254,7 @@ void __thiscall FUN_00423680(void *this,int *param_1)
         local_10 = this;
         wsprintfA(&DAT_517f6c + (int)lpParameter * 0x10c,"%s_%04d.bmp",iVar3);
         local_10 = &stack0xffffffdc;
-        iVar3 = FUN_00423290((undefined4 *)0x0,param_1);
+        iVar3 = BmpCapture::encodeSurface((undefined4 *)0x0,param_1);
         (&DAT_51806c)[(int)lpParameter * 0x43] = iVar3;
         pvVar4 = VirtualAlloc((LPVOID)0x0,iVar3 + 0xfffU & 0xfffff000,0x1000,4);
         (&DAT_518070)[(int)lpParameter * 0x43] = pvVar4;
@@ -262,7 +262,7 @@ void __thiscall FUN_00423680(void *this,int *param_1)
           return;
         }
         local_10 = &stack0xffffffdc;
-        FUN_00423290((undefined4 *)(&DAT_518070)[(int)lpParameter * 0x43],param_1);
+        BmpCapture::encodeSurface((undefined4 *)(&DAT_518070)[(int)lpParameter * 0x43],param_1);
         hObject = CreateThread((LPSECURITY_ATTRIBUTES)0x0,0x1000,
                                (LPTHREAD_START_ROUTINE)&LAB_004231c0,lpParameter,0,
                                (LPDWORD)&local_10);
@@ -278,8 +278,8 @@ void __thiscall FUN_00423680(void *this,int *param_1)
   return;
 }
 
-// ===== 0x4237b0  FUN_004237b0  (170 байт)
-undefined1 __thiscall FUN_004237b0(void *this,int *param_1)
+// ===== 0x4237b0  CAVIFile::captureIfDue  (170 байт)  [high: Video_DirectDraw1Context.cpp:281. GetTickCount и интервал +20c; число прошедших интервалов передаётся в 0x4235c0]
+undefined1 __thiscall CAVIFile::captureIfDue(void *this,int *param_1)
 
 {
   undefined1 uVar1;
@@ -298,7 +298,7 @@ undefined1 __thiscall FUN_004237b0(void *this,int *param_1)
     if (param_1 != (int *)0x0) {
       (**(code **)*param_1)();
     }
-    cVar2 = FUN_004235c0(this,piVar5,uVar6);
+    cVar2 = CAVIFile::appendSurface(this,piVar5,uVar6);
     if (cVar2 != '\0') {
       *(uint *)((int)this + 0x208) =
            *(int *)((int)this + 0x20c) * uVar4 + *(int *)((int)this + 0x208);
@@ -311,8 +311,8 @@ undefined1 __thiscall FUN_004237b0(void *this,int *param_1)
   return uVar1;
 }
 
-// ===== 0x423860  FUN_00423860  (116 байт)
-undefined4 * __fastcall FUN_00423860(undefined4 *param_1)
+// ===== 0x423860  CAVIFile::construct  (116 байт)  [high: Video_DirectDraw1Context.cpp:314. Vtable 0x4ded14 и VideoForWindowsVersion перед AVIFileInit; вызов из 0x41a910]
+undefined4 * __fastcall CAVIFile::construct(undefined4 *param_1)
 
 {
   uint uVar1;
@@ -339,8 +339,8 @@ undefined4 * __fastcall FUN_00423860(undefined4 *param_1)
   return param_1;
 }
 
-// ===== 0x4238e0  FUN_004238e0  (194 байт)
-void __fastcall FUN_004238e0(undefined4 *param_1)
+// ===== 0x4238e0  CAVIFile::destroy  (194 байт)  [high: Video_DirectDraw1Context.cpp:342. AVIStreamRelease и AVIFileRelease и AVIFileExit; вызов из 0x4239b0]
+void __fastcall CAVIFile::destroy(undefined4 *param_1)
 
 {
   uint uVar1;
@@ -379,19 +379,19 @@ void __fastcall FUN_004238e0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x4239b0  FUN_004239b0  (30 байт)
-undefined4 * __thiscall FUN_004239b0(void *this,byte param_1)
+// ===== 0x4239b0  CAVIFile::scalarDeletingDestructor  (30 байт)  [high: Video_DirectDraw1Context.cpp:382. 0x4238e0; _free(this) только при бите 0 аргумента]
+undefined4 * __thiscall CAVIFile::scalarDeletingDestructor(void *this,byte param_1)
 
 {
-  FUN_004238e0(this);
+  CAVIFile::destroy(this);
   if ((param_1 & 1) != 0) {
     _free(this);
   }
   return this;
 }
 
-// ===== 0x4239d0  FUN_004239d0  (396 байт)
-undefined1 __thiscall FUN_004239d0(void *this,char *param_1,HGLOBAL param_2,undefined4 param_3)
+// ===== 0x4239d0  CAVIFile::openCompressedStream  (396 байт)  [high: Video_DirectDraw1Context.cpp:393. AVIFileOpenA и AVIFileCreateStreamA; AVIMakeCompressedStream и AVIStreamSetFormat]
+undefined1 __thiscall CAVIFile::openCompressedStream(void *this,char *param_1,HGLOBAL param_2,undefined4 param_3)
 
 {
   undefined4 *puVar1;
@@ -457,7 +457,7 @@ undefined1 __thiscall FUN_004239d0(void *this,char *param_1,HGLOBAL param_2,unde
         uVar9 = 3;
         puVar8 = puVar7;
         iVar6 = iVar4;
-        uVar5 = FUN_00412e20();
+        uVar5 = Window::getHandle();
         iVar6 = AVISaveOptions(uVar5,uVar9,uVar10,puVar8,iVar6);
         if (iVar6 == 0) {
           AVISaveOptionsFree(1,iVar4);
@@ -485,8 +485,8 @@ undefined1 __thiscall FUN_004239d0(void *this,char *param_1,HGLOBAL param_2,unde
   return 0;
 }
 
-// ===== 0x423b60  FUN_00423b60  (414 байт)
-undefined1 __thiscall FUN_00423b60(void *this,char *param_1,int *param_2,int param_3)
+// ===== 0x423b60  CAVIFile::startFromSurface  (414 байт)  [high: Video_DirectDraw1Context.cpp:488. Формат 6 и непустое имя; 0x423430 создаёт DIB для 0x4239d0; +20c получает интервал кадров]
+undefined1 __thiscall CAVIFile::startFromSurface(void *this,char *param_1,int *param_2,int param_3)
 
 {
   undefined1 uVar1;
@@ -518,12 +518,12 @@ undefined1 __thiscall FUN_00423b60(void *this,char *param_1,int *param_2,int par
         VirtualFree(*(LPVOID *)((int)this + 0x210),0,0x8000);
         *(undefined4 *)((int)this + 0x210) = 0;
       }
-      iVar2 = FUN_00423430(this,0,param_2);
+      iVar2 = CAVIFile::encodeDib24(this,0,param_2);
       pvVar4 = VirtualAlloc((LPVOID)0x0,iVar2 + 0xfffU & 0xfffff000,0x1000,4);
       *(LPVOID *)((int)this + 0x210) = pvVar4;
       if (pvVar4 != (LPVOID)0x0) {
-        FUN_00423430(this,*(undefined4 *)((int)this + 0x210),param_2);
-        FUN_004239d0(this,param_1,*(HGLOBAL *)((int)this + 0x210),iVar2);
+        CAVIFile::encodeDib24(this,*(undefined4 *)((int)this + 0x210),param_2);
+        CAVIFile::openCompressedStream(this,param_1,*(HGLOBAL *)((int)this + 0x210),iVar2);
         if (param_3 == 0) {
           *(undefined4 *)((int)this + 0x20c) = 0;
         }
@@ -551,8 +551,8 @@ int __fastcall FUN_00423d20(int param_1)
   return param_1 + 0x18;
 }
 
-// ===== 0x423d30  FUN_00423d30  (140 байт)
-void FUN_00423d30(uint param_1)
+// ===== 0x423d30  WindowCompat::setClassCursorFromResource  (140 байт)  [high: Video_DirectDraw1Context.cpp:554. LoadImageA с типом 2; SetCursor и SetClassLongA с индексом -12]
+void WindowCompat::setClassCursorFromResource(uint param_1)
 
 {
   HWND hWnd;
@@ -565,7 +565,7 @@ void FUN_00423d30(uint param_1)
   UINT fuLoad;
   DWORD local_8 [2];
   
-  hWnd = (HWND)FUN_00412e20();
+  hWnd = (HWND)Window::getHandle();
   local_8[0] = SetClassLongA(hWnd,-0xc,0);
   if (local_8[0] == 0) {
     local_8[1] = 0;
@@ -589,8 +589,8 @@ void FUN_00423d30(uint param_1)
   __CxxThrowException_8(&param_1,&DAT_4f8030);
 }
 
-// ===== 0x423e00  FUN_00423e00  (44 байт)
-void __thiscall FUN_00423e00(void *this,byte param_1)
+// ===== 0x423e00  Context::setCursorVisible  (44 байт)  [high: Video_DirectDraw1Context.cpp:592. Пишет флаг +38; при положительном +34 вызывает ShowCursor]
+void __thiscall Context::setCursorVisible(void *this,byte param_1)
 
 {
   if (0 < *(int *)((int)this + 0x34)) {
@@ -602,8 +602,8 @@ void __thiscall FUN_00423e00(void *this,byte param_1)
   return;
 }
 
-// ===== 0x423e80  FUN_00423e80  (73 байт)
-void __cdecl FUN_00423e80(int *param_1,int *param_2)
+// ===== 0x423e80  ContextDeque::copyConstructRef  (73 байт)  [high: Video_DirectDraw1Context.cpp:605. Копирует ссылку в свободную ячейку с AddRef; вызывается 0x426d50]
+void __cdecl ContextDeque::copyConstructRef(int *param_1,int *param_2)
 
 {
   undefined4 *puVar1;
@@ -966,7 +966,7 @@ undefined4 * FUN_00424550(undefined4 *param_1,int *param_2)
     piVar3[2] = *piVar1;
     piVar3[3] = piVar1[1];
     piVar3[4] = piVar1[2];
-    FUN_0045f670(&local_34,(int *)&local_24);
+    RefSlot::assignRetaining(&local_34,(int *)&local_24);
     break;
   case 3:
     local_4._0_1_ = 7;
@@ -984,7 +984,7 @@ undefined4 * FUN_00424550(undefined4 *param_1,int *param_2)
     local_30 = (int *)0x0;
     piVar3[2] = *piVar1;
     piVar3[3] = piVar1[1];
-    FUN_0045f670(&local_34,(int *)&local_20);
+    RefSlot::assignRetaining(&local_34,(int *)&local_20);
     break;
   case 4:
     local_4._0_1_ = 0xc;
@@ -1002,7 +1002,7 @@ undefined4 * FUN_00424550(undefined4 *param_1,int *param_2)
     local_2c = (int *)0x0;
     piVar3[2] = *piVar1;
     piVar3[3] = piVar1[1];
-    FUN_0045f670(&local_34,(int *)&local_24);
+    RefSlot::assignRetaining(&local_34,(int *)&local_24);
     break;
   default:
     local_14 = 0;
@@ -1095,8 +1095,8 @@ undefined4 * __fastcall FUN_00424820(int param_1)
   __CxxThrowException_8(&local_18,&DAT_4e9810);
 }
 
-// ===== 0x424940  FUN_00424940  (234 байт)
-void __thiscall FUN_00424940(void *this,int *param_1)
+// ===== 0x424940  Context::initFromSurface  (234 байт)  [high: Video_DirectDraw1Context.cpp:1098. Вызов из 0x41a280; слот 5 поверхности определяет +0c и слот 4 определяет размеры +04/+08]
+void __thiscall Context::initFromSurface(void *this,int *param_1)
 
 {
   int *piVar1;
@@ -1205,8 +1205,8 @@ void __fastcall thunk_FUN_004244e0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x424b00  FUN_00424b00  (76 байт)
-void __fastcall FUN_00424b00(int param_1)
+// ===== 0x424b00  ContextDeque::popBack  (76 байт)  [high: Video_DirectDraw1Context.cpp:1208. Release последнего элемента из блока на 4 ссылки; уменьшает размер и сбрасывает смещение при опустошении]
+void __fastcall ContextDeque::popBack(int param_1)
 
 {
   int *piVar1;
@@ -1235,8 +1235,8 @@ void __fastcall FUN_00424b00(int param_1)
   return;
 }
 
-// ===== 0x424b50  FUN_00424b50  (134 байт)
-undefined4 * __thiscall FUN_00424b50(void *this,undefined4 *param_1)
+// ===== 0x424b50  PaintFactory::makeImage_XRGB8888_Opaque_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1238. 0x425c40 (стр. 2025); сервер 0; выделяет 0x10; vtable 0x4dedb0]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB8888_Opaque_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1257,8 +1257,8 @@ undefined4 * __thiscall FUN_00424b50(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424be0  FUN_00424be0  (134 байт)
-undefined4 * __thiscall FUN_00424be0(void *this,undefined4 *param_1)
+// ===== 0x424be0  PaintFactory::makeImage_XRGB8888_Opaque_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1260. 0x425c40 (стр. 2033); сервер 1; выделяет 0x10; vtable 0x4dedd8]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB8888_Opaque_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1279,8 +1279,8 @@ undefined4 * __thiscall FUN_00424be0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424c70  FUN_00424c70  (134 байт)
-undefined4 * __thiscall FUN_00424c70(void *this,undefined4 *param_1)
+// ===== 0x424c70  PaintFactory::makeImage_XRGB8888_Alpha_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1282. 0x425c40 (стр. 2005); сервер 0; выделяет 0x10; vtable 0x4dee00]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB8888_Alpha_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1301,8 +1301,8 @@ undefined4 * __thiscall FUN_00424c70(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424d00  FUN_00424d00  (134 байт)
-undefined4 * __thiscall FUN_00424d00(void *this,undefined4 *param_1)
+// ===== 0x424d00  PaintFactory::makeImage_XRGB8888_Alpha_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1304. 0x425c40 (стр. 2013); сервер 1; выделяет 0x10; vtable 0x4dee28]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB8888_Alpha_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1323,8 +1323,8 @@ undefined4 * __thiscall FUN_00424d00(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424d90  FUN_00424d90  (134 байт)
-undefined4 * __thiscall FUN_00424d90(void *this,undefined4 *param_1)
+// ===== 0x424d90  PaintFactory::makeImage_RGB565_Opaque_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1326. 0x425c40 (стр. 2115); сервер 0; выделяет 0x10; vtable 0x4dee50]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_Opaque_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1345,8 +1345,8 @@ undefined4 * __thiscall FUN_00424d90(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424e20  FUN_00424e20  (134 байт)
-undefined4 * __thiscall FUN_00424e20(void *this,undefined4 *param_1)
+// ===== 0x424e20  PaintFactory::makeImage_RGB565_Opaque_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1348. 0x425c40 (стр. 2123); сервер 1; выделяет 0x10; vtable 0x4dee78]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_Opaque_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1367,8 +1367,8 @@ undefined4 * __thiscall FUN_00424e20(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424eb0  FUN_00424eb0  (134 байт)
-undefined4 * __thiscall FUN_00424eb0(void *this,undefined4 *param_1)
+// ===== 0x424eb0  PaintFactory::makeImage_RGB565_AlphaLow_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1370. 0x425c40 (стр. 2051); сервер 0; выделяет 0x10; vtable 0x4deea0]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaLow_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1389,8 +1389,8 @@ undefined4 * __thiscall FUN_00424eb0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424f40  FUN_00424f40  (134 байт)
-undefined4 * __thiscall FUN_00424f40(void *this,undefined4 *param_1)
+// ===== 0x424f40  PaintFactory::makeImage_RGB565_AlphaLow_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1392. 0x425c40 (стр. 2059); сервер 1; выделяет 0x10; vtable 0x4deec8]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaLow_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1411,8 +1411,8 @@ undefined4 * __thiscall FUN_00424f40(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x424fd0  FUN_00424fd0  (134 байт)
-undefined4 * __thiscall FUN_00424fd0(void *this,undefined4 *param_1)
+// ===== 0x424fd0  PaintFactory::makeImage_RGB565_AlphaNorm_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1414. 0x425c40 (стр. 2077); сервер 0; выделяет 0x10; vtable 0x4deef0]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaNorm_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1433,8 +1433,8 @@ undefined4 * __thiscall FUN_00424fd0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425060  FUN_00425060  (134 байт)
-undefined4 * __thiscall FUN_00425060(void *this,undefined4 *param_1)
+// ===== 0x425060  PaintFactory::makeImage_RGB565_AlphaNorm_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1436. 0x425c40 (стр. 2085); сервер 1; выделяет 0x10; vtable 0x4def18]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaNorm_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1455,8 +1455,8 @@ undefined4 * __thiscall FUN_00425060(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4250f0  FUN_004250f0  (134 байт)
-undefined4 * __thiscall FUN_004250f0(void *this,undefined4 *param_1)
+// ===== 0x4250f0  PaintFactory::makeImage_RGB565_AlphaOther_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1458. 0x425c40 (стр. 2094); сервер 0; выделяет 0x14; vtable 0x4def40]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaOther_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1477,8 +1477,8 @@ undefined4 * __thiscall FUN_004250f0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425180  FUN_00425180  (134 байт)
-undefined4 * __thiscall FUN_00425180(void *this,undefined4 *param_1)
+// ===== 0x425180  PaintFactory::makeImage_RGB565_AlphaOther_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1480. 0x425c40 (стр. 2102); сервер 1; выделяет 0x14; vtable 0x4def68]
+undefined4 * __thiscall PaintFactory::makeImage_RGB565_AlphaOther_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1499,8 +1499,8 @@ undefined4 * __thiscall FUN_00425180(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425210  FUN_00425210  (134 байт)
-undefined4 * __thiscall FUN_00425210(void *this,undefined4 *param_1)
+// ===== 0x425210  PaintFactory::makeImage_XRGB1555_Opaque_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1502. 0x425c40 (стр. 2205); сервер 0; выделяет 0x10; vtable 0x4def90]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_Opaque_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1521,8 +1521,8 @@ undefined4 * __thiscall FUN_00425210(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4252a0  FUN_004252a0  (134 байт)
-undefined4 * __thiscall FUN_004252a0(void *this,undefined4 *param_1)
+// ===== 0x4252a0  PaintFactory::makeImage_XRGB1555_Opaque_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1524. 0x425c40 (стр. 2213); сервер 1; выделяет 0x10; vtable 0x4defb8]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_Opaque_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1543,8 +1543,8 @@ undefined4 * __thiscall FUN_004252a0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425330  FUN_00425330  (134 байт)
-undefined4 * __thiscall FUN_00425330(void *this,undefined4 *param_1)
+// ===== 0x425330  PaintFactory::makeImage_XRGB1555_AlphaLow_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1546. 0x425c40 (стр. 2141); сервер 0; выделяет 0x10; vtable 0x4defe0]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaLow_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1565,8 +1565,8 @@ undefined4 * __thiscall FUN_00425330(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4253c0  FUN_004253c0  (134 байт)
-undefined4 * __thiscall FUN_004253c0(void *this,undefined4 *param_1)
+// ===== 0x4253c0  PaintFactory::makeImage_XRGB1555_AlphaLow_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1568. 0x425c40 (стр. 2149); сервер 1; выделяет 0x10; vtable 0x4df008]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaLow_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1587,8 +1587,8 @@ undefined4 * __thiscall FUN_004253c0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425450  FUN_00425450  (134 байт)
-undefined4 * __thiscall FUN_00425450(void *this,undefined4 *param_1)
+// ===== 0x425450  PaintFactory::makeImage_XRGB1555_AlphaNorm_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1590. 0x425c40 (стр. 2167); сервер 0; выделяет 0x10; vtable 0x4df030]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaNorm_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1609,8 +1609,8 @@ undefined4 * __thiscall FUN_00425450(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4254e0  FUN_004254e0  (134 байт)
-undefined4 * __thiscall FUN_004254e0(void *this,undefined4 *param_1)
+// ===== 0x4254e0  PaintFactory::makeImage_XRGB1555_AlphaNorm_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1612. 0x425c40 (стр. 2175); сервер 1; выделяет 0x10; vtable 0x4df058]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaNorm_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1631,8 +1631,8 @@ undefined4 * __thiscall FUN_004254e0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425570  FUN_00425570  (134 байт)
-undefined4 * __thiscall FUN_00425570(void *this,undefined4 *param_1)
+// ===== 0x425570  PaintFactory::makeImage_XRGB1555_AlphaOther_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1634. 0x425c40 (стр. 2184); сервер 0; выделяет 0x14; vtable 0x4df080]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaOther_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1653,8 +1653,8 @@ undefined4 * __thiscall FUN_00425570(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425600  FUN_00425600  (134 байт)
-undefined4 * __thiscall FUN_00425600(void *this,undefined4 *param_1)
+// ===== 0x425600  PaintFactory::makeImage_XRGB1555_AlphaOther_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1656. 0x425c40 (стр. 2192); сервер 1; выделяет 0x14; vtable 0x4df0a8]
+undefined4 * __thiscall PaintFactory::makeImage_XRGB1555_AlphaOther_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1675,8 +1675,8 @@ undefined4 * __thiscall FUN_00425600(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425690  FUN_00425690  (134 байт)
-undefined4 * __thiscall FUN_00425690(void *this,undefined4 *param_1)
+// ===== 0x425690  PaintFactory::makeImage_RGB332_Opaque_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1678. 0x425c40 (стр. 2248); сервер 0; выделяет 0x10; vtable 0x4df0d0]
+undefined4 * __thiscall PaintFactory::makeImage_RGB332_Opaque_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1697,8 +1697,8 @@ undefined4 * __thiscall FUN_00425690(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425720  FUN_00425720  (134 байт)
-undefined4 * __thiscall FUN_00425720(void *this,undefined4 *param_1)
+// ===== 0x425720  PaintFactory::makeImage_RGB332_Opaque_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1700. 0x425c40 (стр. 2256); сервер 1; выделяет 0x10; vtable 0x4df0f8]
+undefined4 * __thiscall PaintFactory::makeImage_RGB332_Opaque_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1719,8 +1719,8 @@ undefined4 * __thiscall FUN_00425720(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4257b0  FUN_004257b0  (134 байт)
-undefined4 * __thiscall FUN_004257b0(void *this,undefined4 *param_1)
+// ===== 0x4257b0  PaintFactory::makeImage_RGB332_Alpha_shared  (134 байт)  [high: Video_DirectDraw1Context.cpp:1722. 0x425c40 (стр. 2229/2236); сервер 0/1; выделяет 0x10; vtable 0x4df120]
+undefined4 * __thiscall PaintFactory::makeImage_RGB332_Alpha_shared(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1741,8 +1741,8 @@ undefined4 * __thiscall FUN_004257b0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425840  FUN_00425840  (134 байт)
-undefined4 * __thiscall FUN_00425840(void *this,undefined4 *param_1)
+// ===== 0x425840  PaintFactory::makeColor_32bit_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1744. 0x426560 (стр. 2326); сервер 0; выделяет 0x10; vtable 0x4df148]
+undefined4 * __thiscall PaintFactory::makeColor_32bit_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1763,8 +1763,8 @@ undefined4 * __thiscall FUN_00425840(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4258d0  FUN_004258d0  (134 байт)
-undefined4 * __thiscall FUN_004258d0(void *this,undefined4 *param_1)
+// ===== 0x4258d0  PaintFactory::makeColor_32bit_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1766. 0x426560 (стр. 2335); сервер 1; выделяет 0x10; vtable 0x4df16c]
+undefined4 * __thiscall PaintFactory::makeColor_32bit_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1785,8 +1785,8 @@ undefined4 * __thiscall FUN_004258d0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425960  FUN_00425960  (134 байт)
-undefined4 * __thiscall FUN_00425960(void *this,undefined4 *param_1)
+// ===== 0x425960  PaintFactory::makeColor_RGB565_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1788. 0x426560 (стр. 2346); сервер 0; выделяет 0x10; vtable 0x4df190]
+undefined4 * __thiscall PaintFactory::makeColor_RGB565_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1807,8 +1807,8 @@ undefined4 * __thiscall FUN_00425960(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x4259f0  FUN_004259f0  (134 байт)
-undefined4 * __thiscall FUN_004259f0(void *this,undefined4 *param_1)
+// ===== 0x4259f0  PaintFactory::makeColor_RGB565_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1810. 0x426560 (стр. 2353); сервер 1; выделяет 0x10; vtable 0x4df1b4]
+undefined4 * __thiscall PaintFactory::makeColor_RGB565_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1829,8 +1829,8 @@ undefined4 * __thiscall FUN_004259f0(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425a80  FUN_00425a80  (134 байт)
-undefined4 * __thiscall FUN_00425a80(void *this,undefined4 *param_1)
+// ===== 0x425a80  PaintFactory::makeColor_XRGB1555_80386  (134 байт)  [high: Video_DirectDraw1Context.cpp:1832. 0x426560 (стр. 2362); сервер 0; выделяет 0x10; vtable 0x4df1d8]
+undefined4 * __thiscall PaintFactory::makeColor_XRGB1555_80386(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1851,8 +1851,8 @@ undefined4 * __thiscall FUN_00425a80(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425b10  FUN_00425b10  (134 байт)
-undefined4 * __thiscall FUN_00425b10(void *this,undefined4 *param_1)
+// ===== 0x425b10  PaintFactory::makeColor_XRGB1555_MMX  (134 байт)  [high: Video_DirectDraw1Context.cpp:1854. 0x426560 (стр. 2369); сервер 1; выделяет 0x10; vtable 0x4df1fc]
+undefined4 * __thiscall PaintFactory::makeColor_XRGB1555_MMX(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1873,8 +1873,8 @@ undefined4 * __thiscall FUN_00425b10(void *this,undefined4 *param_1)
   return this;
 }
 
-// ===== 0x425ba0  FUN_00425ba0  (134 байт)
-undefined4 * __thiscall FUN_00425ba0(void *this,undefined4 *param_1)
+// ===== 0x425ba0  PaintFactory::makeColor_RGB332_shared  (134 байт)  [high: Video_DirectDraw1Context.cpp:1876. 0x426560 (стр. 2378/2385); сервер 0/1; выделяет 0x10; vtable 0x4df220]
+undefined4 * __thiscall PaintFactory::makeColor_RGB332_shared(void *this,undefined4 *param_1)
 
 {
   undefined4 *this_00;
@@ -1936,10 +1936,10 @@ void __fastcall thunk_FUN_00421f10(int param_1)
   return;
 }
 
-// ===== 0x425c40  FUN_00425c40  (2192 байт)
+// ===== 0x425c40  Context::createImagePaintServer  (2192 байт)  [high: Video_DirectDraw1Context.cpp:1939. Точное имя в журнале; выбор по формату контекста и поверхности и Beautiness; обращение к слоту 6 результата]
 /* WARNING: Type propagation algorithm not settling */
 
-undefined4 * __thiscall FUN_00425c40(void *this,undefined4 param_1,void *param_2)
+undefined4 * __thiscall Context::createImagePaintServer(void *this,undefined4 param_1,void *param_2)
 
 {
   int *piVar1;
@@ -2002,17 +2002,17 @@ undefined4 * __thiscall FUN_00425c40(void *this,undefined4 param_1,void *param_2
     case 9:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_00424c70(&stack0xffffff94,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB8888_Alpha_80386(&stack0xffffff94,&local_7c);
         local_4._0_1_ = 5;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80((int *)&stack0xffffff94);
       }
       else if (iVar2 == 1) {
         local_7c = this;
-        piVar1 = FUN_00424d00(aiStack_74 + 1,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB8888_Alpha_MMX(aiStack_74 + 1,&local_7c);
         local_4._0_1_ = 6;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(aiStack_74 + 1);
       }
@@ -2022,17 +2022,17 @@ undefined4 * __thiscall FUN_00425c40(void *this,undefined4 param_1,void *param_2
     case 8:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_00424b50(aiStack_74,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB8888_Opaque_80386(aiStack_74,&local_7c);
         local_4._0_1_ = 3;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(aiStack_74);
       }
       else if (iVar2 == 1) {
         local_7c = this;
-        piVar1 = FUN_00424be0(&iStack_78,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB8888_Opaque_MMX(&iStack_78,&local_7c);
         local_4._0_1_ = 4;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(&iStack_78);
       }
@@ -2048,17 +2048,17 @@ undefined4 * __thiscall FUN_00425c40(void *this,undefined4 param_1,void *param_2
 LAB_00425fee:
         if (iVar2 == 0) {
           local_7c = this;
-          piVar1 = FUN_00424eb0(&iStack_4c,&local_7c);
+          piVar1 = PaintFactory::makeImage_RGB565_AlphaLow_80386(&iStack_4c,&local_7c);
           local_4._0_1_ = 9;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_4c);
         }
         else if (iVar2 == 1) {
           local_7c = this;
-          piVar1 = FUN_00424f40(aiStack_58 + 2,&local_7c);
+          piVar1 = PaintFactory::makeImage_RGB565_AlphaLow_MMX(aiStack_58 + 2,&local_7c);
           local_4._0_1_ = 10;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(aiStack_58 + 2);
         }
@@ -2074,34 +2074,34 @@ LAB_00425fee:
         if (bVar5) {
           if (iVar2 == 0) {
             local_7c = this;
-            piVar1 = FUN_00424fd0(aiStack_58 + 1,&local_7c);
+            piVar1 = PaintFactory::makeImage_RGB565_AlphaNorm_80386(aiStack_58 + 1,&local_7c);
             local_4._0_1_ = 0xb;
-            FUN_0045f670(&local_80,piVar1);
+            RefSlot::assignRetaining(&local_80,piVar1);
             local_4._0_1_ = 1;
             FUN_0044bb80(aiStack_58 + 1);
           }
           else if (iVar2 == 1) {
             local_7c = this;
-            piVar1 = FUN_00425060(aiStack_58,&local_7c);
+            piVar1 = PaintFactory::makeImage_RGB565_AlphaNorm_MMX(aiStack_58,&local_7c);
             local_4._0_1_ = 0xc;
-            FUN_0045f670(&local_80,piVar1);
+            RefSlot::assignRetaining(&local_80,piVar1);
             local_4._0_1_ = 1;
             FUN_0044bb80(aiStack_58);
           }
         }
         else if (iVar2 == 0) {
           local_7c = this;
-          piVar1 = FUN_004250f0(&iStack_5c,&local_7c);
+          piVar1 = PaintFactory::makeImage_RGB565_AlphaOther_80386(&iStack_5c,&local_7c);
           local_4._0_1_ = 0xd;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_5c);
         }
         else if (iVar2 == 1) {
           local_7c = this;
-          piVar1 = FUN_00425180(&iStack_60,&local_7c);
+          piVar1 = PaintFactory::makeImage_RGB565_AlphaOther_MMX(&iStack_60,&local_7c);
           local_4._0_1_ = 0xe;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_60);
         }
@@ -2112,17 +2112,17 @@ LAB_00425fee:
     case 8:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_00424d90(&stack0xffffff9c,&local_7c);
+        piVar1 = PaintFactory::makeImage_RGB565_Opaque_80386(&stack0xffffff9c,&local_7c);
         local_4._0_1_ = 7;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80((int *)&stack0xffffff9c);
       }
       else if (iVar2 == 1) {
         local_7c = this;
-        piVar1 = FUN_00424e20(&stack0xffffff98,&local_7c);
+        piVar1 = PaintFactory::makeImage_RGB565_Opaque_MMX(&stack0xffffff98,&local_7c);
         local_4._0_1_ = 8;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80((int *)&stack0xffffff98);
       }
@@ -2138,17 +2138,17 @@ LAB_00425fee:
 LAB_00426229:
         if (iVar2 == 0) {
           local_7c = this;
-          piVar1 = FUN_00425330(&iStack_2c,&local_7c);
+          piVar1 = PaintFactory::makeImage_XRGB1555_AlphaLow_80386(&iStack_2c,&local_7c);
           local_4._0_1_ = 0x11;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_2c);
         }
         else if (iVar2 == 1) {
           local_7c = this;
-          piVar1 = FUN_004253c0(&iStack_30,&local_7c);
+          piVar1 = PaintFactory::makeImage_XRGB1555_AlphaLow_MMX(&iStack_30,&local_7c);
           local_4._0_1_ = 0x12;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_30);
         }
@@ -2164,34 +2164,34 @@ LAB_00426229:
         if (bVar5) {
           if (iVar2 == 0) {
             local_7c = this;
-            piVar1 = FUN_00425450(&iStack_34,&local_7c);
+            piVar1 = PaintFactory::makeImage_XRGB1555_AlphaNorm_80386(&iStack_34,&local_7c);
             local_4._0_1_ = 0x13;
-            FUN_0045f670(&local_80,piVar1);
+            RefSlot::assignRetaining(&local_80,piVar1);
             local_4._0_1_ = 1;
             FUN_0044bb80(&iStack_34);
           }
           else if (iVar2 == 1) {
             local_7c = this;
-            piVar1 = FUN_004254e0(&iStack_38,&local_7c);
+            piVar1 = PaintFactory::makeImage_XRGB1555_AlphaNorm_MMX(&iStack_38,&local_7c);
             local_4._0_1_ = 0x14;
-            FUN_0045f670(&local_80,piVar1);
+            RefSlot::assignRetaining(&local_80,piVar1);
             local_4._0_1_ = 1;
             FUN_0044bb80(&iStack_38);
           }
         }
         else if (iVar2 == 0) {
           local_7c = this;
-          piVar1 = FUN_00425570(&iStack_3c,&local_7c);
+          piVar1 = PaintFactory::makeImage_XRGB1555_AlphaOther_80386(&iStack_3c,&local_7c);
           local_4._0_1_ = 0x15;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_3c);
         }
         else if (iVar2 == 1) {
           local_7c = this;
-          piVar1 = FUN_00425600(&iStack_40,&local_7c);
+          piVar1 = PaintFactory::makeImage_XRGB1555_AlphaOther_MMX(&iStack_40,&local_7c);
           local_4._0_1_ = 0x16;
-          FUN_0045f670(&local_80,piVar1);
+          RefSlot::assignRetaining(&local_80,piVar1);
           local_4._0_1_ = 1;
           FUN_0044bb80(&iStack_40);
         }
@@ -2202,17 +2202,17 @@ LAB_00426229:
     case 8:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_00425210(&iStack_44,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB1555_Opaque_80386(&iStack_44,&local_7c);
         local_4._0_1_ = 0xf;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(&iStack_44);
       }
       else if (iVar2 == 1) {
         local_7c = this;
-        piVar1 = FUN_004252a0(&iStack_48,&local_7c);
+        piVar1 = PaintFactory::makeImage_XRGB1555_Opaque_MMX(&iStack_48,&local_7c);
         local_4._0_1_ = 0x10;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(&iStack_48);
       }
@@ -2226,15 +2226,15 @@ LAB_00426229:
     case 9:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_004257b0(&iStack_1c,&local_7c);
-        FUN_0045f670(&local_80,piVar1);
+        piVar1 = PaintFactory::makeImage_RGB332_Alpha_shared(&iStack_1c,&local_7c);
+        RefSlot::assignRetaining(&local_80,piVar1);
         piVar1 = &iStack_1c;
       }
       else {
         if (iVar2 != 1) break;
         local_7c = this;
-        piVar1 = FUN_004257b0(&iStack_20,&local_7c);
-        FUN_0045f670(&local_80,piVar1);
+        piVar1 = PaintFactory::makeImage_RGB332_Alpha_shared(&iStack_20,&local_7c);
+        RefSlot::assignRetaining(&local_80,piVar1);
         piVar1 = &iStack_20;
       }
       local_4._0_1_ = 1;
@@ -2245,17 +2245,17 @@ LAB_00426229:
     case 8:
       if (iVar2 == 0) {
         local_7c = this;
-        piVar1 = FUN_00425690(&iStack_24,&local_7c);
+        piVar1 = PaintFactory::makeImage_RGB332_Opaque_80386(&iStack_24,&local_7c);
         local_4._0_1_ = 0x17;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(&iStack_24);
       }
       else if (iVar2 == 1) {
         local_7c = this;
-        piVar1 = FUN_00425720(&iStack_28,&local_7c);
+        piVar1 = PaintFactory::makeImage_RGB332_Opaque_MMX(&iStack_28,&local_7c);
         local_4._0_1_ = 0x18;
-        FUN_0045f670(&local_80,piVar1);
+        RefSlot::assignRetaining(&local_80,piVar1);
         local_4._0_1_ = 1;
         FUN_0044bb80(&iStack_28);
       }
@@ -2294,10 +2294,10 @@ LAB_00426229:
   return unaff_retaddr;
 }
 
-// ===== 0x426560  FUN_00426560  (739 байт)
+// ===== 0x426560  Context::createColorPaintServer  (739 байт)  [high: Video_DirectDraw1Context.cpp:2297. Точное имя в журнале; выбор по формату контекста и ServerType; обращение к слоту 6 результата]
 /* WARNING: Type propagation algorithm not settling */
 
-undefined4 * __thiscall FUN_00426560(void *this,undefined4 param_1,undefined4 param_2)
+undefined4 * __thiscall Context::createColorPaintServer(void *this,undefined4 param_1,undefined4 param_2)
 
 {
   int iVar1;
@@ -2323,18 +2323,18 @@ undefined4 * __thiscall FUN_00426560(void *this,undefined4 param_1,undefined4 pa
   case 3:
     if (iVar1 == 0) {
       local_38 = this;
-      piVar2 = FUN_00425840(&local_30,&local_38);
+      piVar2 = PaintFactory::makeColor_32bit_80386(&local_30,&local_38);
       local_4._0_1_ = 2;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       if (local_30 != (int *)0x0) {
         (**(code **)(*local_30 + 4))();
       }
     }
     else if (iVar1 == 1) {
       local_38 = this;
-      piVar2 = FUN_004258d0(&local_34,&local_38);
+      piVar2 = PaintFactory::makeColor_32bit_MMX(&local_34,&local_38);
       local_4._0_1_ = 3;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       if (local_34 != (int *)0x0) {
         (**(code **)(*local_34 + 4))();
       }
@@ -2343,47 +2343,47 @@ undefined4 * __thiscall FUN_00426560(void *this,undefined4 param_1,undefined4 pa
   case 6:
     if (iVar1 == 0) {
       local_38 = this;
-      piVar2 = FUN_00425960(&local_28,&local_38);
+      piVar2 = PaintFactory::makeColor_RGB565_80386(&local_28,&local_38);
       local_4._0_1_ = 4;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       FUN_0044bb80(&local_28);
     }
     else if (iVar1 == 1) {
       local_38 = this;
-      piVar2 = FUN_004259f0(&local_2c,&local_38);
+      piVar2 = PaintFactory::makeColor_RGB565_MMX(&local_2c,&local_38);
       local_4._0_1_ = 5;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       FUN_0044bb80(&local_2c);
     }
     break;
   case 8:
     if (iVar1 == 0) {
       local_38 = this;
-      piVar2 = FUN_00425a80(&local_20,&local_38);
+      piVar2 = PaintFactory::makeColor_XRGB1555_80386(&local_20,&local_38);
       local_4._0_1_ = 6;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       FUN_0044bb80(&local_20);
     }
     else if (iVar1 == 1) {
       local_38 = this;
-      piVar2 = FUN_00425b10(&local_24,&local_38);
+      piVar2 = PaintFactory::makeColor_XRGB1555_MMX(&local_24,&local_38);
       local_4._0_1_ = 7;
-      FUN_0045f670(&local_3c,piVar2);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       FUN_0044bb80(&local_24);
     }
     break;
   case 0xf:
     if (iVar1 == 0) {
       local_38 = this;
-      piVar2 = FUN_00425ba0(local_1c + 1,&local_38);
-      FUN_0045f670(&local_3c,piVar2);
+      piVar2 = PaintFactory::makeColor_RGB332_shared(local_1c + 1,&local_38);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       piVar2 = local_1c + 1;
     }
     else {
       if (iVar1 != 1) break;
       local_38 = this;
-      piVar2 = FUN_00425ba0(local_1c,&local_38);
-      FUN_0045f670(&local_3c,piVar2);
+      piVar2 = PaintFactory::makeColor_RGB332_shared(local_1c,&local_38);
+      RefSlot::assignRetaining(&local_3c,piVar2);
       piVar2 = local_1c;
     }
     FUN_0044bb80(piVar2);
@@ -2415,8 +2415,8 @@ undefined4 * __thiscall FUN_00426560(void *this,undefined4 param_1,undefined4 pa
   return unaff_retaddr;
 }
 
-// ===== 0x426870  FUN_00426870  (292 байт)
-undefined4 * __thiscall FUN_00426870(void *this,undefined4 *param_1,int *param_2)
+// ===== 0x426870  Context::createPaintServer  (292 байт)  [high: Video_DirectDraw1Context.cpp:2418. Первый DWORD описателя: 0 вызывает 0x426560; 1 вызывает 0x425c40; прочие ветви бросают исключения]
+undefined4 * __thiscall Context::createPaintServer(void *this,undefined4 *param_1,int *param_2)
 
 {
   int *piVar1;
@@ -2433,13 +2433,13 @@ undefined4 * __thiscall FUN_00426870(void *this,undefined4 *param_1,int *param_2
   local_2c = (int *)0x0;
   switch(*param_2) {
   case 0:
-    piVar1 = FUN_00426560(this,&param_2,param_2);
-    FUN_0045f670(&local_2c,piVar1);
+    piVar1 = Context::createColorPaintServer(this,&param_2,param_2);
+    RefSlot::assignRetaining(&local_2c,piVar1);
     local_28 = param_2;
     break;
   case 1:
-    piVar1 = FUN_00425c40(this,&local_28,param_2);
-    FUN_0045f670(&local_2c,piVar1);
+    piVar1 = Context::createImagePaintServer(this,&local_28,param_2);
+    RefSlot::assignRetaining(&local_2c,piVar1);
     break;
   case 2:
     local_20 = 0;
@@ -2474,8 +2474,8 @@ undefined4 * __thiscall FUN_00426870(void *this,undefined4 *param_1,int *param_2
   return param_1;
 }
 
-// ===== 0x4269b0  FUN_004269b0  (178 байт)
-void __fastcall FUN_004269b0(int *param_1)
+// ===== 0x4269b0  Context::endFrame  (178 байт)  [high: Video_DirectDraw1Context.cpp:2477. render-re.md и LayerRenderer.h: слот 12; сохраняет ссылку до 0x424b00 и вызова слота 9]
+void __fastcall Context::endFrame(int *param_1)
 
 {
   int iVar1;
@@ -2498,7 +2498,7 @@ void __fastcall FUN_004269b0(int *param_1)
       (**(code **)*puVar2)();
     }
     piVar5 = (int *)*piVar5;
-    FUN_00424b00((int)(param_1 + 8));
+    ContextDeque::popBack((int)(param_1 + 8));
     (**(code **)(*param_1 + 0x24))();
   }
   if (piVar5 != (int *)0x0) {
@@ -2507,8 +2507,8 @@ void __fastcall FUN_004269b0(int *param_1)
   return;
 }
 
-// ===== 0x426a70  FUN_00426a70  (92 байт)
-void __fastcall FUN_00426a70(int param_1)
+// ===== 0x426a70  Context::clearFrameStack  (92 байт)  [high: Video_DirectDraw1Context.cpp:2510. Цикл Release по деку +20 до нулевого размера +30; вызов из 0x426b00]
+void __fastcall Context::clearFrameStack(int param_1)
 
 {
   int *piVar1;
@@ -2542,8 +2542,8 @@ void __fastcall FUN_00426a70(int param_1)
   return;
 }
 
-// ===== 0x426ad0  FUN_00426ad0  (46 байт)
-void __fastcall FUN_00426ad0(undefined4 *param_1)
+// ===== 0x426ad0  Context::construct  (46 байт)  [high: Video_DirectDraw1Context.cpp:2545. Vtable 0x4df2c8; инициализация дека +20 и признаков курсора +34/+38; вызов 0x4297e0]
+void __fastcall Context::construct(undefined4 *param_1)
 
 {
   *param_1 = &PTR_LAB_004df2c8;
@@ -2560,13 +2560,13 @@ void __fastcall FUN_00426ad0(undefined4 *param_1)
   return;
 }
 
-// ===== 0x426b00  FUN_00426b00  (123 байт)
-void __fastcall FUN_00426b00(undefined4 *param_1)
+// ===== 0x426b00  Context::destroy  (123 байт)  [high: Video_DirectDraw1Context.cpp:2563. Vtable 0x4df2c8; 0x426a70 и 0x421f10 для дека; Release полей +14 и +10]
+void __fastcall Context::destroy(undefined4 *param_1)
 
 {
   
   *param_1 = &PTR_LAB_004df2c8;
-  FUN_00426a70((int)param_1);
+  Context::clearFrameStack((int)param_1);
   local_4._0_1_ = 1;
   FUN_00421f10((int)(param_1 + 8));
   if ((int *)param_1[5] != (int *)0x0) {
@@ -2580,8 +2580,8 @@ void __fastcall FUN_00426b00(undefined4 *param_1)
   return;
 }
 
-// ===== 0x426b80  FUN_00426b80  (122 байт)
-void FUN_00426b80(void)
+// ===== 0x426b80  ContextDeque::throwTooLong  (122 байт)  [high: Video_DirectDraw1Context.cpp:2583. Строка deque<T> too long и __CxxThrowException_8; проверка ёмкости в 0x426c20]
+void ContextDeque::throwTooLong(void)
 
 {
   char *pcVar1;
@@ -2607,19 +2607,19 @@ void FUN_00426b80(void)
   __CxxThrowException_8(local_34,&DAT_4f7ff4);
 }
 
-// ===== 0x426c00  FUN_00426c00  (30 байт)
-undefined4 * __thiscall FUN_00426c00(void *this,byte param_1)
+// ===== 0x426c00  Context::scalarDeletingDestructor  (30 байт)  [high: Video_DirectDraw1Context.cpp:2610. 0x426b00 и условный _free по биту 0 аргумента]
+undefined4 * __thiscall Context::scalarDeletingDestructor(void *this,byte param_1)
 
 {
-  FUN_00426b00(this);
+  Context::destroy(this);
   if ((param_1 & 1) != 0) {
     _free(this);
   }
   return this;
 }
 
-// ===== 0x426c20  FUN_00426c20  (292 байт)
-void __thiscall FUN_00426c20(void *this,uint param_1)
+// ===== 0x426c20  ContextDeque::growMap  (292 байт)  [high: Video_DirectDraw1Context.cpp:2621. Увеличивает таблицу указателей блоков дека минимум на 8 при обычном росте; копирует с учётом заворота]
+void __thiscall ContextDeque::growMap(void *this,uint param_1)
 
 {
   uint uVar1;
@@ -2631,7 +2631,7 @@ void __thiscall FUN_00426c20(void *this,uint param_1)
   
   uVar6 = param_1;
   if (0xfffffffU - *(int *)((int)this + 8) < param_1) {
-    FUN_00426b80();
+    ContextDeque::throwTooLong();
   }
   uVar1 = *(uint *)((int)this + 8);
   uVar2 = uVar1 >> 1;
@@ -2670,8 +2670,8 @@ void __thiscall FUN_00426c20(void *this,uint param_1)
   return;
 }
 
-// ===== 0x426d50  FUN_00426d50  (126 байт)
-void __thiscall FUN_00426d50(void *this,int *param_1)
+// ===== 0x426d50  ContextDeque::pushBack  (126 байт)  [high: Video_DirectDraw1Context.cpp:2673. При необходимости 0x426c20 и блок 0x10; копирование ссылки 0x423e80 и увеличение размера +10]
+void __thiscall ContextDeque::pushBack(void *this,int *param_1)
 
 {
   void *pvVar1;
@@ -2680,7 +2680,7 @@ void __thiscall FUN_00426d50(void *this,int *param_1)
   
   if (((*(int *)((int)this + 0xc) + *(int *)((int)this + 0x10) & 3U) == 0) &&
      (*(uint *)((int)this + 8) <= *(int *)((int)this + 0x10) + 4U >> 2)) {
-    FUN_00426c20(this,1);
+    ContextDeque::growMap(this,1);
   }
   uVar2 = *(int *)((int)this + 0xc) + *(int *)((int)this + 0x10);
   uVar3 = uVar2 >> 2;
@@ -2691,23 +2691,23 @@ void __thiscall FUN_00426d50(void *this,int *param_1)
     pvVar1 = operator_new(0x10);
     *(void **)(*(int *)((int)this + 4) + uVar3 * 4) = pvVar1;
   }
-  FUN_00423e80((int *)(*(int *)(*(int *)((int)this + 4) + uVar3 * 4) + (uVar2 & 3) * 4),param_1);
+  ContextDeque::copyConstructRef((int *)(*(int *)(*(int *)((int)this + 4) + uVar3 * 4) + (uVar2 & 3) * 4),param_1);
   *(int *)((int)this + 0x10) = *(int *)((int)this + 0x10) + 1;
   return;
 }
 
-// ===== 0x426dd0  FUN_00426dd0  (83 байт)
-void __fastcall FUN_00426dd0(int *param_1)
+// ===== 0x426dd0  Context::beginFrame  (83 байт)  [high: Video_DirectDraw1Context.cpp:2699. render-re.md и LayerRenderer.h: слот 11; 0x426d50 сохраняет ссылку +14 в деке +20 перед слотом 9]
+void __fastcall Context::beginFrame(int *param_1)
 
 {
   
-  FUN_00426d50(param_1 + 8,param_1 + 5);
+  ContextDeque::pushBack(param_1 + 8,param_1 + 5);
   (**(code **)(*param_1 + 0x24))();
   return;
 }
 
-// ===== 0x427230  FUN_00427230  (462 байт)
-void __fastcall FUN_00427230(int param_1)
+// ===== 0x427230  DirectDraw1Context::presentWindow_8_16_32_80386  (462 байт)  [high: Video_DirectDraw1Context.cpp:2709. Строка в 0x422fb0 и самой функции; Lock и Unlock буфера Back; Primary->Blt по клиентской области]
+void __fastcall DirectDraw1Context::presentWindow_8_16_32_80386(int param_1)
 
 {
   int iVar1;
@@ -2799,10 +2799,10 @@ LAB_004273d1:
   return;
 }
 
-// ===== 0x4282e0  FUN_004282e0  (403 байт)
+// ===== 0x4282e0  DirectDraw1Context::presentFullScreen_8_16_32_80386  (403 байт)  [high: Video_DirectDraw1Context.cpp:2802. Имя в 0x422fb0; копирование строк в Primary либо Back и Flip при наличии Back]
 /* WARNING: Restarted to delay deadcode elimination for space: stack */
 
-void __fastcall FUN_004282e0(int param_1)
+void __fastcall DirectDraw1Context::presentFullScreen_8_16_32_80386(int param_1)
 
 {
   int *piVar1;
@@ -2882,8 +2882,8 @@ void __fastcall FUN_004282e0(int param_1)
   return;
 }
 
-// ===== 0x428af0  FUN_00428af0  (228 байт)
-void __thiscall FUN_00428af0(void *this,HWND param_1,int *param_2,LPCWSTR param_3)
+// ===== 0x428af0  WindowContext::configureWindowed  (228 байт)  [high: Video_DirectDraw1Context.cpp:2885. Из оконной ветки 0x41a280; центрирование и AdjustWindowRect и SetWindowPos]
+void __thiscall WindowContext::configureWindowed(void *this,HWND param_1,int *param_2,LPCWSTR param_3)
 
 {
   char cVar1;
@@ -2909,14 +2909,14 @@ void __thiscall FUN_00428af0(void *this,HWND param_1,int *param_2,LPCWSTR param_
   AdjustWindowRect(&local_10,0x80c80000,0);
   SetWindowPos(param_1,(HWND)0x0,local_10.left,local_10.top,local_10.right - local_10.left,
                local_10.bottom - local_10.top,4);
-  FUN_0041b360(param_1,param_3);
+  WindowCompat::setWindowTitle(param_1,param_3);
   ShowWindow(param_1,5);
   SetForegroundWindow(param_1);
   return;
 }
 
-// ===== 0x428be0  FUN_00428be0  (155 байт)
-void __thiscall FUN_00428be0(void *this,HWND param_1,int *param_2,LPCWSTR param_3)
+// ===== 0x428be0  WindowContext::configureFullscreen  (155 байт)  [high: Video_DirectDraw1Context.cpp:2918. Из полноэкранной ветки 0x41a280; стиль 0x80000000 и SetWindowPos на (0;0) HWND_TOPMOST]
+void __thiscall WindowContext::configureFullscreen(void *this,HWND param_1,int *param_2,LPCWSTR param_3)
 
 {
   char cVar1;
@@ -2939,7 +2939,7 @@ void __thiscall FUN_00428be0(void *this,HWND param_1,int *param_2,LPCWSTR param_
     SetWindowLongW(param_1,-0x14,8);
   }
   SetWindowPos(param_1,(HWND)0xffffffff,0,0,*param_2,param_2[1],0);
-  FUN_0041b360(param_1,param_3);
+  WindowCompat::setWindowTitle(param_1,param_3);
   ShowWindow(param_1,5);
   SetForegroundWindow(param_1);
   return;
@@ -3474,12 +3474,12 @@ LAB_004297b7:
   return;
 }
 
-// ===== 0x4297e0  FUN_004297e0  (122 байт)
-undefined4 * __fastcall FUN_004297e0(undefined4 *param_1)
+// ===== 0x4297e0  WindowContext::construct  (122 байт)  [medium: Video_DirectDraw1Context.cpp:3477. Из 0x41ae70 до полей DirectDraw; 0x426ad0 и vtable 0x4df970; обнуляет +3c для HWND и вектор +54]
+undefined4 * __fastcall WindowContext::construct(undefined4 *param_1)
 
 {
   
-  FUN_00426ad0(param_1);
+  Context::construct(param_1);
   *param_1 = &PTR_LAB_004df970;
   param_1[0xf] = 0;
   param_1[0x12] = 0;
@@ -3501,7 +3501,7 @@ undefined4 * __fastcall FUN_004297e0(undefined4 *param_1)
 undefined4 * __thiscall FUN_00429860(void *this,byte param_1)
 
 {
-  FUN_0041ad10(this);
+  WindowContext::destroy(this);
   if ((param_1 & 1) != 0) {
     _free(this);
   }

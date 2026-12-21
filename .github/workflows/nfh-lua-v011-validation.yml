@@ -1,0 +1,105 @@
+name: Build 84 Lua candidate validation
+
+on:
+  push:
+    branches: [dot/lua-v0.1.1-validation]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch and verify the baseline
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'nfh-lua-validation'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          gh release download v0.1-b84-lua --repo $env:GITHUB_REPOSITORY --pattern NFHLUATEST.zip --dir $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B source/mod/script-engine/ci_release_package.py prepare "$stage\NFHLUATEST.zip" "$stage\fixture"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build with fresh Lua and run x86 regression checks
+        shell: pwsh
+        env:
+          CL: /utf-8
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'nfh-lua-validation'
+          $env:NFH_FIXTURE = Join-Path $stage 'fixture'
+          $env:NFH_GFX84 = Join-Path $env:NFH_FIXTURE 'bin84\GFXEngine.dll'
+          if (!(Test-Path -LiteralPath $env:NFH_GFX84 -PathType Leaf)) { throw 'Missing verified GFXEngine.dll' }
+          Remove-Item source/mod/script-engine/lua54.lib -ErrorAction SilentlyContinue
+          python -B -m unittest discover -s source/mod/script-engine -p 'test_pack_mod.py'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmd.exe /d /c source\mod\script-engine\build.cmd test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmd.exe /d /c source\mod\script-engine\build.cmd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or !$vs) { throw 'MSVC x86 toolchain not found' }
+          $env:NFH_VSDEVCMD = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          $runner = Join-Path $stage 'native-test.cmd'
+          @'
+          @echo off
+          call "%NFH_VSDEVCMD%" -arch=x86 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cd /d "%GITHUB_WORKSPACE%\source\mod\second-neighbor"
+          cl /nologo /std:c++17 /EHsc /W4 /WX /O2 /MT test_native84.cpp /link /BASE:0x20000000 /DYNAMICBASE /OUT:test_native84.exe
+          exit /b %errorlevel%
+          '@ | Set-Content -Encoding ascii -LiteralPath $runner
+          cmd.exe /d /c $runner
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location source/mod/second-neighbor
+          try {
+            for ($attempt = 1; $attempt -le 12; ++$attempt) {
+              .\test_native84.exe "$env:NFH_FIXTURE\bin84\game.exe" "$env:NFH_FIXTURE\bin84\Loader.dll"
+              $code = $LASTEXITCODE
+              if ($code -ne 8) { break }
+              Write-Host "Original image base was unavailable on attempt $attempt; retrying."
+            }
+            if ($code -ne 0) { exit $code }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Package the verified candidate
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'nfh-lua-validation'
+          $out = Join-Path $stage 'artifact'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          python -B source/mod/script-engine/ci_release_package.py package "$stage\NFHLUATEST.zip" source/mod/script-engine/ScriptEnginemod.dll "$out\NFHLUATEST-v0.1.1-candidate.zip" --commit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x86\dumpbin.exe' | Select-Object -First 1
+          if (!$dumpbin) { throw 'MSVC dumpbin missing' }
+          $dll = 'source/mod/script-engine/ScriptEnginemod.dll'
+          & $dumpbin /dependents $dll | Set-Content -Encoding utf8 -LiteralPath "$out\DLL-DEPENDENCIES.txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exports = & $dumpbin /exports $dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exports | Set-Content -Encoding utf8 -LiteralPath "$out\DLL-EXPORTS.txt"
+          foreach ($symbol in 'ModInit','ScriptEngineLevelStart','ScriptEngineLevelEnd','ScriptEngineClock') {
+            if (($exports -join "`n") -notmatch "\b$symbol\b") { throw "Required DLL export missing: $symbol" }
+          }
+          Copy-Item -LiteralPath 'source/mod/script-engine/UPGRADE-v0.1.1.ru.md' -Destination $out
+          "NFH_CANDIDATE_DIR=$out" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFH-Lua-v0.1.1-candidate
+          path: ${{ env.NFH_CANDIDATE_DIR }}
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,289 @@
+{
+  "revision": "963a3afcfb4e0f842d69247e5afe54f738da9a77",
+  "checklist_sha256": "699868311ec1bd8b5f0e39e6ac54bfa40bcc7a00d3b8e4e5d3cdfd5ebd72fcde",
+  "scope": "Точечная повторная сверка: 20/48 подтверждены на 310874b; 963a3af добавляет только P06 по независимо проверенному сохранению настроек. Счёт измеряет сценарии, не долю декомпиляции. Оригинальные PE читались статически и не запускались. Win32 собран, но не запускался.",
+  "sha256": {
+    "game.exe": "21f845de109cb17698a6b55ed3b483cab2c4bcab42f53b5f12a7879c2388560f",
+    "GFXEngine.dll": "d7365ca2fba834a81648b225dc3c78c77ae0cf480204ccb857dd9626b8a7505f",
+    "Loader.dll": "14f4a18e498f14ecdcb928b70ac8b58a03e18a32019416155ff1500d4677866f",
+    "SFXEngine.dll": "4a47689372c54257cbea89636398ffb54389380c516f0f4da8cdd37d05a0ad8f",
+    "gamedata.bnd": "075593e0f2206c48131b85958eac77475f15132c538926fbbf82600272cabf42",
+    "gfxdata.bnd": "c70da0381aa72777278ea23fc57f6573c11cdcb7f0d8d027dfe3c2439fbebe24",
+    "sfxdata.bnd": "00e672860f09b6da41c373f94a701b8f8079b8b3bde00a63cf657f091bddf89b",
+    "sfxdatahigh.bnd": "053d5aa95eedcc0b719f0213762f777885eebdb79b79fb57dd193551bdc4392f"
+  },
+  "audit": {
+    "integrated_sha256": "543f6e555773b601126a42914a67db68b086300afee2d63ee0f45592bd628611",
+    "focused_sha256": "3bdec9bea3e08648ff3bac2abcd7e8abf89cb2d8a8311803f7a9ce0f92d5ba29",
+    "integrated": "21 групп GCC C++17 -Wall -Wextra -Wpedantic -Werror и UBSan, 29 строк PASS / 33 запуска с low/high/renamed/repack; 12 групп ScriptQueue, 8 WorldTick, 5 gate. PE не запускался.",
+    "settings": "963a3af: независимый повтор двух вариантов UI, основной расширенный прогон 9 PASS, включая время, lifecycle, audio/music и pointer; кросс-линковка GUI Win32, не запуск."
+  },
+  "gates": {
+    "critical_clear": {
+      "met": false,
+      "evidence": "Нет подтверждения на целевой ОС и полном наборе условий."
+    },
+    "windows": {
+      "met": false,
+      "evidence": "На реальной Windows сами компоненты не запускались."
+    },
+    "episodes": {
+      "met": false,
+      "evidence": "Победные и проигрышные прогоны есть; все альтернативы не подтверждены."
+    },
+    "same_commit": {
+      "met": false,
+      "evidence": "Релиз не создавался, отчёт только для указанной ревизии."
+    }
+  },
+  "rows": {
+    "D01": {
+      "state": "pass",
+      "original": "gamedata.bnd, gfxdata.bnd и два SFX-пакета из комплекта; rebuild_bnd/README.md, rebuild_host/MEDIA_ARCHIVES.md (расширение хоста для имён).",
+      "test": "test_streamed_media.py: 4453+289+289 побайтных совпадений; test_fixtures.py / test_media_archives.py: конфликт путей, CRC, роль, регистр, обратные слеши. Контракт ZIP32, не все варианты ZIP."
+    },
+    "D02": {
+      "state": "pass",
+      "original": "leveldata.xml; GFX 1001c1f0, 1001d665; EXE 40ba60; rebuild_result/SHOWCASE_CAMPAIGN.md.",
+      "test": "test_real_archive, showcase_campaign_test, engine_ui: 4 набора, ровно Peep/Sofa/Mail, три доступных старта; Pie открывается только отдельно."
+    },
+    "D03": {
+      "state": "pass",
+      "original": "Loader 10008a36..10008cad, 1000884a..10008a0c, GFX 100285a0; rebuild_loader/ROOM_PLACEMENT_B84.md, rebuild_host/NATIVE_POINTER_B84.md.",
+      "test": "test_level_config, test_room_placement_archive: 554 размещения в 17 схемах, 507 без visible, 529 активных; pointer, world_pointer, peep_order и classic_order проверяют зоны, разрешение перекрытий и порядок."
+    },
+    "D04": {
+      "state": "partial",
+      "original": "rebuild_episodes/README.md; команды и события в level_*/trigger.xml и level_*/objects.xml.",
+      "test": "12 проверок ScriptQueue и 3 маршрута не устанавливают исчерпывающий список вызовов, поддержанных приёмников и отрицательные случаи для каждой неизвестной команды."
+    },
+    "D05": {
+      "state": "pass",
+      "original": "EXE 409169..409286, GFX 10028ac0 / 1000e740; rebuild_host/WORLD_TEXT_BUBBLES_B84.md, HUD_CAPTIONS_B84.md.",
+      "test": "engine_ui: B84_WORLD_TEXT_BUBBLES_OK, B84_INVENTORY_BUBBLE_OK, UI_HUD_TEXT_OK на исходных и новых пакетах: строки уровня/общие, пустой ключ, обычное описание и подписи с выбранным предметом."
+    },
+    "D06": {
+      "state": "pass",
+      "original": "Каталог и объекты из gamedata.bnd; проверяемая гарантия реконструкции при отклонении подменённого файла, не утверждение о сбое оригинала.",
+      "test": "test_pie_invalid_open.py / .cpp: 3 изолированных отказа в смене штатной сцены, неизменные байты и время профиля, обе резервации, такт 22→23, выход из двери и последующий успешный старт. test_fixtures.py: испорченные архивы отклоняются."
+    },
+    "I01": {
+      "state": "pass",
+      "original": "EXE 412ad0, 407ee3..407f08, 40806f..4080a7; rebuild_host/NATIVE_POINTER_B84.md и EPISODE_UI.md.",
+      "test": "pointer: LeftWorldReleaseGate, граница интервала и переполнение, указание и снятие предмета. engine_ui: drag/release, захват HUD, выбор, расход и сброс. Граница теста — логические события, не ввод ОС."
+    },
+    "I02": {
+      "state": "pass",
+      "original": "EXE 407bfd / 407c9f, 43fa70, 475940, 4471a0; GFX 10025890, 100259b0; rebuild_host/WORLD_POINTER_B84.md.",
+      "test": "pointer + world_pointer: FLOOR_SNEAK_OK, ACTIVE_RETARGET_OK, 4 перехода, разные кнопки, локальная/дальняя точка и объект, недоступная цель оставляет прежний маршрут."
+    },
+    "I03": {
+      "state": "pass",
+      "original": "EXE 43f8cb→473690→473240, 4732d0, 477968..477ada; rebuild_host/WORLD_TEXT_BUBBLES_B84.md.",
+      "test": "world_pointer + engine_ui: подход до точки контакта, замена до Use, 120 тактов и снятие мысли, камера и новая сцена. test_parity_negative.cpp: отказ просроченному экземпляру каждого из 3 объектов без начала движения/мысли."
+    },
+    "I04": {
+      "state": "pass",
+      "original": "GFX 10003615/20 и 10003531..1000354a; данные dialogs/menu.xml, generic/strings.xml и level_mail/strings.xml.",
+      "test": "engine_ui: B84_INVENTORY_BUBBLE_OK, мышеловка и маркер, 1000 против 1001 мс, неизменные запас/выбор/такт, смена ячейки, скролл, уход, перекрытие Look, перезапуск."
+    },
+    "I05": {
+      "state": "pass",
+      "original": "verify_singleuse_b84.py: 47 дополнительных инструкций PE, 3 проверки Loader; 407922→409760, 43fe42, 4401fd→4368d0; исходный обычный Use 4079ed→43f5b0.",
+      "test": "peep_singleuse: два no-item Use с правильным подходом, 11+1 тактами и сменой объекта, отклонение устаревшего действия и рестарт. world_pointer: существующий предмет из контейнера через точку/анимацию, Take/empty и valid Combine в Peep/Mail/Sofa; защищённый выбор/переназначение."
+    },
+    "I06": {
+      "state": "fail",
+      "original": "EXE 43676d→448950 и 440464→4404e4: при отсутствии wrong-ключа ставится защищённый Use с decline без фразы. Статический verify_wrong_floor_b84.py: +58 проверок. B84_WRONG_FLOOR_OK различает подготовленные именованные wrong_soap и другие полы.",
+      "test": "fail_probe.cpp: штатная мышеловка из anc/ark в Mail, применение на пол anc (580,538), кадры 95–130. Хост `no_action`, 0 `woody/decline`, предмет остаётся. Именованный wrong_soap в engine_ui проходит (штатный и перепакованный gfx). Не утверждать, что все отказы уже равны этому примеру."
+    },
+    "J01": {
+      "state": "pass",
+      "original": "EXE 408c50, 43af30, 43b2ee..43b2fc, 439cd0, 438a80; rebuild_tick/verify_world_tick_asm.py: 64 инструкции и 5 значений.",
+      "test": "test_world_tick: 8 случаев; test_frame_cadence: 19 логических и 199 независимых графических пробуждений; engine_lifecycle: 35 задержанных опросов; engine_ui: включение после заставки."
+    },
+    "J02": {
+      "state": "partial",
+      "original": "EXE 4454a0, 447730, 444d30, 4772f0; verify_queue_asm.py и verify_timing_asm.py.",
+      "test": "12 проверок ScriptQueue и 8 тайминга задач. Нет проверки всех виртуальных прерываний с возвращёнными продолжениями и приоритетами."
+    },
+    "J03": {
+      "state": "pass",
+      "original": "EXE 4471a0, 447472..4474cc, 47470e/474723; rebuild_core/README.md и rebuild_host/DOOR_INTERRUPTION_B84.md.",
+      "test": "17 проверок графа; test_door_handshake, test_real_door_pair, engine_lifecycle: параллельные анимации, ожидание Вуди 22 такта, чужая и парная бронь, один commit, отмена и повторная загрузка."
+    },
+    "J04": {
+      "state": "partial",
+      "original": "EXE 4776b8, GFX 10029fe0 / 100298ec; rebuild_host/FAST_DOOR_ART_B84.md.",
+      "test": "world_pointer: зеркальное время, активная/тихая стороны, отсутствие второго Вуди и сигнала исчерпанной стороны в Mail/Sofa. Удержание пустого кадра — узкая коррекция хоста, а не доказанная ветка исходного рендера; вся звуковая трасса поворота не сопоставлена."
+    },
+    "J05": {
+      "state": "partial",
+      "original": "EXE 43b0fd..43b148, 43faa7, 43f5e7, 43fd37; rebuild_host/DOOR_INTERRUPTION_B84.md.",
+      "test": "world_pointer: принятый буфер, смена направления и повторный поворот. Нет общего сопоставления очереди нескольких свежих сообщений в одном такте, в т.ч. отклонённых после постановки."
+    },
+    "J06": {
+      "state": "partial",
+      "original": "EXE 4454a0, 447730, 473555; rebuild_motion/WOODY_HIDE_B84.md.",
+      "test": "world_pointer: удержанный ввод во время Look; mail: настоящее укрытие; test_woody_hide: искусственное укрытие на основе Peep. Не доказаны все отмены и возобновления защищённого Use/Hide и их порядок при повторных кликах."
+    },
+    "N01": {
+      "state": "partial",
+      "original": "rebuild_result/PEEP_STOCK_NEIGHBOR.md; rebuild_mail/README.md; rebuild_sofa/README.md, включая EXE 46f4c0, 4708ca.",
+      "test": "peep/mail/sofa и actions проходят по одной траектории. Доказательства всех развилок планировщика и исходной инициализации RNG нет."
+    },
+    "N02": {
+      "state": "partial",
+      "original": "EXE 436c75..436d2c, 440c87, 473830, 473ae0; rebuild_motion/WOODY_HIDE_B84.md.",
+      "test": "mail и world_pointer: укрытие при соседе в anc и проигрыш без укрытия. В Peep нет размещённого шкафа; test_woody_hide использует искусственную установку. Все сочетания ожидания, скрытности и дверей не сопоставлены."
+    },
+    "N03": {
+      "state": "partial",
+      "original": "recreation_b84/NOISE_ALARM_B84.ru.md и rebuild_jobs/ROOM_NOISE_B84.md; EXE 47cf36→4729c0, 47cae5→472120, 472459; generic/trigger.xml.",
+      "test": "pointer покрывает room-key шум 1, silence при sneak, удаление при смене, продолжение и рестарт. sofa: ROOM_NOISE_ROUTING_OK с синтетическим источником/получателем, retry после снятия источника, saw noise=1@706..886. Реакция настоящей тревоги в поддержанной игровой сцене, её ограничения по маршруту и времени не подтверждены. Не придумывать тревогу для Peep/Mail/Sofa."
+    },
+    "N04": {
+      "state": "pass",
+      "original": "EXE 47bd00..47bdc8→4439d0, 46f2d0→47e120→47d780; rebuild_result/README.md, rebuild_mail/README.md, rebuild_sofa/README.md.",
+      "test": "reaction_scorer_test + mail: четыре начисления в кадрах 267/362/786/982 и восстановления; sofa: до 296 очков нет, 297 реакция, 381 восстановление, возврат к плану; пила 1007/1142. Проверка механизма не покрывает все эпизодные альтернативы."
+    },
+    "N05": {
+      "state": "partial",
+      "original": "recreation_b84/QUEUED_TARGET_B84.md и verify_pending_shared_tricks_b84.py; EXE 471b10, 448199..4481a8, 447d90..447e56, 47e1a2→47d780.",
+      "test": "mail_queue/sofa_queue: защищённый префикс задерживает, пауза/no acceptor поглощают, отсутствие цели не создаёт работу, новое активное поколение под тем же именем даёт ровно одну реакцию. mail_hazards: 4 варианта; мыло→засор кадры 778→927 без двойного начисления. Ошибка 5ac9f8d/039f4ad исправлена в проверенных ветвях; полный общий прерывающий FIFO и все сочетания/разрешённые уровни не подтверждены."
+    },
+    "N06": {
+      "state": "partial",
+      "original": "EXE 436c75..436da9, 440d40, 440f20/63, 478870/478500/4788a9, 437f70; recreation_b84/CAUGHT_B84.md и rebuild_host/NEIGHBOR_ICONS_B84.md.",
+      "test": "engine_caught: 305→442 / 217→345 / 132→222, поимка, джингл в следующем тике, все fear/kill клипы, PCM, сухой repaint, аплодисменты; engine_neighbor_icons: по первой теме на сцену и пассивный хит. Не подтверждена полная последовательность UI-событий смены/неочистки/очистки темы при поимке/завершении. На Win32 фон статически останавливается по verdict, а оригинальная empty-request 440f20 приходит с доставкой следующего такта; не утверждение о замеренном звуке Windows."
+    },
+    "V01": {
+      "state": "partial",
+      "original": "EXE 411e60, 428af0, 428be0; rebuild_host/DISPLAY_OPTIONS_B84.md.",
+      "test": "engine_camera, engine_ui и PE32 link: логические 800×512 и 800×600. Не проверены DPI, смена режима и монитора. Оконный popup не исходный exclusive fullscreen."
+    },
+    "V02": {
+      "state": "pass",
+      "original": "GFX 1002a0e0, 10028dc0, 10024a8f..10024ce9; EXE 4388e0, 40813d; rebuild_scene_render/verify_scene_camera.py и verify_camera_focus.py.",
+      "test": "engine_camera, engine_focus, world_pointer, test_frame_cadence: проекция и hit-test, совпадение 338100 пикселей при движении, 64 маски ввода, фокус и независимость перерисовки от логики. Переключатель автокамеры относится к V06."
+    },
+    "V03": {
+      "state": "partial",
+      "original": "GFX 10025910, 10025653..10025682; rebuild_scene_render/WORLD_DRAW.md, ANIMATION_CLOCK.md.",
+      "test": "test_alpha_native: 65536 случаев; test_world_draw, test_media_playback, peep_order, classic_order и engine_render_perf — на переносимой стороне. Нет замеров межкадровых интервалов, масок и переходов на экране Windows."
+    },
+    "V04": {
+      "state": "pass",
+      "original": "GFX 10011f20/10011ff0, 1000f230, 1000e48d, 10009e40; EXE 4417a0; rebuild_host/EPISODE_INTRO.md и EPISODE_UI.md.",
+      "test": "engine_ui: UI_INTRO_OK, UI_CONFIRM_OK, UI_FAILED_HUD_OK, UI_LIVE_OK на двух вариантах графики: HUD под заставкой и результатом, пропуск, модальные зоны, пауза, блокировка клика, возврат и рестарт."
+    },
+    "V05": {
+      "state": "partial",
+      "original": "GFX 1002403c, 1003434e, 10034673, 1003496e; fonts.xml; rebuild_host/verify_fonts_b84.py.",
+      "test": "24 статические проверки, 48 ролей, в тестовой папке 0/5 заявленных TTF. test_game_fonts и engine_ui проверяют имена/метрики/рамки, но не регистрацию, растеризацию и отсутствие обрезки на Windows."
+    },
+    "V06": {
+      "state": "fail",
+      "original": "EXE 404e15..4059a6, 407240, 40a90b, 47b415; rebuild_host/CURSOR_B84.md и OPTIONS_B84.md.",
+      "test": "Переносимая проверка двух банков и приоритетов курсора зелёная. `test_episode_ui.cpp` asserts Trick Camera (322,419) passive/Command::none; отсутствует как функциональное управление. Требуемой Windows-проверки этой ревизии нет."
+    },
+    "A01": {
+      "state": "pass",
+      "original": "GFX 10029880..100298fa, 1002a824..1002a854; Loader 10001a20..10001bb1; rebuild_scene_render/ANIMATION_CLOCK.md.",
+      "test": "test_animation_clock/test_media_playback, engine_lifecycle: сигналы ровно на 4/16/26; mail: 263 сигнала за 1079 кадров. engine_caught и engine_event_bridge на оригинальных, переименованных и перепакованных медиа: порядок, пауза, отсутствие дублей. До передачи на устройство."
+    },
+    "A02": {
+      "state": "partial",
+      "original": "EXE 40ef50, 438280, 472ec0..472ef2, 472cb0, 440f26; SFX 10003317..100033c3; rebuild_audio/verify_world_music_signals.py.",
+      "test": "engine_event_bridge: фазы 1/14/27 и normal→slow→normal 40/53; engine_music: приоритет, отмена и возобновление с имитатором. world_music_bridge.hpp не содержит проверенного живого источника тревоги; начальный банк хоста фиксирован."
+    },
+    "A03": {
+      "state": "partial",
+      "original": "rebuild_audio/BACKGROUND_MUSIC.ru.md; протокол WinMM — адаптер реконструкции.",
+      "test": "test_gain_wave_transport: late_done/natural_end/missed_event/write_loss с поддельным WinMM. Нет проверки реальной паузы, сворачивания, возврата и завершения на устройстве."
+    },
+    "A04": {
+      "state": "partial",
+      "original": "sfxdata.bnd / sfxdatahigh.bnd; rebuild_audio/verify_audio_levels.py и EVENT_AUDIO.ru.md.",
+      "test": "test_media_census: 2×276 WAV, на high 275×44100 + 1×22050 Гц; verify_event_audio.py: 26 стереодекодов FFmpeg. Виртуальная проверка native/fallback не удостоверяет выбор формата и отказ/отсутствие реального устройства."
+    },
+    "A05": {
+      "state": "partial",
+      "original": "EXE 40a8d6/40a8dd, 40f030/40f070; rebuild_host/OPTIONS_B84.md, rebuild_audio/verify_audio_levels.py.",
+      "test": "engine_music: GAIN_BUS_OK 96/64, независимые mute; engine_ui: OK/Cancel. Не проверено слышимое применение и откат при работающем устройстве Windows."
+    },
+    "A06": {
+      "state": "partial",
+      "original": "EXE 440f26..440f63, 438690; rebuild_audio/EVENT_AUDIO.ru.md.",
+      "test": "engine_caught, engine_event_bridge, engine_music: одноразовые события и отсутствие повторов после смены идентификатора сессии. Нет реального вывода и проверки хвоста очереди на устройстве Windows."
+    },
+    "P01": {
+      "state": "partial",
+      "original": "EXE 43bad5, 43bc90..43bcc2, 43a251..43a2cb; rebuild_host/EPISODE_UI.md и rebuild_scene_render/SCENE_CAMERA.md.",
+      "test": "engine_lifecycle: перезапуск из вступления, двери и установки; engine_ui/engine_caught: чистый HUD и новая сцена. Не проведён единый повтор с удержанным фокусом до перезапуска, проверкой его сброса и первого показанного кадра."
+    },
+    "P02": {
+      "state": "partial",
+      "original": "EXE 40f490→401b00, 40ff90 и 401e50; rebuild_host/CLASSIC_PARITY.md.",
+      "test": "engine_ui проверяет отмену, подтверждение, drag и модальную паузу; нет трассы потери фокуса и закрытия окна с активной очередью событий ОС."
+    },
+    "P03": {
+      "state": "partial",
+      "original": "EXE 40b670, 40c350, 403c40; rebuild_app/NGH_TRACE.md.",
+      "test": "UserData_test проверяет синтетические известные векторы и отклонения; peep_terminal_actual_timeout_test — неперезапись повреждённого файла. Нет теста на копии настоящего совместимого userdata.ngh и полного восстановления."
+    },
+    "P04": {
+      "state": "partial",
+      "original": "EXE 437e91..437ee6, 40c5b6..40c5e8; rebuild_result/README.md.",
+      "test": "peep/mail/sofa, showcase_campaign_test, world_result_real_campaign_test: отдельный XML, сохранение и перечитывание рейтинга в Linux. Windows-пути и файловая семантика не проверены."
+    },
+    "P05": {
+      "state": "pass",
+      "original": "EXE 438a80, 436c02..436d2c, 437e70..437ee6; rebuild_result/PEEP_TERMINAL.md.",
+      "test": "engine_time_limit, peep_terminal_test и peep_terminal_actual_timeout_test: 3600 не конец, elapsed=3601 / frame=3602 тайм-аут, нет записи, рестарт; победные записи и неухудшение при повторе проверяют showcase_campaign_test и mail."
+    },
+    "P06": {
+      "state": "pass",
+      "original": "EXE 409ef0/40a920, 4029f0→40f0a0; оригинальный persist не изменяем.",
+      "test": "UI_SETTINGS_FILE_OK и UI_OPTIONS_OK на исходных и перепакованных ресурсах: Title/Selection/Pause OK и Cancel, play не открывает модал, перечитывание и повторная запись. Win32 путь только на подтверждении OK, opt-in отдельный файл; исходный gameoptions.xml, профиль результатов и некорректный sidecar во время пробы неизменны. Windows relaunch остаётся отдельной release gate."
+    },
+    "E01": {
+      "state": "partial",
+      "original": "EXE 4708ca..47092a; level_peep/{level,objects,combine,tricks,trigger}.xml; rebuild_result/PEEP_STOCK_NEIGHBOR.md.",
+      "test": "peep + actions: 1697/97/4. Проверенная копия level.xml содержит neighbor2. Нужно разобрать все 6 записей combination, отделить неиспользуемые и модифицированные ветви от доступных исходных альтернатив."
+    },
+    "E02": {
+      "state": "pass",
+      "original": "EXE 436c02..436d2c, 437e70; level_peep/combine.xml; rebuild_result/PEEP_TERMINAL.md.",
+      "test": "test_parity_negative.cpp: устаревший lir/sofa и отсутствующий fartbag отклонены, поимка 305 с quota=0 и distinct=0, чистый рестарт. engine_caught: завершение на 442. peep_terminal_actual_timeout_test: отдельный тайм-аут и повтор."
+    },
+    "E03": {
+      "state": "partial",
+      "original": "EXE 45e81e..45e9d6; level_mail/{objects,combine,tricks,trigger}.xml; rebuild_mail/README.md.",
+      "test": "mail + actions: 1079/71/4 и четыре восстановления. Не доказаны все альтернативы девяти записей combination, включая различные состояния мыла/санузла."
+    },
+    "E04": {
+      "state": "pass",
+      "original": "EXE 436c75..436d2c, 437e70; level_mail/combine.xml и rebuild_result/PEEP_TERMINAL.md.",
+      "test": "test_parity_negative.cpp: устаревший anc/mailbox и отсутствующая mousetrap отклонены, поимка 217 с quota=0 и distinct=0, чистый рестарт. engine_caught: конец 345; mail: прошлый лучший сохранён."
+    },
+    "E05": {
+      "state": "partial",
+      "original": "EXE 46f4c0, 46f709, 470068, 470034; level_sofa/{objects,combine,tricks,trigger}.xml; rebuild_sofa/README.md.",
+      "test": "sofa + actions: 1312/59/4, пила и микроволновка с восстановлением. Не доказана полнота всех доступных альтернатив, включая варианты туалета и пятую запись combination."
+    },
+    "E06": {
+      "state": "pass",
+      "original": "EXE 436c75..436d2c, 437e70; level_sofa/combine.xml и rebuild_result/PEEP_TERMINAL.md.",
+      "test": "test_parity_negative.cpp: устаревший kit/microwave и отсутствующее egg отклонены, поимка 132 с quota=0 и distinct=0, чистый рестарт. engine_caught: конец 222. sofa: потеря не записывает победу."
+    }
+  },
+  "base_revision": "310874b4845341a41083fdf0615a565339a59ac0",
+  "next_without_windows": [
+    "P01: вынести общий reset, вызываемый bindLiveMedia/launchEpisode; тест с удержанным портретом/краевой прокруткой, активной очередью, выбранным предметом и звук. Три сценария restart/смена/отклонённая сцена, первый кадр из нового пакета, давний serial не принимается.",
+    "I06: сначала анонимный decline мышеловки на полу, затем явный wrong versus unresolved для object/floor/wall, в своей и чужой комнате, с защитой очереди и сохранением количества. Не подменять отсутствие рецепта курсорным illegal.",
+    "N02/N06: давление тайминга при переходе из/в комнату; попарно видимый/скрытый/на цыпочках/ожидающий. Единая трасса topic→смена/сохранение/сброс→поимка→джингл→результат→чистый рестарт. Отделить аудио-запрос от реального Windows-устройства.",
+    "E05/E03: подлинный каталог: 5 успешных Sofa и 7 успешных + 2 wrong Mail уже задействованы, но сначала закрыть воспроизводимость доступных вариантов. Sofa: вживую бумага с/без после слабительного, обычный/засорённый туалет. Mail: нормальный/repeat deadcake после первого boom и отдельные/пара soap/clog. E01 не смешивать штатного соседа с предоставленным модом neighbor2.",
+    "J05: три и более релиза в одном такте, порядок replay/fresh и clear-on-received при неудачной валидации отдельно от клика без World order; текущие тесты используют распознанный буфер, не общий порядок. J04: полная трасса длительность→кадры обеих дверей→WAV по тикам при reversal."
+  ]
+}
