@@ -113,6 +113,16 @@ void parserTests(const Catalog& c) {
     CHECK(q.findLevel("ghost") == nullptr && q.findSet("ghost") == nullptr);
     CHECK(q.findLevel(first)->state == LevelState::playable);
     CHECK(q.findLevel("third")->score == INT32_MAX && q.findLevel("third")->quota == INT32_MIN);
+    // Records outside this catalog survive a load -> save round trip.
+    const auto kept = q.writeXml();
+    CHECK(kept.find("name=\"ghost\" state=\"gold\"") != std::string::npos);
+    CHECK(kept.find("name=\"ghost\" state=\"perfect\" score=\"500\" quota=\"500\"") != std::string::npos);
+    UserData again(c);
+    again.readXml(kept);
+    CHECK(again.writeXml() == kept);
+    q.reset();
+    CHECK(q.writeXml().find("ghost") == std::string::npos);
+    q.readXml(unknown);
     const auto snapshot = q.writeXml();
     const char* invalid[] = {
         "", "<userdata schema='1'/>", "<userdata schema='2'></userdata>",

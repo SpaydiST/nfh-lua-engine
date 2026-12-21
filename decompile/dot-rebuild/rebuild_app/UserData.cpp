@@ -378,10 +378,11 @@ void UserData::refreshProgress() noexcept {
 void UserData::reset() {
     Catalog clean = base_;
     state_ = std::move(clean);
+    foreign_.clear();
 }
 
 namespace {
-std::string formatProfile(const Catalog& c, bool originalPayload) {
+std::string formatProfile(const Catalog& c, bool originalPayload, const std::vector<ForeignRecord>* foreign = nullptr) {
     std::string out = originalPayload ? "<?xml version=\"1.0\"?>\r\n\r\n<userdata>\r\n"
         : "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<userdata schema=\"1\">\n";
     const auto indent = originalPayload ? "\t" : "  ";
@@ -406,6 +407,13 @@ std::string formatProfile(const Catalog& c, bool originalPayload) {
             + std::string(levelStates.at(static_cast<std::size_t>(l.state)))
             + "\" score=\"" + std::to_string(l.score) + "\" quota=\"" + std::to_string(l.quota)
             + "\"" + end;
+        if (out.size() > byteLimit) throw UserDataError("Profile exceeds size limit");
+    }
+    if (foreign) for (const auto& f : *foreign) {
+        out += indent;
+        out += f.level ? "<level name=\"" + xmlName(f.name) + "\" state=\"" + f.state + "\" score=\""
+                           + std::to_string(f.score) + "\" quota=\"" + std::to_string(f.quota) + "\"" + end
+                       : "<set name=\"" + xmlName(f.name) + "\" state=\"" + f.state + "\"" + end;
         if (out.size() > byteLimit) throw UserDataError("Profile exceeds size limit");
     }
     out += originalPayload ? "</userdata>\r\n" : "</userdata>\n";
@@ -500,7 +508,7 @@ std::string unpackProfile(std::string_view packed) {
 } // namespace
 
 std::string UserData::writeXml() const {
-    return formatProfile(state_, false);
+    return formatProfile(state_, false, &foreign_);
 }
 
 std::string UserData::writeBuild84XmlPayload() const {
@@ -510,10 +518,13 @@ std::string UserData::writeBuild84XmlPayload() const {
 }
 
 void UserData::readXml(std::string_view xml) {
-    state_ = parseProfile(xml, false);
+    std::vector<ForeignRecord> foreign;
+    auto incoming = parseProfile(xml, false, &foreign);
+    state_ = std::move(incoming);
+    foreign_ = std::move(foreign);
 }
 
-Catalog UserData::parseProfile(std::string_view xml, bool originalPayload) const {
+Catalog UserData::parseProfile(std::string_view xml, bool originalPayload, std::vector<ForeignRecord>* foreign) const {
     Catalog incoming = base_;
     std::set<std::string, std::less<>> seenSets, seenLevels;
     records(xml, "userdata", [&](const Tag& t) {
@@ -526,6 +537,7 @@ Catalog UserData::parseProfile(std::string_view xml, bool originalPayload) const
             if (!seenSets.insert(name).second) throw UserDataError("Duplicate levelset " + name);
             auto i = sets_.find(name);
             if (i != sets_.end()) incoming.sets[i->second].state = state;
+            else if (foreign) foreign->push_back({false, name, std::string(require(a, "state")), 0, 0});
         } else if (t.name == "level") {
             allowed(a, {"name", "state", "score", "quota"});
             auto state = readState<LevelState>(require(a, "state"), levelStates);
@@ -538,6 +550,8 @@ Catalog UserData::parseProfile(std::string_view xml, bool originalPayload) const
                 l.state = state;
                 l.score = score;
                 l.quota = quota;
+            } else if (foreign) {
+                foreign->push_back({true, name, std::string(require(a, "state")), score, quota});
             }
         } else {
             throw UserDataError("Unsupported profile element");
@@ -612,8 +626,16 @@ void saveProfile(const fs::path& directory, const std::string& xml, Publish mode
         if (!out) throw UserDataError("Could not write complete staging profile");
         // A pre-check followed by rename would still overwrite a file
         // created concurrently. The link fails if dest already exists.
-        if (mode == Publish::createNew) fs::create_hard_link(stage.file, dest, ec);
-        else fs::rename(stage.file, dest, ec);
+        if (mode == Publish::createNew) {
+            fs::create_hard_link(stage.file, dest, ec);
+            // FAT/exFAT and some network shares have no hard links. copy_file
+            // with copy_options::none still refuses to replace an existing file.
+            std::error_code probe;
+            if (ec && ec != std::errc::file_exists && !fs::exists(dest, probe)) {
+                ec.clear();
+                fs::copy_file(stage.file, dest, fs::copy_options::none, ec);
+            }
+        } else fs::rename(stage.file, dest, ec);
         if (ec) throw UserDataError("Cannot publish rebuilt profile: " + ec.message());
         return;
     }

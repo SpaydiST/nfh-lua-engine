@@ -262,7 +262,10 @@ OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,Intr
                 return OpenStage::invalid_resources;
             peepProfile->load(*rebuiltProfileDirectory_); // Missing file = fresh profile.
         }
-    } catch(const std::exception&){return OpenStage::invalid_resources;}
+    } catch(const std::exception& e){
+        host_.last_error_=std::string("Rebuilt profile cannot be used: ")+e.what();
+        return OpenStage::invalid_resources;
+    }
     // These binders retain references to their own world and door registry;
     // a staged runtime cannot be moved into the live one. Validate a new
     // immutable resource binding while the old scene is still intact. No

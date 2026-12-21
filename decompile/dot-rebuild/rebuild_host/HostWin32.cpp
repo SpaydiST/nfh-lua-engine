@@ -114,6 +114,7 @@ class PresentationBuffer {
     HBITMAP image_{};
     HGDIOBJ original_{};
     void* bits_{};
+    static constexpr std::size_t surfaceBytes=static_cast<std::size_t>(ui::width)*ui::height*4u;
 public:
     PresentationBuffer()=default;
     PresentationBuffer(const PresentationBuffer&)=delete;
@@ -134,11 +135,13 @@ public:
             if(image_ && bits_)original_=SelectObject(dc_,image_);
         }
         if(!original_ || original_==HGDI_ERROR)throw std::runtime_error("Cannot create GUI back buffer");
+        if(pixels.size()>surfaceBytes)throw std::runtime_error("GUI buffer is larger than the back buffer");
         GdiFlush(); // Complete pending label/blit work before changing DIB bits.
         std::memcpy(bits_,pixels.data(),pixels.size());
         return dc_;
     }
     void copyTo(std::vector<std::uint8_t>& pixels)const{
+        if(!bits_ || pixels.size()>surfaceBytes)throw std::runtime_error("GUI buffer is larger than the back buffer");
         GdiFlush();
         std::memcpy(pixels.data(),bits_,pixels.size());
     }
@@ -1014,7 +1017,8 @@ LRESULT CALLBACK WndProc(HWND hwnd,UINT message,WPARAM key,LPARAM data){
     if(message==WM_NCCREATE) {
         auto* create=reinterpret_cast<CREATESTRUCTW*>(data);
         SetWindowLongPtrW(hwnd,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(create->lpCreateParams));
-        return TRUE;
+        // DefWindowProc applies the caption text and finishes non-client setup.
+        return DefWindowProcW(hwnd,message,key,data);
     }
     if(message==WM_DESTROY){PostQuitMessage(0);return 0;}
     auto* v=reinterpret_cast<View*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));

@@ -29,6 +29,8 @@ struct Catalog {
     std::vector<LevelSet> sets;
     std::vector<Level> levels;
 };
+// A syntactically valid profile record for a level or set outside the loaded catalog.
+struct ForeignRecord { bool level{}; std::string name, state; std::int32_t score{}, quota{}; };
 struct RunResult {
     bool completed{};
     bool perfect{};
@@ -58,7 +60,9 @@ public:
     // Recompute sequential sets using the verified Build 84 algorithm.
     void refreshProgress() noexcept;
     // Missing file -> false, resetting to defaults. Malformed/read failure ->
-    // exception, preserving current state. Unknown records don't add levels.
+    // exception, preserving current state. Unknown records don't add levels, but
+    // they are kept and written back by save() so progress for levels outside the
+    // current catalog (another mod, an older build) is never erased.
     bool load(const std::filesystem::path& directory);
     // Write via staging followed by same-filesystem replacement.
     void save(const std::filesystem::path& directory) const;
@@ -82,9 +86,12 @@ private:
     Catalog state_;
     Index sets_;
     Index levels_;
+    // Valid profile records whose names are not in this catalog. Carried through
+    // load -> save unchanged (v1 XML only).
+    std::vector<ForeignRecord> foreign_;
     std::vector<std::vector<std::size_t>> members_;
     void recomputeProgress(Catalog&) const noexcept;
-    Catalog parseProfile(std::string_view xml, bool originalPayload) const;
+    Catalog parseProfile(std::string_view xml, bool originalPayload, std::vector<ForeignRecord>* foreign = nullptr) const;
     Catalog parseBuild84Ngh(std::string_view packed) const;
 };
 } // namespace nfh::b84::rebuild
