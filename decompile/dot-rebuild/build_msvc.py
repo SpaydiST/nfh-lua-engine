@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Build the rebuilt Build 84 engine and its replay tests with MSVC x86, and run them.
+
+  python build_msvc.py --out DIR                       build NFH84-Rebuilt.exe
+  python build_msvc.py --out DIR --data BUILD/data --tests all
+  python build_msvc.py --out DIR --data BUILD/data --tests mail sofa --no-host
+
+Objects are kept in DIR and reused while neither the source nor any header changed.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+sys.path[:0] = [str(ROOT), str(ROOT / "rebuild_host")]
+import build_dev_host
+import verify_showcase_data as fixtures
+from verify_three_stage_runtime import CASES, house_variants
+
+MINIZ = ROOT.parents[1] / "source/mod/vendor/miniz"
+# pie_open is driven by its own Python script.
+RUNNABLE = [name for name in CASES if name != "pie_open"]
+LIBS = "gdi32 user32 comdlg32 shell32 winmm ole32 mfuuid shlwapi advapi32".split()
+
+
+def environment():
+    if os.environ.get("VSCMD_ARG_TGT_ARCH") == "x86":
+        return dict(os.environ)
+    where = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+    root = subprocess.check_output([str(where), "-latest", "-products", "*", "-requires",
+        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"], text=True).strip()
+    dump = subprocess.check_output(f'cmd /s /c ""{root}\\Common7\\Tools\\VsDevCmd.bat" -arch=x86 -host_arch=x64 >nul && set"',
+                                   text=True, errors="replace")
+    return dict(line.split("=", 1) for line in dump.splitlines() if "=" in line)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--data", type=Path)
+    parser.add_argument("--tests", nargs="+", default=[], choices=["all", *RUNNABLE])
+    parser.add_argument("--no-host", action="store_true")
+    parser.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) // 2))
+    args = parser.parse_args()
+    if args.tests and not args.data:
+        parser.error("--tests needs --data")
+    out = args.out.resolve()
+    (out / "obj").mkdir(parents=True, exist_ok=True)
+    env = environment()
+    cl = next(str(Path(p) / "cl.exe") for p in env.get("PATH", env.get("Path", "")).split(";") if (Path(p) / "cl.exe").is_file())
+    headers = hashlib.sha256()
+    for file in sorted([*ROOT.rglob("*.hpp"), *ROOT.rglob("*.h"), *ROOT.rglob("*.inc")]):
+        headers.update(file.read_bytes())
+    flags = ["/nologo", "/c", "/std:c++17", "/EHsc", "/O2", "/MT", "/W3", "/utf-8", "/permissive-", "/Zc:__cplusplus",
+             "/D_WIN32_WINNT=0x0601", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS", f"/I{ROOT / 'msvc_shim'}"]
+
+    def compile_one(path):
+        full = path if path.is_absolute() else ROOT / path
+        extra = []
+        if path.as_posix() == CASES["peep"]: extra = ["/DNFH_PEEP_RELEASE_MEDIA"]
+        if path.as_posix() == CASES["mail"]: extra = ["/DNFH_MAIL_RELEASE_MEDIA"]
+        if full.name == "HostWin32.cpp": extra = ["/DUNICODE", "/D_UNICODE"]
+        local = [f for f in flags if full.suffix != ".c" or not f.startswith(("/std", "/Zc", "/permissive"))]
+        key = hashlib.sha256(full.read_bytes() + headers.digest() + repr((local, extra)).encode()).hexdigest()
+        obj = out / "obj" / (full.parent.name + "__" + full.stem + ".obj")
+        stamp = obj.with_suffix(".key")
+        if obj.is_file() and stamp.is_file() and stamp.read_text() == key:
+            return obj
+        run = subprocess.run([cl, *local, *extra, str(full), f"/Fo{obj}"], env=env, capture_output=True, text=True, errors="replace")
+        if run.returncode:
+            stamp.unlink(missing_ok=True)
+            raise RuntimeError(f"{path}\n{run.stdout[-3500:]}")
+        stamp.write_text(key)
+        return obj
+
+    def link(exe, objects, *options):
+        run = subprocess.run([str(Path(cl).with_name("link.exe")), "/nologo", "/STACK:8388608", f"/OUT:{exe}", *options,
+                              *map(str, objects), *(lib + ".lib" for lib in LIBS)], env=env, capture_output=True, text=True, errors="replace")
+        if run.returncode:
+            raise RuntimeError(f"link {exe.name}\n{run.stdout[-3500:]}")
+
+    miniz = [MINIZ / f"{n}.c" for n in ("miniz", "miniz_tinfl", "miniz_tdef", "miniz_zip")]
+    names = RUNNABLE if "all" in args.tests else args.tests
+    host = [] if args.no_host else [Path(p) for p in build_dev_host.src]
+    shared = [Path(p) for p in fixtures.CASES[7][1] if p != "rebuild_host/test_real_host_media.cpp"] if names else []
+    units = list(dict.fromkeys([*miniz, *host, *shared, *(Path(CASES[n]) for n in names)]))
+    started = time.time()
+    def guarded(path):
+        try: return compile_one(path)
+        except RuntimeError as error: return error
+    with ThreadPoolExecutor(args.jobs) as pool:
+        built = dict(zip(units, pool.map(guarded, units)))
+    failed = [e for e in built.values() if isinstance(e, RuntimeError)]
+    for error in failed: print("COMPILE FAILED", error, flush=True)
+    if failed: raise SystemExit(1)
+    print(f"compiled {len(units)} units in {time.time() - started:.0f}s", flush=True)
+    if host:
+        exe = out / "NFH84-Rebuilt.exe"
+        link(exe, [built[p] for p in [*host, *miniz]], "/SUBSYSTEM:WINDOWS")
+        print("HOST", exe, hashlib.sha256(exe.read_bytes()).hexdigest(), flush=True)
+    if not names: return
+    data = args.data.resolve()
+    if hashlib.sha256((data / "gamedata.bnd").read_bytes()).hexdigest() != fixtures.EXPECTED:
+        raise SystemExit("Against unknown game logic, the recorded replay would be invalid")
+
+    def run_case(name):
+        exe = out / f"test_{name}.exe"
+        link(exe, [built[p] for p in [*shared, *miniz, Path(CASES[name])]], "/SUBSYSTEM:CONSOLE")
+        work = out / f"run_{name}"
+        work.mkdir(exist_ok=True)
+        params = [str(exe), str(data)]
+        if name == "house":
+            house_variants(work)
+            params.append(str(work))
+        if name in {"engine_audio", "engine_music"}: runs = [[*params, str(data / n)] for n in ("sfxdata.bnd", "sfxdatahigh.bnd")]
+        else: runs = [params]
+        begin, text, code = time.time(), "", 0
+        for command in runs:
+            try:
+                done = subprocess.run(command, cwd=work, capture_output=True, text=True, errors="replace", timeout=300)
+                text, code = text + done.stdout + done.stderr, code or done.returncode
+            except subprocess.TimeoutExpired:
+                text, code = text + "\nTIMEOUT", 1
+        (out / f"{name}.log").write_text(text, encoding="utf-8")
+        print(f"{'PASS' if code == 0 else 'FAIL'} {name} {time.time() - begin:.0f}s" + ("" if code == 0 else f" exit={code}\n" + text[-700:]), flush=True)
+        return code == 0
+    with ThreadPoolExecutor(args.jobs) as pool:
+        results = list(pool.map(run_case, names))
+    print(f"{sum(results)}/{len(results)} replay tests passed")
+    raise SystemExit(0 if all(results) else 1)
+
+
+if __name__ == "__main__":
+    main()
