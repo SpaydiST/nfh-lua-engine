@@ -11,6 +11,7 @@
 #include "sofa_stock_host.hpp"
 #include "pie_kitchen_prelude.hpp"
 #include "../rebuild_start/live_action_duration.hpp"
+#include "../rebuild_start/peep_startup.hpp"
 #include "../rebuild_start/classic_woody_intro.hpp"
 #include "../rebuild_loader/classic_container.hpp"
 #include "../rebuild_result/showcase_campaign.hpp"
@@ -42,6 +43,9 @@ struct SceneSoundRequest {
     std::uint32_t logicFrame;
     std::optional<std::uint32_t> event;
     std::string exactMusic;
+    // World::random draw taken when the event was posted (438550 asks for
+    // range(family size) at that moment, also for one-member families).
+    std::uint32_t roll=0;
 };
 // One owner for developer UI and deterministic CLI. Ownership and commands are
 // shared; this deliberately does not pretend to run the full World update.
@@ -165,7 +169,7 @@ public:
     bool caughtPresentationActive() const noexcept {
         return caught_ && caught_->delivered() && !caught_->finished();
     }
-    void seedPresentation(std::uint32_t seed) noexcept {if(!caught_)caughtRandom_.seed(seed);}
+    void seedPresentation(std::uint32_t seed) noexcept {if(!caught_)worldRandom_.seed(seed);}
     std::optional<b84::motion::MotionTick> advanceWalkOnce();
     // Advance a ready world, even while the player has no queued jobs.
     // A logic tick need not emit a player movement receipt.
@@ -392,7 +396,15 @@ private:
     std::unique_ptr<SofaStockHost> sofaStock_;
     std::optional<b84::rebuild::startup::ClassicWoodyIntro> classicIntro_;
     std::array<door_timing::Name,3> classicPoses_;
-    b84::rebuild::tick::WorldRandom caughtRandom_;
+    // World+8c. 435810 has three callers in game.exe: event sounds, the
+    // capture clip and Woody's idle gesture. All three draw from here.
+    b84::rebuild::tick::WorldRandom worldRandom_;
+    // The fallback job 444db0 appends to Woody's empty queue. It lives in its
+    // own queue: an empty walker_ queue still means "ready for a command".
+    b84::rebuild::timing::ActorJobQueue idleJobs_;
+    std::optional<b84::rebuild::startup::WoodyDurations> idleTimes_;
+    void bindIdle();
+    void updateIdle();
     std::unique_ptr<CaughtPresentation> caught_;
     b84::rebuild::tick::WorldTick walkWorld_;
     b84::rebuild::tick::WorldTick::ActorRef walker_;

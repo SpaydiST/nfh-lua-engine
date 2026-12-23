@@ -126,13 +126,20 @@ int main(int argc,char** argv){
     assert(dispatchDiagnosticPointer(s,*media,{455,325},"superglue").result==Result::action);
     assert(advance(178).empty() && s.heldItem("superglue")==1);
     auto installed=advance(179);
-    assert(installed.size()==1 && installed[0].logicFrame==179 && installed[0].member=="sfx/install1.wav" &&
+    // One World generator: level start, this install, one idle gesture of
+    // the waiting Woody, then the reaction. Default seed 0x1105.
+    nfh::b84::rebuild::tick::WorldRandom random;
+    (void)random.next();
+    const auto install="sfx/install"+std::to_string(random.next()%2+1)+".wav";
+    (void)random.next();
+    const auto big="sfx/big"+std::to_string(random.next()%3+1)+".wav";
+    assert(installed.size()==1 && installed[0].logicFrame==179 && installed[0].member==install &&
            installed[0].pcm && !s.heldItem("superglue"));
     assert(drain().empty());
     assert(advance(696).empty());
     auto reaction=advance(697);
     assert(reaction.size()==2 && reaction[0].logicFrame==697 && reaction[1].logicFrame==697 &&
-           reaction[0].member=="sfx/big1.wav" && reaction[0].pcm &&
+           reaction[0].member==big && reaction[0].pcm &&
            reaction[1].member=="music/jingle_joke.mp3" && reaction[1].music);
     assert(drain().empty());
     // Drain while muted after a scene reset. The intro cue must not leak on unmute.

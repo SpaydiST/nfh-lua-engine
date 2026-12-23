@@ -56,6 +56,8 @@ public:
         else if(id>names_.size()&&pie_)(void)pie_->setPose(id,next);
     }
     void emit_animation(const jt::AnimationActivation& packet) override {if(animation_)animation_(packet);}
+    std::function<void()> woodyUpdated; // still inside the actor's update slot
+    void on_after_actor_update(wt::WorldTick&,wt::EntityId id) override {if(id==debugActorId && woodyUpdated)woodyUpdated();}
     void on_before_input(wt::WorldTick&,std::uint32_t,wt::InputSource) override {
         if(stock_)stock_->pollBehaviors();
     }
@@ -187,7 +189,7 @@ void RunSession::captureAnimation(const jt::AnimationActivation& packet){
 }
 void RunSession::captureAudio(std::optional<std::uint32_t> event,std::string_view file){
     if(audioRequests_.size()<2048 && (event.has_value()!=!file.empty()))
-        audioRequests_.push_back({walkWorld_.frame(),event,std::string(file)});
+        audioRequests_.push_back({walkWorld_.frame(),event,std::string(file),event?worldRandom_.next():0u});
 }
 std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
     // Only the live stage owner may emit records, including inactive variants.
@@ -348,6 +350,8 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     introPacer_.reset();
     walkWorld_=wt::WorldTick{};walker_.reset();pieStock_.reset();pieRecords_=std::move(pieRecords);stock_.reset();mailStock_.reset();sofaStock_.reset();classicIntro_.reset();classicPoses_={};lastWalk_.reset();
     caught_.reset();
+    idleJobs_={};
+    bindIdle();
     classicCampaign_.reset();
     if(nextClassic){
         classicCampaign_.emplace(std::move(*nextClassic));
@@ -1646,6 +1650,72 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
         return true;
     } catch(const std::exception&) { return false; }
 }
+void RunSession::bindIdle(){
+    idleTimes_.reset();
+    if(!host_.active())return;
+    try {
+        const auto& arc=host_.levelData();
+        const auto objects=nfh84::assets::parseObjectsXml(bytesText(arc.read("generic/objects.xml")));
+        const auto anims=nfh84::assets::parseAnimsXml(bytesText(arc.read("generic/anims.xml")));
+        const auto local=nfh84::assets::parseAnimsXml(bytesText(arc.read(host_.activeId()+"/anims.xml")));
+        const auto* woody=objects.object("woody");
+        if(!woody || !woody->gfxKey)return;
+        b84::rebuild::startup::WoodyDurations times;
+        for(const auto& [name,out]:{std::pair{"idle1",&times.idle1},std::pair{"idle2",&times.idle2}}){
+            const auto* action=woody->uniqueAction(name,"woody");
+            if(!action || action->actorBegin!=name || action->actorAfter!="ms2" || action->objectBegin)return;
+            const auto ticks=b84::rebuild::startup::resolve_live_action_duration(*action,*woody->gfxKey,*woody->gfxKey,anims,local);
+            if(!ticks)return;
+            *out=*ticks;
+        }
+        idleTimes_=times;
+    } catch(const std::exception&) {} // custom media without the gestures: Woody just stands
+}
+void RunSession::updateIdle(){
+    namespace boot=b84::rebuild::startup;
+    // 444db0: only an empty queue and no used object (+30, the wardrobe).
+    // A new order interrupts the priority-1 job, so waiting starts over.
+    // 447730 -> UseJob+c (476f50) gives a begun gesture its next pose, ms2.
+    const auto stop=[this]{
+        idleJobs_={};
+        if(!actor_ || !actor_->live_)return;
+        auto& pose=actor_->live_->actor.animation;
+        if(pose!="idle1" && pose!="idle2")return;
+        pose="ms2";
+        captureAnimation({u"woody",u"ms2",0});
+    };
+    if(!idleTimes_ || !walker_ || walker_->jobs.size()!=0 || hidePhase()!=b84::motion::HidePhase::free || terminalReport()){
+        stop();
+        return;
+    }
+    if(idleJobs_.size()==0){
+        boot::Hooks hooks;
+        hooks.world_frame=[this]{return walkWorld_.frame();};
+        hooks.idle_choice=[this]{return std::optional<unsigned>{worldRandom_.next()%2u};};
+        (void)boot::queue_idle_if_eligible(idleJobs_,debugActorId,{true,true,true,false,true},std::move(hooks),*idleTimes_);
+        return; // first run belongs to the next update
+    }
+    if(!actor_ || !actor_->live_)return;
+    struct Pose final:jt::TimingHost {
+        RunSession& s;
+        explicit Pose(RunSession& session):s(session){}
+        jt::Name name(jt::EntityId) const override {return u"woody";}
+        jt::Name animation(jt::EntityId) const override {return actorName(s.actor_->live_->actor.animation);}
+        void set_animation(jt::EntityId,const jt::Name& next) override {
+            if(next)s.actor_->live_->actor.animation.assign(next->begin(),next->end());
+        }
+        void emit_animation(const jt::AnimationActivation& packet) override {s.captureAnimation(packet);}
+        std::optional<jt::EntityId> find_object(const jt::Name&) const override {return std::nullopt;}
+        jt::Point progress_anchor(jt::EntityId) const override {return {};}
+        void emit_progress(const jt::ProgressUpdate&) override {}
+        void insert_sorted(const jt::Name&,std::int32_t,std::uint32_t) override {}
+        void remove_first_by_name(const jt::Name&) override {}
+        void send_behavior(const jt::Name&,const jt::Name&,const jt::Name&) override {}
+        void on_use_begin_phase(jt::EntityId) override {}
+        void on_use_end_phase(jt::EntityId) override {}
+    } host(*this);
+    idleJobs_.update(host);
+}
 void RunSession::queueWalkJob(){
     if(!walker_)return;
     if(walker_->jobs.size()==0)
@@ -1708,9 +1778,12 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
           pieRecords_?&*pieRecords_:nullptr,pieStock_.get(),&host_.active()->layout);
     if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
         hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
+    hooks.woodyUpdated=[this]{updateIdle();};
     // 43f93c / 440392 / 440667 all pass the release bit to 472dc0.
     // 472ec0 sets mode on the first job tick, not on mouse release.
     if(interactionSneak_ && actor_)actor_->interactionSneak(true);
+    // Orders interrupt at the input drain, even one that ends in this update.
+    if(walker_ && walker_->jobs.size()!=0)updateIdle();
     walkWorld_.advance(hooks);
     // 473007 / 473078 -> 472cb0 reset on finish or cancellation.
     if(interactionSneak_ && (terminalReport() || !walker_ ||
@@ -1722,7 +1795,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         if(report->notice.mode==nfh84::rules::Mode::caught && !startup_pending_ && host_.active()){
             try {
                 caught_=CaughtPresentation::prepare(walkWorld_,host_.levelData(),host_.activeId(),
-                    host_.active()->layout,drawRecords(),caughtRandom_,
+                    host_.active()->layout,drawRecords(),worldRandom_,
                     [this](const auto& packet){captureAnimation(packet);});
             } catch(const std::exception&) {
                 // Incomplete custom media cannot leave a finished run locked in play.

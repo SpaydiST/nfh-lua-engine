@@ -188,6 +188,7 @@ address,name,confidence,evidence
 0x428af0,WindowContext::configureWindowed,high,Video_DirectDraw1Context.cpp:2885. Из оконной ветки 0x41a280; центрирование и AdjustWindowRect и SetWindowPos
 0x428be0,WindowContext::configureFullscreen,high,Video_DirectDraw1Context.cpp:2918. Из полноэкранной ветки 0x41a280; стиль 0x80000000 и SetWindowPos на (0;0) HWND_TOPMOST
 0x4297e0,WindowContext::construct,medium,Video_DirectDraw1Context.cpp:3477. Из 0x41ae70 до полей DirectDraw; 0x426ad0 и vtable 0x4df970; обнуляет +3c для HWND и вектор +54
+0x435810,World::random,high,"Один вход к генератору World+0x8c: add ecx,0x8c и переход в слот +8 (range). Вызывают 0x4385dc (звук события), 0x478637 (поимка), 0x479090 (жест простоя)."
 0x435ee0,MusicStateMessage::accept,high,"World music 0x4e0a10 +0x08; receiver vtable +0xb4, GFX implementation at 0x10028ce0."
 0x4360c0,RefField::copyAt18,high,"Level_data_loading.cpp:31. Возвращает с AddRef ссылку +0x18. В 0x43bd30 это ключ уровня из лога; в 0x478870 — база из World, а не один конкретный тип."
 0x4360f0,World::loadTricksXml,high,"Level_data_loading.cpp:45. Собирает путь к tricks.xml из +0x68, размещает результат 0x444600 в +0x14 и вызывает 0x443b40; общий этап обоих конструкторов."
@@ -249,6 +250,7 @@ address,name,confidence,evidence
 0x43f310,LevelScript::onAddInvObjImg,high,Level_core_neighbor_ai.cpp:750. L750: 0x448e30 находит предмет; имя и gfx в 0x44c1e0; схема 0x43d3a0
 0x43f3d0,LevelScript::onAddIngredient,high,Level_core_neighbor_ai.cpp:782. L782: 0x448950 получает комбинацию; имя и remove в 0x44a590; схема 0x43d5e0
 0x43f500,LevelScript::onChangeMoveType,high,Level_core_neighbor_ai.cpp:829. L829: Имя управляемого актёра из DAT_5195e0; sneaking записывается как 0 или 1 в +0x38; схема 0x43d710
+0x43f5b0,LevelScript::onUseObject,high,Слот приёмника +0x7c; тот же слот журнала 0x43e070 пишет UseObjectMsg.
 0x43fa70,LevelScript::onGoToPos,high,Level_core_neighbor_ai.cpp:1062. L1062: Находит комнату по +4 и проверяет door в +0x15 перед 0x4757a0; схема 0x43e250
 0x43fd00,LevelScript::onCombine,high,Level_core_neighbor_ai.cpp:1178. L1178: Разрешает оба имени через 0x448b30 и обрабатывает decline и wrong; схема 0x43df20
 0x4407f0,LevelScript::onAddObjectTrigger,high,Level_core_neighbor_ai.cpp:1675. L1675: Передаёт behavior actor actionactor object flag в 0x4726c0; схема 0x43d7a0
@@ -260,6 +262,9 @@ address,name,confidence,evidence
 0x440cb0,LevelScript::onAddIcon,medium,Level_core_neighbor_ai.cpp:1880. L1880: Две строки из +4 и +8 переданы 0x449be0 в карту уровня; схема 0x43dd50
 0x440d40,LevelScript::onGameOverAnim,high,Level_core_neighbor_ai.cpp:1907. L1907: По mode +0x80 выбирает failed/caught/success и ставит задания 0x4787d0; слот 43 в capture-re.md
 0x440fd0,LevelScript::rememberActivatedAnimation,medium,Level_core_neighbor_ai.cpp:2023. L2023: В отличие от 0x440a40 лишь сохраняет имя +8 через 0x4450a0; схема 0x43e390
+0x441110,LevelScript::onAddAction,high,Слот приёмника +0x13c; тот же слот журнала 0x43ced0 пишет AddActionMsg.
+0x441300,LevelScript::onLookAtObject,high,Слот приёмника +0x74; тот же слот журнала 0x43e160 пишет LookAtObjectMsg.
+0x4417a0,LevelScript::onStartLevel,high,Слот приёмника +0x94; тот же слот журнала 0x43deb0 пишет StartLevelMsg.
 0x442a60,LevelScript::collectMissingContents,high,Level_core_neighbor_ai.cpp:3600. L3600: 0x449c70 перечисляет объекты; 0x447b10 даёт ключи; если у получателя нет предмета то 0x437ac0 меняет количества на +1 и −1
 0x442cd0,create_Room,high,Level_core_neighbor_ai.cpp:3722. L3722: Объект 0x28 байт с vtable 0x4e17d8; 0x44be80 получает имя и две пары координат из 0x442e60
 0x442e00,Combination::initFromRefs,high,Level_core_neighbor_ai.cpp:3775. L3775: Разыменовывает шесть полей 0x442fe0; вызывает 0x44a4d0 и устанавливает vtable 0x4e17e0
@@ -494,6 +499,8 @@ address,name,confidence,evidence
 0x474510,RoomTransitionJob::allocRef,high,Level_api_jobs.cpp:1762. 0x474a20 вызывает аллокатор; 0x2c байт и вызов 0x474190 для комнаты и пары объектов.
 0x474590,RoomTransitionJob::run,high,"Level_api_jobs.cpp:1784. Разрешает оба объекта +0xc/+0x10, запускает парный переход 0x4741e0 и снимает флаг 8 с обоих по завершении."
 0x474a20,makeRoomTransitionJob,high,Level_api_jobs.cpp:1933. Вызывается 0x475c80 при несовпадении комнаты маршрута; передаёт три параметра в 0x474510.
+0x474af0,RoomTransitionJob::onInterrupt,high,Слот +0x0c таблицы 0x4e534c; меняет двери +0x0c и +0x10 местами и ставит обратный переход.
+0x475050,OpenObjectJob::onInterrupt,high,Слот +0x0c таблицы 0x4e5388; после открытия возвращает предмету анимацию ms или empty по содержимому.
 0x475160,OpenObjectJob::run,medium,"Level_api_jobs.cpp:2298. Состояние +0x11 защищает первый вызов; 0x477f60 с целью +0xc и STR_open, затем очередь 0x444d30."
 0x475480,RouteList::popFront,high,Level_api_jobs.cpp:2439. После постановки 0x474a20 функция 0x475c80 вызывает это снятие первого узла списка +0x1c.
 0x475540,MoveJob::initPoint,high,"Level_api_jobs.cpp:2489. 0x4757a0 → 0x475680; сохраняет X/Y в +0xc/+0x10, имя комнаты в +0x18, флаг +0x14 = 0."
@@ -537,6 +544,9 @@ address,name,confidence,evidence
 0x478500,EndJob::runNeighborCaptureBranch,medium,Level_api_jobs.cpp:4788. Ветка 0x478ca0 выбирает вариант STR_kill1 и ставит задачу; CaptureActions.h:36–41 и GameBuild.h:164 подтверждают место вызова.
 0x478870,EndJob::runWoodyBranch,high,"Level_api_jobs.cpp:4947. Вызывается 0x478ca0 для STR_woody; режимы 3/4/5 дают fear, lose, triumph, затем сообщение о результате."
 0x478ca0,EndJob::run,high,Level_api_jobs.cpp:5142. NeighborPath.h:278–285 и GameBuild.h:165: слот +8 EndJob; выбирает ветку для STR_woody и STR_neighbor.
+0x479020,IdleJob::init,high,Таблица 0x4e5544; флаг прерывания +4 = 1 и приоритет +8 = 1; отсчёт +0x0c и признак +0x10 нулевые.
+0x479040,IdleJob::run,high,"Слот +8 таблицы 0x4e555c; ждёт 0x168 тактов мира, затем range(2) выбирает idle1 или idle2 и ставит их действие."
+0x479170,makeIdleJob,high,Выделяет 0x18 байт и вызывает 0x479020; ставит 0x444db0 при пустой очереди Woody.
 0x479230,SwitchObjectsJobCallback::init,high,Level_api_jobs.cpp:5419. 0x47add0 передаёт имена +4/+8 и флаг +0xc; ObjectWaiting.h:211–218 подтверждает порядок.
 0x4792c0,SwitchObjectsJobCallback::Do,high,Level_api_jobs.cpp:5440. Две диагностики SwitchObjectsJobCallback::Do; удаляет старый объект и размещает новый в его комнате. ObjectWaiting.h:211–218.
 0x479ff0,isObjectPresent,high,"Level_api_jobs.cpp:5920. Диагностика isObjectPresent, поиск по имени 0x448bf0 и проверка флага 0x20."

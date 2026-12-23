@@ -7,6 +7,7 @@ PROFILE is a rebuilt profile with a finished Birthday surprises (the `mail` repl
 in run_mail/mail-win-profile). It is copied, never written. Frames are kept in OUT as PNG files.
 Posted messages cannot show the pointer shape. The sound cases read the level that Windows reports for
 the process, so they need a working output device; they do not judge what the sound is.
+They play aloud, so they run only with --sound. Every other case starts with the master mute on.
 """
 import argparse
 from pathlib import Path
@@ -18,7 +19,7 @@ import threading
 import time
 import zipfile
 
-ENTER, ESC, SPACE, RIGHT = 0x0D, 0x1B, 0x20, 0x27
+ENTER, ESC, SPACE, LEFT, UP, RIGHT = 0x0D, 0x1B, 0x20, 0x25, 0x26, 0x27
 PORTRAIT = (32, 572)
 
 
@@ -37,6 +38,9 @@ def differ(a, b, box, step=2):
 WORLD, SCENE = (0, 0, 800, 460), (0, 0, 800, 510)
 
 
+AUDIBLE = ("sound", "sound_high", "effects", "minimise", "ending")
+
+
 class Run:
     def __init__(self, args, name):
         self.args, self.name, self.shots = args, name, 0
@@ -44,6 +48,9 @@ class Run:
         shutil.rmtree(self.profile, ignore_errors=True)
         self.profile.mkdir(parents=True)
         if name == "record": shutil.copy(args.won / "userdata.rebuild.xml", self.profile)
+        if name not in AUDIBLE:
+            (self.profile / "gameoptions.rebuild.xml").write_text('<rebuilt_options_v1 time_limit="1" colored_cursors="1" '
+                'master_mute="1" music_mute="1" master_volume="100" music_volume="70" trick_camera="0"/>\n', "utf-8", newline="\n")
         self.game = None
         if name == "fonts": self.bare = self.without_fonts()
         else: self.launch(args.data)
@@ -230,10 +237,18 @@ def fonts(r):
         r.game.key(ESC); time.sleep(.4)
         r.play(1); r.game.key(ESC); time.sleep(.6); shots.append(r.shot("pause"))
         r.game.key(ord("R")); time.sleep(.5); shots.append(r.shot("confirm"))
+        r.end()
+        r.launch(data); r.menu(); r.play(2)
+        chest(r); r.shot("hud")
+        r.game.click(148, 235, hold=0); time.sleep(3); r.shot("bubble")  # he comments on the portrait
+        r.end()
+        r.launch(data); r.menu(); caught(r); shots.append(r.shot("result"))
         r.end(); pages.append(shots)
     # The picker, options and pause text sits on still pages; the faces must differ, the art must not.
     changed = [differ(a, b, (0, 0, 800, 600), 1) for a, b in zip(*pages)]
     assert all(.001 < c < .12 for c in changed[:3]), f"changed share per page {changed}"
+    screen = differ(*(p[4] for p in pages), (300, 180, 620, 410), 1)
+    assert .001 < screen < .15, f"changed share of the result screen {screen}"
     return "fallback pages drawn, changed share " + " ".join(f"{c:.3f}" for c in changed)
 
 
@@ -281,50 +296,152 @@ def sound_high(r):
     return sound(r, "sfxdatahigh.bnd")
 
 
-def ending(r):
-    """A06: the capture ends in silence, a restart plays again, leaving for the menu does not repeat a jingle."""
+def effects(r):
+    """A05: music and effects are separate, the music bar works, OK keeps the choice for the next launch."""
     ear = Ear(r.game)
-    r.menu(); r.play(2)
-    r.game.click(60, 400)
+    r.menu(); r.game.key(ord("O")); time.sleep(.6)
+    full = ear.peak(2)
+    r.game.click(305, 302); low = ear.peak(2)
+    r.game.click(258, 297); time.sleep(.4); r.game.move(10, 10); time.sleep(.3)
+    muted = r.shot("music_muted")
+    r.game.key(ENTER); menu = ear.peak(2)
+    r.play(1); episode = ear.peak(12)
+    ear.tool.kill(); r.end()
+    r.game = r.game.again(); ear = Ear(r.game)
+    r.menu(); again = ear.peak(2)
+    r.game.key(ord("O")); time.sleep(.6); r.game.move(10, 10); time.sleep(.3)
+    kept = differ(muted, r.shot("relaunch"), (255, 245, 520, 330), 1)
+    ear.tool.kill(); r.end()
+    got = f"music {full:.2f}, bar {low:.2f}, muted {menu:.3f}, effects {episode:.2f}, second launch {again:.3f}"
+    assert low < .4 * full and menu < .005 and episode > .01 and again < .005 and kept < .02, (got, kept)
+    return got
+
+
+def minimise(r):
+    """A03: a real minimise is silent, the restored window goes on with sound and a running clock."""
+    import win_drive as w
+    ear = Ear(r.game)
+    r.menu(); r.play(1); playing = ear.peak(3)
+    w.user.ShowWindow(r.game.hwnd, 6); time.sleep(.3)
+    assert w.user.IsIconic(r.game.hwnd), "the window did not minimise"
+    away = ear.peak(3)
+    w.user.ShowWindow(r.game.hwnd, 9); time.sleep(.6)
+    a = r.shot("restored"); time.sleep(1.5)
+    assert differ(a, r.shot("waiting"), (0, 0, 800, 600)) < .002, "the restored game did not wait on the pause page"
+    r.game.key(ESC); back = ear.peak(6)
+    a = r.shot("resumed"); time.sleep(1.5)
+    assert differ(a, r.shot("running"), (690, 495, 730, 517), 1) > .01, "the clock did not resume"
+    ear.tool.kill(); r.end()
+    assert playing > .02 and away < .005 and back > .02, (playing, away, back)
+    return f"playing {playing:.2f}, minimised {away:.3f}, resumed {back:.2f}"
+
+
+def chest(r):
+    """Empty the chest of Birthday surprises; clicks before Woody stands in the hall have no effect."""
+    empty = r.game.frame()
+    for _ in range(6):
+        # A posted press with the pointer elsewhere is cancelled by WM_MOUSELEAVE, hence no hold.
+        r.game.click(353, 300, hold=0)
+        for _ in range(16):
+            time.sleep(.2)
+            if differ(empty, r.game.frame(), (165, 540, 420, 575), 1) > .1: return empty
+    raise AssertionError("the chest did not open")
+
+
+def trick_camera(r):
+    """V06: a mousetrap in the mailbox goes off out of view; only Trick Camera brings the view there."""
+    share = []
+    for on in (False, True):
+        if on: r.game = r.game.again()
+        r.menu()
+        if on:
+            r.game.key(ord("O")); time.sleep(.6); r.game.click(400, 419); time.sleep(.3); r.game.key(ENTER); time.sleep(.5)
+        r.play(2)
+        empty = chest(r)
+        r.game.click(330, 560); time.sleep(.3)                    # its mousetrap
+        r.game.click(568, 285, hold=0)                            # the mailbox
+        for _ in range(40):
+            time.sleep(.2)
+            if differ(empty, r.game.frame(), (315, 540, 390, 575), 1) < .02: break
+        else: raise AssertionError("the mousetrap was not set")
+        time.sleep(.5)                                            # he is still busy with it
+        r.game.click(75, 270, hold=0); time.sleep(3.6)            # the wardrobe
+        r.shot("hidden")
+        for _ in range(8): r.game.key(LEFT); time.sleep(.1)
+        for _ in range(8): r.game.key(UP); time.sleep(.1)
+        time.sleep(1.5)
+        away = r.shot("away")
+        end, most = time.time() + 45, 0
+        while time.time() < end:
+            now = r.game.frame()
+            most = max(most, differ(away, now, WORLD, 4))
+            if differ(away, now, (740, 520, 790, 560), 1) > .02: break  # the trick counter
+            time.sleep(.2)
+        else: raise AssertionError("the mousetrap did not score")
+        for _ in range(8): most = max(most, differ(away, r.game.frame(), WORLD, 4)); time.sleep(.25)
+        r.shot("trap_on" if on else "trap_off"); r.end(); share.append(most)
+    assert share[0] < .25 < .5 < share[1], f"moved view off/on {share}"
+    return f"view changed {share[0]:.2f} without and {share[1]:.2f} with the trick camera"
+
+
+def caught(r):
+    """Let the neighbour of Birthday surprises find Woody; returns on the still result page."""
+    r.play(2); r.game.click(60, 400)
     end = time.time() + 40
-    while True:
+    still = 0
+    while still < 4:
         a = r.game.frame(); time.sleep(.4); b = r.game.frame()
-        if differ(a, b, (0, 0, 800, 600)) == 0: break
+        still = still + 1 if differ(a, b, (0, 0, 800, 600)) == 0 else 0
         assert time.time() < end, "Woody was not caught"
+
+
+def ending(r):
+    """A06: the capture ends in silence; a restart, the menu and another episode play their own sound."""
+    ear = Ear(r.game, 150)
+    r.menu(); caught(r)
     r.shot("result")
     fade = [ear.peak(.7, .3) for _ in range(14)]
     tail = max(fade[-3:])
     r.game.key(ord("R")); r.live(); again = ear.peak(3)
     r.shot("again")
     r.game.key(ESC); quiet = ear.peak(2)
+    r.game.click(216, 306); time.sleep(.5); r.game.click(219, 365); menu = ear.peak(2); r.shot("episodes")
+    r.play(1); other = ear.peak(6); r.shot("other")
+    r.game.key(ESC); last = ear.peak(3)
     ear.tool.kill(); r.end()
-    assert tail < .005 and again > .02 and quiet < .005, (fade, again, quiet)
-    return f"result {max(fade[:4]):.2f}, then {tail:.3f}, restarted {again:.2f}, paused {quiet:.3f}"
+    got = f"result {max(fade[:4]):.2f}, then {tail:.3f}, restarted {again:.2f}, paused {quiet:.3f}, menu {menu:.2f}, other episode {other:.2f}, paused {last:.3f}"
+    assert tail < .005 and again > .02 and quiet < .005 and menu > .02 and other > .02 and last < .005, got
+    return got
 
 
-CASES = {f.__name__: f for f in (record, options, restart, focus, sizes, borderless, fonts, sound, sound_high, ending)}
+CASES = {f.__name__: f for f in (record, options, restart, focus, sizes, borderless, fonts, sound, sound_high, effects, minimise, trick_camera, ending)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("exe", type=Path); parser.add_argument("data", type=Path); parser.add_argument("out", type=Path)
     parser.add_argument("--won", type=Path, required=True)
-    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
+    parser.add_argument("--cases", nargs="+", choices=CASES)
+    parser.add_argument("--sound", action="store_true", help="also run the cases that play aloud, one at a time")
     parser.add_argument("--one", choices=CASES, help=argparse.SUPPRESS)
     parser.add_argument("--panel", type=int, default=400, help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.exe, args.data, args.out, args.won = (p.resolve() for p in (args.exe, args.data, args.out, args.won))
     args.out.mkdir(parents=True, exist_ok=True)
+    args.cases = args.cases or [n for n in CASES if args.sound or n not in AUDIBLE]
+    if not args.sound and set(args.cases) & set(AUDIBLE): parser.error("these cases play aloud: add --sound")
     if args.one:
         run = Run(args, args.one)
         try: print(CASES[args.one](run), flush=True)
         finally:
             if run.game and run.game.alive(): run.game.process.kill()
         return 0
-    base = [sys.executable, "-X", "utf8", __file__, str(args.exe), str(args.data), str(args.out), "--won", str(args.won), "--panel", str(args.panel)]
-    jobs = {n: subprocess.Popen([*base, "--one", n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8") for n in args.cases}
+    base = [sys.executable, "-X", "utf8", __file__, str(args.exe), str(args.data), str(args.out), "--won", str(args.won), "--panel", str(args.panel)] + ["--sound"] * args.sound
+    loud = [n for n in args.cases if n in AUDIBLE]
+    jobs = {n: subprocess.Popen([*base, "--one", n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8") for n in args.cases if n not in loud}
     failed = 0
-    for name, job in jobs.items():
+    for name in args.cases:
+        job = jobs.get(name) or jobs.setdefault(name, subprocess.Popen([*base, "--one", name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8"))
         text = job.communicate()[0].strip()
         failed += job.returncode != 0
         print(("PASS " if job.returncode == 0 else "FAIL ") + name + ": " + text[-600:], flush=True)

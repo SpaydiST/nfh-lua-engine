@@ -8571,8 +8571,8 @@ undefined4 __fastcall FUN_004357e0(int param_1)
   return *(undefined4 *)(param_1 + 0x70);
 }
 
-// ===== 0x435810  FUN_00435810  (11 байт)
-void __fastcall FUN_00435810(int param_1)
+// ===== 0x435810  World::random  (11 байт)  [high: Один вход к генератору World+0x8c: add ecx,0x8c и переход в слот +8 (range). Вызывают 0x4385dc (звук события), 0x478637 (поимка), 0x479090 (жест простоя)]
+void __fastcall World::random(int param_1)
 
 {
                     /* WARNING: Could not recover jumptable at 0x00435818. Too many branches */

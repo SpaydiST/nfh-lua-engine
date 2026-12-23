@@ -1993,8 +1993,8 @@ void __fastcall thunk_FUN_00473f70(int param_1)
   return;
 }
 
-// ===== 0x474af0  FUN_00474af0  (1220 байт)
-undefined4 * __thiscall FUN_00474af0(void *this,undefined4 *param_1,void *param_2,void *param_3)
+// ===== 0x474af0  RoomTransitionJob::onInterrupt  (1220 байт)  [high: Слот +0x0c таблицы 0x4e534c; меняет двери +0x0c и +0x10 местами и ставит обратный переход]
+undefined4 * __thiscall RoomTransitionJob::onInterrupt(void *this,undefined4 *param_1,void *param_2,void *param_3)
 
 {
   int *piVar1;
@@ -2253,8 +2253,8 @@ undefined4 * __thiscall FUN_00474fc0(void *this,int *param_1)
   return this;
 }
 
-// ===== 0x475050  FUN_00475050  (258 байт)
-void __thiscall FUN_00475050(void *this,undefined4 *param_1,void *param_2)
+// ===== 0x475050  OpenObjectJob::onInterrupt  (258 байт)  [high: Слот +0x0c таблицы 0x4e5388; после открытия возвращает предмету анимацию ms или empty по содержимому]
+void __thiscall OpenObjectJob::onInterrupt(void *this,undefined4 *param_1,void *param_2)
 
 {
   int iVar1;
@@ -4852,7 +4852,7 @@ LAB_0047860e:
   }
   local_30 = (int *)0x0;
   if (bVar1) {
-    iVar4 = FUN_00435810(param_1);
+    iVar4 = World::random(param_1);
     piVar3 = *(int **)(&STR_kill1 + iVar4 * 4);
     local_24 = piVar3;
     if (piVar3 != (int *)0x0) {
@@ -5314,8 +5314,8 @@ void __thiscall FUN_00478f90(void *this,int *param_1)
   return;
 }
 
-// ===== 0x479020  FUN_00479020  (28 байт)
-void __fastcall FUN_00479020(undefined4 *param_1)
+// ===== 0x479020  IdleJob::init  (28 байт)  [high: Таблица 0x4e5544; флаг прерывания +4 = 1 и приоритет +8 = 1; отсчёт +0x0c и признак +0x10 нулевые]
+void __fastcall IdleJob::init(undefined4 *param_1)
 
 {
   *(undefined1 *)(param_1 + 1) = 1;
@@ -5326,8 +5326,8 @@ void __fastcall FUN_00479020(undefined4 *param_1)
   return;
 }
 
-// ===== 0x479040  FUN_00479040  (297 байт)
-uint __thiscall FUN_00479040(void *this,void *param_1)
+// ===== 0x479040  IdleJob::run  (297 байт)  [high: Слот +8 таблицы 0x4e555c; ждёт 0x168 тактов мира, затем range(2) выбирает idle1 или idle2 и ставит их действие]
+uint __thiscall IdleJob::run(void *this,void *param_1)
 
 {
   int *piVar1;
@@ -5348,7 +5348,7 @@ uint __thiscall FUN_00479040(void *this,void *param_1)
   }
   if (*(int *)((int)this + 0xc) + 0x168U < uVar4) {
     *(uint *)((int)this + 0xc) = uVar4;
-    iVar2 = FUN_00435810((int)param_1);
+    iVar2 = World::random((int)param_1);
     piVar1 = *(int **)(&STR_idle1 + iVar2 * 4);
     piStack_18 = piVar1;
     if (piVar1 != (int *)0x0) {
@@ -5379,8 +5379,8 @@ uint __thiscall FUN_00479040(void *this,void *param_1)
   return uVar4 & 0xffffff00;
 }
 
-// ===== 0x479170  FUN_00479170  (155 байт)
-undefined4 * __cdecl FUN_00479170(undefined4 *param_1)
+// ===== 0x479170  makeIdleJob  (155 байт)  [high: Выделяет 0x18 байт и вызывает 0x479020; ставит 0x444db0 при пустой очереди Woody]
+undefined4 * __cdecl makeIdleJob(undefined4 *param_1)
 
 {
   int *piVar1;
@@ -5390,7 +5390,7 @@ undefined4 * __cdecl FUN_00479170(undefined4 *param_1)
     piVar1 = (int *)0x0;
   }
   else {
-    FUN_00479020(piVar1);
+    IdleJob::init(piVar1);
     *piVar1 = (int)&PTR_FUN_004e555c;
     piVar1[5] = 0;
   }

@@ -27,6 +27,18 @@ from verify_three_stage_runtime import CASES, house_variants
 MINIZ = ROOT.parents[1] / "source/mod/vendor/miniz"
 # pie_open is driven by its own Python script.
 RUNNABLE = [name for name in CASES if name != "pie_open"]
+# Tests of one module: no game data, no arguments.
+UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
+    "rebuild_app/UserData_test.cpp", "rebuild_audio/test_pcm_wave.cpp",
+    "rebuild_core/test_room_routing.cpp", "rebuild_episodes/test_episode_states.cpp", "rebuild_host/test_diagnostic_viewport.cpp",
+    "rebuild_host/test_door_handshake.cpp", "rebuild_host/test_frame_cadence.cpp", "rebuild_jobs/test_script_queue.cpp",
+    "rebuild_motion/test_actor_motion.cpp", "rebuild_motion/test_speed_assets.cpp", "rebuild_peep/test_peep_adapter.cpp",
+    "rebuild_scene_render/test_frame_binding.cpp", "rebuild_scene_render/test_scene_render.cpp",
+    "rebuild_start/test_peep_handoff.cpp",
+    "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
+    "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
+CASES = {**CASES, **UNITS}
+RUNNABLE += UNITS
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
 IMPORTER_NEEDS = [Path(p) for p in ("rebuild_app/UserData.cpp", "rebuild_bnd/bnd.cpp", "rebuild_integration/campaign_catalog.cpp", "rebuild_loader/level_config.cpp")]
 METER = Path("rebuild_audio/win_peak.cpp")
@@ -130,7 +142,7 @@ def main():
         work = out / f"run_{name}"
         shutil.rmtree(work, ignore_errors=True)  # tests insist on a fresh profile directory
         work.mkdir()
-        params = [str(exe), str(data)]
+        params = [str(exe), str(data)] if name not in UNITS else [str(exe)]
         if name == "house":
             house_variants(work)
             params.append(str(work))

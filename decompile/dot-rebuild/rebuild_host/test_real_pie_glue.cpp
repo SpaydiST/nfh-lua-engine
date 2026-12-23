@@ -132,8 +132,8 @@ void edge(const Resources& files,unsigned start,bool shouldCommit){
     }else{
         assert(!trace(s,TraceKind::combine_committed) && introOnly(s) && !result.dirty);
         const auto& activations=s.activations();
-        const auto lastWoody=std::find_if(activations.rbegin(),activations.rend(),[](const auto& a){
-            return a.packet.object==u"woody";
+        const auto lastWoody=std::find_if(activations.rbegin(),activations.rend(),[begin](const auto& a){
+            return a.packet.object==u"woody" && a.logicFrame<=begin+12+362; // before his first idle gesture
         });
         assert(lastWoody!=activations.rend() && lastWoody->logicFrame==begin+12 &&
                lastWoody->packet.animation==row(s.drawRecords(),"woody").animation &&

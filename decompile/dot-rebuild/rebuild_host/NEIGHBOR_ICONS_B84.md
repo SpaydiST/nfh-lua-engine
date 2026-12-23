@@ -17,8 +17,12 @@ mouse dispatch, the world clock or the neighbor's behavior. Diagnostic
 Pie and unconfirmed mod-specific icon timers are not simulated here.
 
 The last topic is not cleared by a capture: 0x440d40 and the end jobs
-0x478500/0x478870 post no icon, and only 0x438a9b (a nonzero timer running
-out) posts an empty one. `traces` follows each episode from the first topic
+0x478500/0x478870 post no icon. An empty icon has two sources: 0x438a9b (a
+nonzero timer running out) and the alarm search 0x47a690 when no pet is in
+the room. The search is called only from Art, Barbecue, DIY, Fitness,
+Hunter, Laundry, Pig, Suntan and Tutorial 3, so it cannot occur in Peep,
+Mail or Sofa. A trick reaction posts `shout`, and the next plan step replaces
+it (`combinations`, clogged Sofa toilet). `traces` follows each episode from the first topic
 through capture, jingle, applause and result to a clean restart.
 
 Portable `engine_neighbor_icons` walks all three supplied stock episodes

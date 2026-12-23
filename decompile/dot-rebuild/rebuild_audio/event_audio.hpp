@@ -61,7 +61,7 @@ public:
         }
         for (;next_<journal.size();++next_) {
             const auto& request=journal[next_];
-            auto name=choose(request.event,request.exactMusic);
+            auto name=choose(request.event,request.exactMusic,request.roll);
             // Muting skips decode; toggling audio never flushes stale jingles.
             if (!enabled) continue;
             auto hit=resolve(name);
@@ -72,11 +72,10 @@ public:
     }
 private:
     void clearMedia();
-    std::string choose(std::optional<std::uint32_t> event, std::string_view music);
+    static std::string choose(std::optional<std::uint32_t> event, std::string_view music, std::uint32_t roll);
     EventHit resolve(const std::string& name);
     std::optional<std::uint64_t> scene_;
     std::size_t next_=0;
-    std::array<unsigned,7> choices_{};
     const bnd::Archive* game_=nullptr;
     const bnd::Archive* sound_=nullptr;
     std::optional<nfh84::assets::ArchiveNames> registrations_;

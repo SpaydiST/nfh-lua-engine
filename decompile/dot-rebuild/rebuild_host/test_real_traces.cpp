@@ -75,8 +75,9 @@ void turnBack(const fs::path& data,unsigned elapsed){
     assert(!s.doorBusy("anc/toi") && !s.doorBusy("toi/anc"));
 }
 
-// 437f70 posts the icon and its timer (World+6c); only 438a9b clears it, when
-// a nonzero timer runs out. Neither the capture (440d40) nor the end jobs
+// 437f70 posts the icon and its timer (World+6c). An empty icon is posted by
+// 438a9b, when a nonzero timer runs out, and by the alarm search 47a690, which
+// Peep, Mail and Sofa never start (NEIGHBOR_ICONS_B84.md). Neither the capture (440d40) nor the end jobs
 // (478500/478870) post an icon, so the last topic stays up under the result.
 void topics(const fs::path& data,const std::string& stage,std::vector<std::string> doors){
     RunSession s(data,true);
@@ -117,9 +118,77 @@ void topics(const fs::path& data,const std::string& stage,std::vector<std::strin
     std::cout<<" caught@"<<verdict<<" jingle@"<<verdict+1<<" result@"<<s.sceneFrame()<<'\n';
     assert(s.openStage(stage)==OpenStage::opened && s.neighborTopic().empty() && s.soundRequests().empty() && !s.resultReady());
 }
+
+// 444db0/479040: Woody's empty queue gets the idle job, which waits 360 world
+// ticks, draws range(2) from World+8c and plays that gesture. The same
+// generator serves the event sounds, so it is replayed here in post order.
+void idle(const fs::path& data,const std::string& stage,std::uint32_t seed){
+    RunSession s(data,false);
+    s.seedPresentation(seed);
+    assert(s.openStage(stage)==OpenStage::opened);
+    while(s.startupPending())s.advanceScene();
+    nfh::b84::rebuild::tick::WorldRandom same(seed);
+    std::size_t sounds=0,seen=s.activations().size();
+    const auto settle=[&](std::uint32_t before){
+        for(;sounds<s.soundRequests().size() && s.soundRequests()[sounds].logicFrame<before;++sounds)
+            if(s.soundRequests()[sounds].event)assert(s.soundRequests()[sounds].roll==same.next());
+    };
+    struct Pose { std::uint32_t frame; std::string name; };
+    std::vector<Pose> poses;
+    const auto step=[&]{
+        s.advanceScene();
+        for(;seen<s.activations().size();++seen){
+            const auto& a=s.activations()[seen];
+            if(a.packet.object==u"woody" && a.packet.animation)poses.push_back({a.logicFrame,{a.packet.animation->begin(),a.packet.animation->end()}});
+        }
+    };
+    const auto queued=s.sceneFrame(); // the intro emptied the queue here
+    auto anchor=queued+1;
+    std::string names;
+    for(unsigned n=0;n<4;++n){
+        const auto chosen=anchor+361;
+        settle(chosen);
+        const bool second=same.next()%2u;
+        const auto ticks=second?21u:30u; // <action> length: clip frames minus one
+        poses.clear();
+        while(s.sceneFrame()<chosen+ticks+2)step();
+        assert(poses.size()==2);
+        assert(poses[0].frame==chosen+1 && poses[0].name==(second?"idle2":"idle1"));
+        assert(poses[1].frame==chosen+ticks+2 && poses[1].name=="ms2");
+        names+=second?'2':'1';
+        anchor=chosen;
+    }
+    // An order in the middle of a gesture replaces it and restarts the wait.
+    while(s.actor()->actor()->animation=="ms2")step();
+    step();step();
+    poses.clear();
+    assert(s.edgeWalk(true) || s.edgeWalk(false));
+    step();
+    assert(!poses.empty() && !(poses[0].name.rfind("idle",0)==0));
+    while(s.actor()->target())step();
+    poses.clear();
+    auto stopped=s.sceneFrame(); // or the update whose last step puts him at rest
+    while(poses.empty() || poses.back().name=="ms2"){
+        if(!poses.empty())stopped=poses.back().frame;
+        assert(s.sceneFrame()<stopped+400);
+        step();
+    }
+    assert(poses.back().name.rfind("idle",0)==0 && poses.back().frame==stopped+363);
+    if(stage=="level_mail"){
+        // Actor+30 is the wardrobe he stands in: no gesture while hidden.
+        assert(s.useNamedHideout());
+        while(s.hideCommandPending())step();
+        poses.clear();
+        const auto inside=s.sceneFrame();
+        while(s.sceneFrame()<inside+800)step();
+        assert(poses.empty());
+    }
+    std::cout<<"WOODY_IDLE_OK "<<stage<<" seed="<<seed<<" gestures="<<names<<" period=361\n";
+}
 }
 int main(int argc,char** argv){
     if(argc!=2)return 2;
+    for(const auto seed:{1u,2u,3u})for(const auto* stage:{"level_peep","level_mail","level_sofa"})idle(argv[1],stage,seed);
     topics(argv[1],"level_peep",{"room3/room2","room2/room1"});
     topics(argv[1],"level_mail",{});
     topics(argv[1],"level_sofa",{"lir"});

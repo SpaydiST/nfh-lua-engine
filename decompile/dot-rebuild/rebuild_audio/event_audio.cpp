@@ -205,10 +205,9 @@ void EventAudio::reset() {
     clearMedia();
     scene_.reset();
     next_=0;
-    choices_.fill(0);
     game_=sound_=nullptr;
 }
-std::string EventAudio::choose(std::optional<std::uint32_t> event,std::string_view music) {
+std::string EventAudio::choose(std::optional<std::uint32_t> event,std::string_view music,std::uint32_t roll) {
     // Build 84 uses an explicit waveform for an invalid pointer context
     // (0x407d19), separate from the numbered World sounds. Do not admit
     // arbitrary path strings through the exact-jingle channel.
@@ -216,12 +215,9 @@ std::string EventAudio::choose(std::optional<std::uint32_t> event,std::string_vi
         std::string(music):std::string{};
     const unsigned count=event_variants(*event);
     if (!music.empty() || !count) return {};
-    // World +8c RNG state is not in the host journal. Cycle only inside
-    // the verified family; never advance the gameplay RNG from the renderer.
-    auto& next=choices_[*event];
-    const unsigned pick=next;
-    next=(next+1)%count;
-    return event_member(*event,pick);
+    // 419870: range(count) is the raw World +8c draw modulo count. The session
+    // draws it when it posts the event; the player never advances the generator.
+    return event_member(*event,roll%count);
 }
 
 EventHit EventAudio::resolve(const std::string& name) {

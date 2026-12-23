@@ -18,7 +18,7 @@ void journal_test(const Archive& game, const Archive& sound) {
     CHECK(event_variants(7)==0 && event_member(UINT32_MAX,0).empty());
     for (unsigned id=0;id<7;++id) {
         CHECK(event_variants(id)==counts[id] && event_member(id,counts[id]).empty());
-        for (unsigned v=0;v<counts[id];++v) journal.push_back({id+100,id,{}});
+        for (unsigned v=0;v<counts[id];++v) journal.push_back({id+100,id,{},counts[id]*7+v});
     }
     const auto all=audio.drain(9,journal,game,&sound,true);
     CHECK(all.size()==16);

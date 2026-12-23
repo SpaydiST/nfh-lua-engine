@@ -278,7 +278,7 @@ void jingle_gate(const std::filesystem::path& data,const nfh::bnd::Archive* moun
     using Mode=OutputMode;
     using Track=MusicTrack;
     const auto game=nfh::bnd::Archive::open(data/"gamedata.bnd");
-    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;};
+    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;std::uint32_t roll=0;};
     const Request journal[]={{0,{},"music/jingle_levelstart.mp3"},{1,5u,{}},
                              {500,{},"music/jingle_joke.mp3"}};
     EventAudio events;
@@ -448,7 +448,7 @@ void hardware(const std::filesystem::path& data,const nfh::bnd::Archive* mounted
     BackgroundMusic device;
 #ifdef _WIN32
     const auto game=nfh::bnd::Archive::open(data/"gamedata.bnd");
-    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;};
+    struct Request {std::uint32_t logicFrame;std::optional<std::uint32_t> event;std::string exactMusic;std::uint32_t roll=0;};
     EventAudio events;
     const auto hits=events.drain(42,std::vector<Request>{{1,5u,{}}},game,mounted,true);
     CHECK(hits.size()==1 && hits[0].pcm);

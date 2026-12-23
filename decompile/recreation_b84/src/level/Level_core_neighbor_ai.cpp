@@ -857,8 +857,8 @@ undefined4 __thiscall LevelScript::onChangeMoveType(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x43f5b0  FUN_0043f5b0  (1201 байт)
-undefined4 __thiscall FUN_0043f5b0(void *this,undefined4 *param_1)
+// ===== 0x43f5b0  LevelScript::onUseObject  (1201 байт)  [high: Слот приёмника +0x7c; тот же слот журнала 0x43e070 пишет UseObjectMsg]
+undefined4 __thiscall LevelScript::onUseObject(void *this,undefined4 *param_1)
 
 {
   int iVar1;
@@ -2080,8 +2080,8 @@ void __fastcall FUN_004410b0(int *param_1)
   return;
 }
 
-// ===== 0x441110  FUN_00441110  (489 байт)
-undefined4 __thiscall FUN_00441110(void *this,int param_1)
+// ===== 0x441110  LevelScript::onAddAction  (489 байт)  [high: Слот приёмника +0x13c; тот же слот журнала 0x43ced0 пишет AddActionMsg]
+undefined4 __thiscall LevelScript::onAddAction(void *this,int param_1)
 
 {
   int *piVar1;
@@ -2191,8 +2191,8 @@ undefined4 __thiscall FUN_00441110(void *this,int param_1)
   return CONCAT31((int3)((uint)puVar2 >> 8),1);
 }
 
-// ===== 0x441300  FUN_00441300  (1156 байт)
-undefined4 __thiscall FUN_00441300(void *this,undefined4 *param_1)
+// ===== 0x441300  LevelScript::onLookAtObject  (1156 байт)  [high: Слот приёмника +0x74; тот же слот журнала 0x43e160 пишет LookAtObjectMsg]
+undefined4 __thiscall LevelScript::onLookAtObject(void *this,undefined4 *param_1)
 
 {
   bool bVar1;
@@ -2406,8 +2406,8 @@ void __fastcall FUN_00441790(int param_1)
   return;
 }
 
-// ===== 0x4417a0  FUN_004417a0  (238 байт)
-undefined4 __fastcall FUN_004417a0(int param_1)
+// ===== 0x4417a0  LevelScript::onStartLevel  (238 байт)  [high: Слот приёмника +0x94; тот же слот журнала 0x43deb0 пишет StartLevelMsg]
+undefined4 __fastcall LevelScript::onStartLevel(int param_1)
 
 {
   undefined4 uVar1;
@@ -5717,7 +5717,7 @@ void __thiscall Actor::updateJobs(void *this,int *param_1)
           cVar1 = '\0';
           local_10 = &stack0xffffffd0;
           local_4._0_1_ = 4;
-          puVar4 = FUN_00479170(&piStack_14);
+          puVar4 = makeIdleJob(&piStack_14);
           local_4._0_1_ = 6;
           local_10 = &stack0xffffffcc;
           Actor::queueJob(this,(int *)*puVar4,param_1,cVar1);

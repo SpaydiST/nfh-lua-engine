@@ -1738,7 +1738,7 @@ void __thiscall World::playEventSfx(void *this,undefined4 param_1)
     goto switchD_0043857b_default;
   }
   if (*(char *)((int)this + 0x8b) != '\0') {
-    iVar1 = FUN_00435810((int)this);
+    iVar1 = World::random((int)this);
     piVar2 = FUN_00409820((undefined4 *)&stack0x00000000);
     piVar2 = (int *)*piVar2;
     if (piVar2 != (int *)0x0) {

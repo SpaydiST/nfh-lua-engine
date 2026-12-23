@@ -44,6 +44,10 @@ static void check(const fs::path& data,const fs::path& graphics,const fs::path& 
     auto sync=[&]{const auto r=media->synchronize(scene_media::Alpha::straight);assert(r && *r);};
     sync();
     const auto verdict=s.sceneFrame();
+    // The capture takes the next draw after every event sound so far.
+    nfh::b84::rebuild::tick::WorldRandom same(seed);
+    for(const auto& r:s.soundRequests())if(r.event)assert(r.roll==same.next());
+    assert(kill=="kill"+std::to_string(same.next()%3+1));
     std::vector<std::uint8_t> pixels(800u*512*4);
     scene_media::PlaybackDraw pass{true,{},{800,512},{pixels.data(),pixels.size(),0,800*4},{0,0,800,512}};
     unsigned fearFrames=0,killFrames=0,fearCues=0,killCues=0,firstKill=0;
@@ -123,8 +127,8 @@ int main(int argc,char** argv){
     assert(CaughtPresentation::stagingPoint(path,200,200,false).x==235);
     assert(CaughtPresentation::stagingPoint(path,50,52,false).x==50);
     assert(CaughtPresentation::stagingPoint(path,450,448,true).x==450);
-    check(data,graphics,sound,"level_peep",5,"kill1",60,14);
-    check(data,graphics,sound,"level_mail",2,"kill2",76,21);
-    check(data,graphics,sound,"level_sofa",1,"kill3",68,20);
+    check(data,graphics,sound,"level_peep",3,"kill1",60,14);
+    check(data,graphics,sound,"level_mail",1,"kill2",76,21);
+    check(data,graphics,sound,"level_sofa",5,"kill3",68,20);
     std::cout<<"CAUGHT_PRESENTATION_OK verdict, EndJobs, sprites, PCM, jingles, frozen result, restart\n";
 }

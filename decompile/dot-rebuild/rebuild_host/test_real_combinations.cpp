@@ -59,6 +59,33 @@ void census(const fs::path& data){
     }
     std::cout<<"COMBINATION_CENSUS_OK peep=6 mail=9 sofa=5 scored=4+7+6\n";
 }
+// Every trigger of the three episodes. The engine has two kinds (4407f0 object,
+// 440890 noise); a behavior outside this list would have no accepting script.
+void triggers(const fs::path& data){
+    RunSession s(data,true);
+    const std::map<std::string,std::vector<std::string>> all{
+        {"generic",{"alarm noise=2 house always","wakeup noise=1 room always","wakeup noise=1 room always"}},
+        {"level_peep",{"dirty_microwave kit/microwavedirty nearobj once","investigate invsg house always",
+                       "anger gey house always","stuck kit/microwavedirty nearobj always"}},
+        {"level_mail",{"mum_smeared anc/mum_smeared nearobj once","dirty_microwave kit/microwavedirty nearobj once",
+                       "soap_on_floor toi/groundsoap nearobj once","soap_on_floor kit/groundsoap nearobj once",
+                       "stuffed_toilet toi/toiletstuffed nearobj once"}},
+        {"level_sofa",{"dirty_microwave kit/microwavedirty nearobj once"}}};
+    for(const auto& [level,want]:all){
+        const auto xml=uncommented(s,level+"/trigger.xml");
+        const auto names=rows(xml,"behavior"),when=rows(xml,"trigger");
+        assert(names.size()==when.size());
+        std::vector<std::string> got;
+        for(std::size_t i=0;i<names.size();++i){
+            const auto noise=attribute(when[i],"noise"),object=attribute(when[i],"object");
+            assert(noise.empty()!=object.empty());
+            got.push_back(attribute(names[i],"name")+' '+(noise.empty()?object:"noise="+noise)+' '+
+                          attribute(when[i],"position")+' '+attribute(when[i],"type"));
+        }
+        assert(got==want);
+    }
+    std::cout<<"TRIGGER_CENSUS_OK generic=3 peep=4 mail=5 sofa=1\n";
+}
 struct Player {
     RunSession s;
     Player(const fs::path& data,const char* level):s(data,true){
@@ -96,13 +123,20 @@ void toilet(const fs::path& data,bool paperTaken,bool stuffed){
     // Beer 18, then +10 and a combo +3 for the empty roll, the same again for
     // the clogged bowl. The roll scores with or without the bowl.
     std::vector<std::pair<unsigned,int>> gained;
+    std::vector<std::pair<unsigned,std::string>> topics{{0u,p.s.neighborTopic()}};
     for(int points=0;p.s.sceneFrame()<1500;){
         p.s.advanceScene();
         const auto npc=p.s.sofaNeighbor();
         assert(npc && npc->fault.empty() && !p.s.terminalReport());
         if(npc->points!=points)gained.emplace_back(p.s.sceneFrame(),npc->points-points);
         points=npc->points;
+        if(p.s.neighborTopic()!=topics.back().second)topics.emplace_back(p.s.sceneFrame(),p.s.neighborTopic());
     }
+    // The reaction posts its own icon (437f70) and the next plan step replaces
+    // it. No empty icon anywhere: its timer is 0 and 47a690 never runs here.
+    using Topics=std::vector<std::pair<unsigned,std::string>>;
+    assert(topics==(stuffed?Topics{{0,"sofa"},{621,"beer"},{764,"sofa"},{963,"toilet"},{1151,"shout"},{1295,"beer"}}:
+                    Topics{{0,"sofa"},{621,"beer"},{764,"sofa"},{963,"toilet"},{paperTaken?1147u:1135u,"beer"},{paperTaken?1360u:1348u,"sofa"}}));
     using Gains=std::vector<std::pair<unsigned,int>>;
     assert(gained==(stuffed?Gains{{934,18},{1126,13},{1149,13}}:paperTaken?Gains{{934,18},{1127,13}}:Gains{{934,18}}));
     assert(p.played(u"neighbor",u"spit")==944 && bool(p.played(u"neighbor",u"shout2_extra"))==stuffed);
@@ -138,6 +172,7 @@ void cake(const fs::path& data){
 int main(int argc,char** argv){
     if(argc!=2)return 2;
     census(argv[1]);
+    triggers(argv[1]);
     toilet(argv[1],false,false);
     toilet(argv[1],true,false);
     toilet(argv[1],true,true);
