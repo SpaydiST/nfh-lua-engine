@@ -21,14 +21,13 @@ int main(int argc,char** argv) {
     for(const auto& room:layout.rooms)for(const auto& p:room.placements){
         auto r=scene->find(p.name);
         if(p.kind==nfh84::config::Placement::Kind::actor){assert(!r || !r->gfxOrder);continue;}
-        // A nested marker inside the light1 definition, not an ordinary
-        // top-level placement binding in this profile.
-        if(p.name=="room4/stuk_point"){assert(!r);continue;}
+        // room4/stuk_point is written inside light1. Loader.dll 0x10009bf0
+        // still opens a definition for it, so it is an ordinary placement.
         assert(r && r->gfxOrder==++rank);
         const auto old=*r;
         assert(scene->setPose(r->id,u"test") && r->gfxOrder==old.gfxOrder);
     }
-    assert(rank==22);
+    assert(rank==23);
     const auto initial=rank;
     auto active=[&]{std::set<std::uint64_t> seen;for(const auto& r:scene->snapshot()){
         if(!r.active || r.name=="neighbor")assert(!r.gfxOrder);
@@ -55,6 +54,6 @@ int main(int argc,char** argv) {
         }
         active();
     }
-    assert(rank==31);
+    assert(rank==32);
     std::cout << "PEEP_RANK_OK initial="<<initial<<" final="<<rank<<" pose+reinsert+retirement+stale passed\n";
 }

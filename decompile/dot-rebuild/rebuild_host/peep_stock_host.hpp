@@ -1,5 +1,6 @@
 #pragma once
 #include <set>
+#include "../rebuild_modpath/mod_path_actors.hpp"
 #include "host_session.hpp"
 #include "live_doors.hpp"
 #include "peep_scene_records.hpp"
@@ -48,6 +49,8 @@ public:
         bool timeLimitEnabled=true);
 
     ptick::WorldTick::ActorRef schedule();
+    // Actors with a route from modloader.bnd, and why a route was refused.
+    const modpath::Cast& modCast() const noexcept {return mod_;}
     door_timing::Name name(Id) const;
     door_timing::Name animation(Id) const;
     void setAnimation(Id,const door_timing::Name&);
@@ -69,7 +72,9 @@ public:
     std::string_view neighborTopic() const noexcept {return topic_;}
     std::vector<PeepSceneRecords::Record> drawRecords() const;
     std::optional<bool> activeObject(std::string_view name) const noexcept {
-        const auto* record=records_.find(name);return record?std::optional{record->active}:std::nullopt;
+        const auto* record=records_.find(name);
+        if(!record)for(const auto& extra:mod_.actors)if(extra->name()==name)return extra->visible();
+        return record?std::optional{record->active}:std::nullopt;
     }
     std::uint64_t generation(std::string_view name) const noexcept {
         const auto* record=records_.find(name);return record?record->incarnation:0;
@@ -150,6 +155,11 @@ private:
         if(animation_)animation_({PeepSceneRecords::toName(name),u"ms",0});
     }
 
+    static constexpr Id firstModId=900;
+    modpath::Actor* modActor(Id id) const noexcept {
+        return id>=firstModId && id-firstModId<mod_.actors.size()?mod_.actors[id-firstModId].get():nullptr;
+    }
+    modpath::Cast mod_;
     std::set<std::string,std::less<>> recipes_;
     PeepSceneRecords records_;
     b84::motion::StockPeepNeighbor actor_;

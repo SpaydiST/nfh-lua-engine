@@ -136,6 +136,8 @@ public:
     std::optional<PeepStockHost::Observation> stockNeighbor() const {
         return stock_?std::optional{stock_->observation()}:std::nullopt;
     }
+    // Level actors that follow data/modloader.bnd; null outside Peep.
+    const modpath::Cast* modCast() const noexcept {return stock_?&stock_->modCast():nullptr;}
     std::optional<MailStockHost::Observation> mailNeighbor() const {
         return mailStock_?std::optional{mailStock_->observation()}:std::nullopt;
     }

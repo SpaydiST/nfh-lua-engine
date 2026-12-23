@@ -18,8 +18,15 @@ bool usable(b84::rebuild::SetState state) {
 }
 
 HostSession::HostSession(const std::filesystem::path& dir)
- : gamedata_(bnd::Archive::open(dir/"gamedata.bnd")),
+ : modArchive_(dir/"modloader.bnd"),
+   gamedata_(bnd::Archive::open(dir/"gamedata.bnd")),
    catalog_(readCampaignCatalog(text(gamedata_.read("leveldata.xml")))) {}
+std::optional<std::string> HostSession::modText(const std::string& entry) const {
+    if(!std::filesystem::is_regular_file(modArchive_))return std::nullopt;
+    const auto archive=bnd::Archive::open(modArchive_);
+    if(!archive.contains(entry))return std::nullopt;
+    return text(archive.read(entry));
+}
 const LevelResources* HostSession::active() const noexcept {
     return stage_? &*stage_:nullptr;
 }

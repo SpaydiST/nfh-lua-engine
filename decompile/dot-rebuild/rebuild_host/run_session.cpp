@@ -388,7 +388,16 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
         stock_=PeepStockHost::bind(host_,*liveDoors_,walkWorld_,*liveTimings_,std::move(peepProfile),
             [this](auto event,auto file){captureAudio(event,file);},rebuiltProfileDirectory_,
             [this](const auto& packet){captureAnimation(packet);},timeLimitEnabled);
-        if(stock_)walkWorld_.append_actor(stock_->schedule());
+        if(stock_){
+            // 43a0be appends actors in level.xml order: neighbor2 stands
+            // before the stock Neighbor in the supplied Peep.
+            auto extra=stock_->modCast().actors.begin();
+            for(const auto& room:host_.active()->layout.rooms)for(const auto& p:room.placements){
+                if(p.name=="neighbor")walkWorld_.append_actor(stock_->schedule());
+                else if(extra!=stock_->modCast().actors.end() && p.name==(*extra)->name())
+                    walkWorld_.append_actor((*extra++)->schedule());
+            }
+        }
         if(stock_)for(const auto& room:host_.active()->layout.rooms)for(const auto& p:room.placements){
             // Same initial placement messages as Loader; unknown definitions
             // don't become sprite events in the rebuilt named scene.

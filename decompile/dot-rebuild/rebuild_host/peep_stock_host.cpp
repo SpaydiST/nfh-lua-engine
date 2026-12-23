@@ -55,6 +55,15 @@ std::unique_ptr<PeepStockHost> PeepStockHost::bind(const HostSession& session,Li
         auto host=std::unique_ptr<PeepStockHost>(new PeepStockHost(std::move(*registry),std::move(*mover),
             std::move(local),std::move(generic),stage,doors,world,timing,std::move(antenna),
             pmw::hasAuthoredTrigger(optionalXml("level_peep/trigger.xml"))));
+        try {
+            if(const auto route=session.modText("level_peep/neighbor_path.json"))
+                host->mod_=modpath::bindCast("level_peep",*route,{stage.layout,host->generic_,host->local_,
+                    nfh84::assets::parseAnimsXml(text(archive.read("generic/anims.xml"))),
+                    nfh84::assets::parseAnimsXml(text(archive.read("level_peep/anims.xml")))},&world.scripts(),firstModId);
+        } catch(const std::exception& e) {
+            host->mod_={};
+            host->mod_.notes.push_back(std::string("modloader.bnd: ")+e.what());
+        }
         host->recipes_=nfh84::peep::runtimeRecipes(optionalXml("level_peep/combine.xml"));
         if(!host->antennaProfile_)host->recipes_.erase("lir/twistedantenna");
         for(const std::string_view product:{"kit/microwavedirty","lir/twistedantenna","kit/binoculars_glue","lir/sofa_fartbag"})
@@ -103,16 +112,19 @@ void PeepStockHost::finishTerminal(std::int32_t mode){
 }
 
 jt::Name PeepStockHost::name(Id id) const {
+    if(const auto* extra=modActor(id))return PeepSceneRecords::toName(extra->name());
     const auto* entity=records_.get(id);
     return entity?PeepSceneRecords::toName(entity->name):jt::Name{};
 }
 jt::Name PeepStockHost::animation(Id id) const {
     if(id==actorId())return actor_.snapshot().animation;
+    if(const auto* extra=modActor(id))return PeepSceneRecords::toName(extra->animation());
     const auto* entity=records_.get(id);
     return entity?entity->animation:jt::Name{};
 }
 void PeepStockHost::setAnimation(Id id,const jt::Name& pose) {
     if(id==actorId())(void)actor_.setScheduledPose(pose);
+    else if(auto* extra=modActor(id))extra->setAnimation(pose?std::string(pose->begin(),pose->end()):std::string{});
     else records_.setPose(id,pose);
 }
 
@@ -168,6 +180,9 @@ std::vector<PeepSceneRecords::Record> PeepStockHost::drawRecords() const {
         record.point=at.position;
         record.animation=at.animation;
     }
+    for(const auto& extra:mod_.actors)
+        records.push_back({extra->id(),extra->name(),extra->room(),extra->position(),
+                           PeepSceneRecords::toName(extra->animation()),extra->visible(),0,extra->layer()});
     return records;
 }
 psn::StockPeepJob::Observe PeepStockHost::observations(){

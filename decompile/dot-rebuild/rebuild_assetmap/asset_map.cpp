@@ -299,8 +299,24 @@ ObjectIndex parseObjectsXml(std::string_view xml) {
     if (fragments.empty()) throw Error("No object definitions");
     const auto& source = fragments.size() == 1 && fragments.front().tag == "objects" ?
                          fragments.front().children : fragments;
+    // Loader.dll startElement 0x10009bf0 -> 0x1000aecf opens a definition for
+    // every object/actor/door tag and never looks at its depth. One written
+    // inside another is a definition of its own.
+    std::vector<const std::decay_t<decltype(source.front())>*> definitions;
+    for (const auto& n : source) definitions.push_back(&n);
+    for (std::size_t i = 0; i < definitions.size(); ++i) {
+        if (!kind(definitions[i]->tag)) continue;
+        bool nested = false;
+        for (const auto& child : definitions[i]->children) {
+            if (kind(child.tag)) {
+                nested = true;
+                definitions.push_back(&child);
+            } else if (nested) throw Error("Property after a nested definition: owner not reconstructed");
+        }
+    }
     ObjectIndex out;
-    for (const auto& n : source) {
+    for (const auto* node : definitions) {
+        const auto& n = *node;
         if (n.tag == "inventar") {
             Inventory item;
             for (const auto& child : n.children) {

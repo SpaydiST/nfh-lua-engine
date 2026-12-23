@@ -297,6 +297,7 @@ void bindLiveMedia(View& v) {
         return;
     }
     v.notice=L"Graphics and sound bound. F7 toggles sound.";
+    if(const auto* mod=v.session->modCast())for(const auto& note:mod->notes)v.notice+=L"\n"+wide(note);
     if(!v.media->hasGraphicsArchive())v.notice=L"Graphics archive unavailable: "+wide(v.media->graphicsSource().detail);
     else if(!v.media->hasHouseBackground())v.notice=L"Room background unavailable: "+wide(std::string(v.media->houseMember()));
     else if(!v.media->hasSoundArchive())v.notice=L"Sound archive unavailable: "+wide(v.media->soundSource().detail);

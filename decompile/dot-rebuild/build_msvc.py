@@ -37,7 +37,7 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_start/test_peep_handoff.cpp",
     "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
     "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
-QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue")}
+QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path")}
 CASES = {**CASES, **UNITS, **QUEUES}
 RUNNABLE += [*UNITS, *QUEUES]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
@@ -99,7 +99,8 @@ def main():
         run = subprocess.run([cl, *local, *extra, str(full), f"/Fo{obj}"], env=env, capture_output=True, text=True, errors="replace")
         if run.returncode:
             stamp.unlink(missing_ok=True)
-            raise RuntimeError(f"{path}\n{run.stdout[-3500:]}")
+            errors = [line for line in run.stdout.splitlines() if " error C" in line]
+            raise RuntimeError("\n".join([str(path), *errors[:20]]) if errors else f"{path}\n{run.stdout[-3500:]}")
         stamp.write_text(key)
         return obj
 
