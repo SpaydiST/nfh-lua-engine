@@ -496,6 +496,147 @@ void watch(const fs::path& data,const std::string& id){
     for(const auto& i:route->itemNames())if(run.s.heldItem(i)>0)std::cout<<' '<<i;
     std::cout<<'\n';
 }
+// A singleuse item is used from the inventory: Woody does it where he stands.
+bool direct(const fs::path& data,const std::string& id){
+    using Phase=nfh::b84::motion::HidePhase;
+    const bool piano=id=="level_piano";
+    const std::string item=piano?"handy":"dogwhistle",changed=piano?"anc/phoneringing":"dog";
+    bool good=true;
+    for(const std::string how:{"standing","walking","hidden","entering","door","replaced","clicked"}){
+        RunSession s(data,false);
+        if(s.openStage(id)!=OpenStage::opened || !s.routeStage())return false;
+        auto media=HostMedia::bind(s,data);
+        if(!media)return false;
+        Player p{s,*media};
+        while(s.startupPending())p.tick();
+        const auto* route=s.routeStage();
+        const auto pose=[&](const std::string& name){
+            for(const auto& r:s.drawRecords())if(r.name==name && r.animation)return std::string(r.animation->begin(),r.animation->end());
+            return std::string{};
+        };
+        const auto effect=[&]{
+            if(!piano){
+                return pose("dog").rfind("bark",0)==0; // a whistle always ends in one
+            }
+            const auto* made=route->record(changed);
+            return made && made->active && made->room=="anc";
+        };
+        const auto here=[&]{return std::string(s.actor()->room());};
+        const auto at=[&]{return s.actor()->actor()->location.position;};
+        const auto take=[&](const std::string& thing){
+            for(const auto& r:route->drawRecords())if(r.active && r.room && route->isContainer(r.name)){
+                const auto all=route->contents(r.name);
+                if(std::none_of(all.begin(),all.end(),[&](const auto& x){return x.first==thing && x.second>0;}))continue;
+                if(!p.go(*r.room))return false;
+                for(const auto& a:diagnosticActions(s))if(a.kind==DiagnosticActionKind::take && a.target==r.name)
+                    return dispatchDiagnosticAction(s,a) && p.drain() && s.heldItem(thing)>0;
+            }
+            return false;
+        };
+        const auto fail=[&](const char* what){
+            std::cout<<"FAIL "<<id<<" direct "<<how<<": "<<what<<'\n';
+            good=false;
+        };
+        if(!s.directItem(item) || s.useItem(item)){fail("usable before it is held");continue;}
+        if(!take(item)){fail("cannot take the item");continue;}
+        const bool hides=how=="hidden" || how=="entering" || how=="replaced";
+        std::optional<DiagnosticAction> wardrobe;
+        for(const auto& room:s.data().active()->layout.rooms){
+            if(room.name=="fro" || (!hides && room.name=="anc"))continue;
+            if(!p.go(room.name))continue;
+            if(!hides)break;
+            for(const auto& a:diagnosticActions(s))if(a.kind==DiagnosticActionKind::hide)wardrobe=a;
+            if(wardrobe)break;
+        }
+        if(effect()){fail("the effect is there already");continue;}
+        const auto neighbourRoom=[&]{
+            for(const auto& r:s.data().active()->layout.rooms)if(r.name==here())
+                for(const auto& e:r.edges)if(e.target!="fro" && e.target!="anc" && (piano || route->record("dog")->room!=e.target))return std::string(e.target);
+            return std::string{};
+        };
+        std::string where=here();
+        const auto stands=at();
+        if(how=="walking"){
+            const auto& rooms=s.data().active()->layout.rooms;
+            const auto room=std::find_if(rooms.begin(),rooms.end(),[&](const auto& r){return r.name==where;});
+            const auto x=at().x<(room->path1.x+room->path2.x)/2?room->path2.x:room->path1.x;
+            const auto from=at();
+            if(!s.clickWalk({x,0})){fail("no walk");continue;}
+            for(int i=0;i<3;++i)p.tick();
+            if(at()==from || !s.actor()->target()){fail("not walking");continue;}
+        }else if(how=="door"){
+            where=neighbourRoom();
+            if(!s.inspectRoom(here()) || !s.routeToAdjacentRoom(where)){fail("no route");continue;}
+            for(int i=0;i<600 && !s.inDoorPair();++i)p.tick();
+            if(!s.inDoorPair()){fail("no door pair");continue;}
+        }else if(hides){
+            if(!wardrobe || !dispatchDiagnosticAction(s,*wardrobe)){fail("no wardrobe");continue;}
+            if(how=="entering"){
+                for(int i=0;i<600 && s.hidePhase()==Phase::free;++i)p.tick();
+                if(s.hidePhase()==Phase::inside){fail("no entering");continue;}
+            }else{
+                for(int i=0;i<600 && (s.hidePhase()!=Phase::inside || s.hideCommandPending());++i)p.tick();
+                if(s.hidePhase()!=Phase::inside){fail("not hidden");continue;}
+            }
+        }
+        const auto stood=how=="door"?stands:at();
+        if(!s.useItem(item)){fail("refused");continue;}
+        if((how=="door" || how=="entering") && s.combineCommandPending()){fail("not deferred");continue;}
+        if(how=="clicked"){
+            // The click right behind the use must not get lost.
+            p.tick();
+            assert(s.combineCommandPending() && !s.actor()->target());
+            // A spot of bare floor well away from him.
+            bool taken=false;
+            for(const auto& r:s.data().active()->layout.rooms)if(r.name==here())
+                for(const auto& floor:r.floors)if(!floor.wall.value_or(false))for(int x=30;x<floor.size.x && !taken;x+=30){
+                    if(std::abs(r.offset.x+floor.offset.x+x-(r.offset.x+at().x))<100)continue;
+                    assert(media->synchronize(nfh::b84::scene_render::Alpha::straight));
+                    taken=dispatchWorldPointer(s,*media,{r.offset.x+floor.offset.x+x,r.offset.y+floor.offset.y+floor.size.y/2}).result==
+                          DiagnosticPointerResult::walk;
+                }
+            if(!taken)fail("the click was dropped");
+        }
+        if(how=="replaced"){
+            p.tick();
+            assert(s.combineCommandPending() && s.hidePhase()==Phase::inside);
+            // A newer click waits for the use, then Woody leaves the wardrobe.
+            for(const auto& r:s.data().active()->layout.rooms)if(r.name==here())
+                for(const auto& floor:r.floors)if(!floor.wall.value_or(false) && s.hidePhase()==Phase::inside){
+                    assert(media->synchronize(nfh::b84::scene_render::Alpha::straight));
+                    (void)dispatchWorldPointer(s,*media,{r.offset.x+floor.offset.x+floor.size.x/2,r.offset.y+floor.offset.y+floor.size.y/2});
+                }
+        }
+        bool seen=false,visible=false,moved=false;
+        for(int i=0;i<600 && !(seen && !s.combineCommandPending() && !s.hideCommandPending());++i){
+            const bool using_=s.combineCommandPending();
+            p.tick();
+            if(using_ && hides && how!="replaced")visible=visible || s.hidePhase()!=Phase::inside || pose("woody")!="inv";
+            if(how=="standing" || how=="walking")moved=moved || at()!=stood;
+            seen=seen || effect();
+        }
+        if(!seen)fail("no effect");
+        // A dog that sees him barks without any whistle.
+        if(!piano && route->record("dog")->room==here())fail(("he stands with the dog in "+here()).c_str());
+        if(visible)fail("Woody showed himself");
+        if(moved)fail("Woody walked");
+        if(here()!=where)fail("another room");
+        if(s.heldItem(item)<=0)fail("the item is gone");
+        if(s.combineCommandPending())fail("never finished");
+        if(how=="walking" && (s.actor()->target() || pose("woody").rfind("mg",0)==0))fail("still walking");
+        if((how=="hidden" || how=="entering") && s.hidePhase()!=Phase::inside)fail("left the wardrobe");
+        if(how=="clicked"){
+            for(int i=0;i<600 && (s.orderPending() || s.actor()->target());++i)p.tick();
+            if(at()==stood)fail("the click was lost");
+        }
+        if(how=="replaced"){
+            for(int i=0;i<600 && s.orderPending();++i)p.tick();
+            if(s.hidePhase()!=Phase::free)fail("the click was lost");
+        }
+    }
+    std::cout<<(good?"ok   ":"FAIL ")<<id<<" direct\n";
+    return good;
+}
 bool finish(const fs::path& data,const std::string& id,bool look,unsigned seconds,unsigned seed){
     using Mode=nfh84::rules::Mode;
     const auto fresh=[&](const char* what){
@@ -530,7 +671,22 @@ bool finish(const fs::path& data,const std::string& id,bool look,unsigned second
                 s.advanceScene();
             }
             const auto* r=s.terminalReport();
-            say("caught",r && r->notice.mode==Mode::caught && !r->notice.won && !r->profileResult,r);
+            // The beating has to be seen to its end, whatever a pet does meanwhile.
+            namespace render=nfh::b84::scene_render;
+            const auto media=HostMedia::bind(s,data);
+            std::vector<std::uint8_t> canvas(800*600*4);
+            unsigned shown=0,empty=0;
+            for(unsigned n=0;media && !s.resultReady() && n<400;++n){
+                s.advanceScene();
+                (void)media->synchronize(render::Alpha::straight);
+                const auto drawn=media->draw({1,{0,0},{800,600},{canvas.data(),canvas.size(),0,800*4},{0,0,800,600}});
+                if(!s.caughtPresentationActive())continue;
+                const bool seen=drawn && std::any_of(drawn->frames.begin(),drawn->frames.end(),[](const auto& f){
+                    return f.queued && (f.instance=="woody" || f.instance=="neighbor");
+                });
+                ++(seen?shown:empty);
+            }
+            say("caught",r && r->notice.mode==Mode::caught && !r->notice.won && !r->profileResult && s.resultReady() && shown>40 && !empty,r);
         }
         { // In the wardrobe until the clock runs out: never seen, nothing won.
             Careful run(data,fresh("timeout"));
@@ -565,6 +721,8 @@ int main(int argc,char** argv){
         if(part.empty() || part=="patrol")good=patrol(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="pranks")good=pranks(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="finish" || part=="search")good=finish(argv[1],id,part=="search",argc>4?std::stoul(argv[4]):50,argc>5?std::stoul(argv[5]):7)&&good;
+        if((part.empty() || part=="finish") && (std::string_view(id)=="level_piano" || std::string_view(id)=="level_hunter"))
+            good=direct(argv[1],id)&&good;
     }
     std::cout<<(good?"ROUTES_OK\n":"ROUTES_BAD\n");
     return good?0:1;

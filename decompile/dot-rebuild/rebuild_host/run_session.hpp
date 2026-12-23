@@ -72,6 +72,7 @@ public:
     void recordPointerRejection() { captureAudio(std::nullopt,"sfx/illegal.wav"); }
     // Frozen logical data; neither composes pixels nor advances a frame clock.
     std::vector<PeepSceneRecords::Record> drawRecords() const;
+    std::pair<door_timing::Name,door_timing::Name> hostedActor(door_timing::EntityId id) const; // name and pose
     // Only the visual host waits for a GUI acknowledgment. Offline callers
     // and isolated probes have no GUI and continue to start already ready.
     enum class IntroGate { immediate, waitForPresentation };
@@ -117,6 +118,9 @@ public:
     bool useNamedArk();
     bool useClassicContainer(std::string_view target);
     bool useNamedHideout();
+    // A singleuse item: clicking it in the inventory uses it where Woody stands.
+    bool directItem(std::string_view item) const noexcept {return routeStock_ && routeStock_->directRecipe(item);}
+    bool useItem(std::string_view item);
     b84::motion::HidePhase hidePhase() const noexcept {return hideState_.phase();}
     bool lookCommandPending() const noexcept {return look_.has_value();}
     std::string_view activeWrongThought() const noexcept {
@@ -246,7 +250,7 @@ private:
     };
     std::optional<PointerRoute> pointerRoute_;
     struct DoorPointer {
-        enum class Kind { floor, room, object };
+        enum class Kind { floor, room, object, item };
         Kind kind;
         std::string room,object,item;
         b84::routing::Point local;
@@ -300,6 +304,7 @@ private:
     // The recipe that fits now, else one whose moment has passed.
     const RouteStockHost::Recipe* routeRecipe(std::string_view target,std::string_view item,bool floor) const;
     bool combineRoute(std::string_view target,std::string_view item);
+    bool startItem(std::string_view item);
     RouteStockHost::Woody woodyPlace() const;
     bool stageOwned() const noexcept {return stock_ || mailStock_ || sofaStock_ || routeStock_;}
     void continuePointerRoute();
@@ -470,7 +475,7 @@ private:
     template<class Stock,class Recipe> bool queueClassicInstall(Stock&,const Recipe&,
         const b84::motion::AuthoredApproach&,const door_timing::ResolvedAction&);
     template<class Ready,class Commit> bool queueBoundInstall(const b84::motion::AuthoredApproach&,
-        const door_timing::ResolvedAction&,b84::routing::Point,bool withItem,Ready,Commit);
+        const door_timing::ResolvedAction&,b84::routing::Point,bool withItem,Ready,Commit,bool walk=true);
     std::optional<DoorState> validatedDoor(std::string_view departure,bool roomRoute) const;
     std::optional<DoorState> prepareDoor(const nfh84::config::Room&,std::string_view departure,bool roomRoute) const;
     bool scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace=FloorPace::walk);

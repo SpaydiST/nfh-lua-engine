@@ -68,6 +68,8 @@ public:
     const std::vector<std::string>& notes() const noexcept {return notes_;}
     // Woody's side.
     const std::vector<Recipe>& recipes() const noexcept {return recipes_;}
+    // <flag name="singleuse"/>: used from the inventory, on nothing. The first combination with it.
+    const Recipe* directRecipe(std::string_view item) const noexcept;
     // Where `actor` stands to use the object, from its live placement.
     std::optional<b84::motion::StaticReach> reach(std::string_view object,std::string_view actor) const;
     bool canInstall(const Recipe&,std::string_view room) const;
@@ -162,6 +164,7 @@ private:
     nfh84::assets::AnimationIndex anims_;
     nfh84::config::Layout layout_;
     std::vector<Recipe> recipes_;
+    std::vector<std::string> singleUse_;
     std::map<std::string,std::string,std::less<>> bases_; // trap -> what it replaced
     std::map<std::string,Items,std::less<>> contents_;
     std::vector<std::string> items_;

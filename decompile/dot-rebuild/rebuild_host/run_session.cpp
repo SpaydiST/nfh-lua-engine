@@ -258,6 +258,10 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
     if(caught_)caught_->project(out);
     return out;
 }
+std::pair<jt::Name,jt::Name> RunSession::hostedActor(jt::EntityId id) const {
+    for(auto& r:drawRecords())if(r.id==id)return {actorName(r.name),r.animation};
+    return {};
+}
 OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,IntroGate gate) {
     if(!enforceTerminal_ || id.rfind("level_",0)!=0)return openStageImpl(id,{},{},{},timeLimitEnabled);
     const bool verified=verifiedStages_.count(id)!=0;
@@ -1631,7 +1635,7 @@ bool RunSession::queueClassicInstall(Stock& stock,const Recipe& recipe,const b84
 
 template<class Ready,class Commit>
 bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,const jt::ResolvedAction& action,
-                                    b84::routing::Point product,bool withItem,Ready ready,Commit commit){
+                                    b84::routing::Point product,bool withItem,Ready ready,Commit commit,bool approach){
     if(!ready())return false;
     // The queued job retires before its stage's stock owner and ledger. A
     // request is not an install: revalidate location and stock at both edges.
@@ -1667,13 +1671,62 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
         append(TraceKind::combine_committed,product);
         return jt::Step::complete;
     });
-    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
-    if(!actor_->walkToContact(contact))return false;
+    auto walk=approach?std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true):nullptr;
+    if(approach && !actor_->walkToContact(contact))return false;
     classicInstall_=ClassicInstallState{contact,action,{},withItem,false};
     walker_->jobs.push(std::move(continuation));
-    walker_->jobs.push(std::move(walk));
-    append(TraceKind::path_request,actor_->target());
+    if(walk){
+        walker_->jobs.push(std::move(walk));
+        append(TraceKind::path_request,actor_->target());
+    }
     return true;
+}
+// 0x436a30: CombineMsg(item, nothing). No approach: in any room, or inside a hideout.
+bool RunSession::startItem(std::string_view item){
+    using Phase=b84::motion::HidePhase;
+    const auto* recipe=routeStock_?routeStock_->directRecipe(item):nullptr;
+    const bool hidden=hidePhase()==Phase::inside;
+    if(!recipe || !actor_ || !actor_->actor() || !walker_ || walker_->jobs.size()!=0 || hideJob_ ||
+       terminalReport() || (!hidden && hidePhase()!=Phase::free))return false;
+    const bool call=!recipe->call.empty();
+    auto action=routeStock_->action(call?recipe->call:recipe->target,
+                                    (hidden?"inv_":"")+std::string(item),"woody");
+    const auto* base=routeStock_->record(recipe->target);
+    if(!action || (!call && (!base || !base->room)))return false;
+    if(call)action->object.reset();
+    else action->object=debugDepartureId;
+    const std::string here(actor_->room()),room=call?here:*base->room;
+    const auto at=actor_->actor()->location.position;
+    const auto ready=[this,recipe,room]{return routeStock_->canInstall(*recipe,room);};
+    const auto commit=[this,recipe,room,at]{return routeStock_->install(*recipe,room,at);};
+    // The zero-length walk leaves a walking pose; in a hideout it would show him.
+    return queueBoundInstall({call?std::string{}:recipe->target,here,at,std::nullopt,at},*action,{0,0},true,
+                             ready,commit,!hidden);
+}
+bool RunSession::useItem(std::string_view item){
+    using Phase=b84::motion::HidePhase;
+    if(!directItem(item) || heldItem(item)<=0 || !actor_ || !walker_ ||
+       startupPending() || episodeIntroPending() || terminalReport())return false;
+    DoorPointer order{DoorPointer::Kind::item,{},{},std::string(item),{},0,FloorPace::walk};
+    if(inDoorPair()){
+        protectedPointer_.reset();
+        doorPointer_=std::move(order);
+        return true;
+    }
+    // A protected job keeps the latest order until it ends.
+    if((hideJob_ && (hideJob_->started || hidePhase()!=Phase::free)) ||
+       (arkJob_ && arkJob_->phase!=ArkJobState::Phase::approach) || (classicBox_ && classicBox_->child) ||
+       (routeBox_ && routeBox_->stage) || (combineJob_ && combineJob_->started) ||
+       (classicInstall_ && (classicInstall_->started || !actor_->target())) ||
+       (look_ && look_->childQueued && !dismissibleLook())){
+        if(hideJob_ && protectedPointer_)
+            order.replaces=protectedPointer_->running?std::make_shared<DoorPointer>(*protectedPointer_):protectedPointer_->replaces;
+        doorPointer_.reset();
+        protectedPointer_=std::move(order);
+        return true;
+    }
+    if(hidePhase()==Phase::inside || (!actor_->target() && !door_ && !look_))return startItem(item);
+    return replacePointerWalk([&]{return startItem(item);});
 }
 bool RunSession::canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point at) const noexcept {
     if(routeStock_){
@@ -1984,7 +2037,14 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             try {
                 caught_=CaughtPresentation::prepare(walkWorld_,host_.levelData(),host_.activeId(),
                     host_.active()->layout,drawRecords(),worldRandom_,
-                    [this](const auto& packet){captureAnimation(packet);});
+                    [this](const auto& packet){captureAnimation(packet);},
+                    {[this](auto id){return hostedActor(id).first;},[this](auto id){return hostedActor(id).second;},
+                     [this](auto id,const auto& pose){
+                        if(routeStock_)routeStock_->setAnimation(id,pose);
+                        else if(stock_)stock_->setAnimation(id,pose);
+                        else if(mailStock_)mailStock_->setAnimation(id,pose);
+                        else if(sofaStock_)sofaStock_->setAnimation(id,pose);
+                     }});
             } catch(const std::exception&) {
                 // Incomplete custom media cannot leave a finished run locked in play.
                 caught_.reset();
@@ -2013,7 +2073,8 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         // after both old owners have retired; do not run the new job here.
         look_.reset();
         if(auto click=std::exchange(protectedPointer_,std::nullopt);click && !terminalReport())
-            (void)(hidePhase()==b84::motion::HidePhase::inside?WorldPointer::leaveFor(*this,std::move(*click)):
+            (void)(hidePhase()==b84::motion::HidePhase::inside && click->kind!=DoorPointer::Kind::item?
+                   WorldPointer::leaveFor(*this,std::move(*click)):
                    WorldPointer::afterLeave(*this,*click));
     }
 
@@ -2040,6 +2101,9 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
                 pointerRoute_=std::move(previous);
                 interactionSneak_=wasSneaking && pointerRoute_.has_value();
             }
+        }else if(click.kind==DoorPointer::Kind::item){
+            pointerRoute_.reset();
+            (void)startItem(click.item);
         }
     }
     if(!terminalReport() && pointerRoute_ && !door_){

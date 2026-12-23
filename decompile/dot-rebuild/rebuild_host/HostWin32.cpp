@@ -523,6 +523,12 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
             (void)v.portraitCamera.release(v.camera,*v.session,GetTickCount(),GetDoubleClickTime());
         break;
     case Command::prev:case Command::next:case Command::item:
+        if(target.command==Command::item && v.session->directItem(target.name)){
+            (void)v.session->useItem(target.name);
+            v.ui.selectedItem.clear();
+            v.notice.clear();
+            break;
+        }
         v.ui.inventory(target,nfh::rebuild::diagnosticItems(*v.session));
         v.notice.clear();
         break;

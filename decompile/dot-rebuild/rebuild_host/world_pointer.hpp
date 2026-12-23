@@ -232,6 +232,7 @@ struct WorldPointer {
 
     static bool afterDoor(RunSession& s,const Deferred& click){
         if(!click.item.empty() && s.heldItem(click.item)<=0)return false;
+        if(click.kind==Deferred::Kind::item)return s.startItem(click.item);
         if(click.kind==Deferred::Kind::object){
             const auto records=s.drawRecords();
             if(std::none_of(records.begin(),records.end(),[&](const auto& r){
@@ -294,7 +295,7 @@ struct WorldPointer {
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
         Deferred click{kind,hit.room,hit.object,std::string(item),
             {hit.local.x,hit.local.y},hit.incarnation,pace,false,{hit.hotspot.x,hit.hotspot.y}};
-        if(s.hideJob_){
+        if(s.hideJob_ || s.classicInstall_){
             if(const auto& last=s.protectedPointer_)
                 click.replaces=last->running?std::make_shared<Deferred>(*last):last->replaces;
             s.protectedPointer_.emplace(std::move(click));
@@ -325,7 +326,9 @@ struct WorldPointer {
         const bool protectedBox=(s.arkJob_ && s.arkJob_->phase!=RunSession::ArkJobState::Phase::approach) ||
             (s.classicBox_ && s.classicBox_->child) || (s.routeBox_ && s.routeBox_->stage) ||
             // 43fd00's placement Use has the same {0,2} traits.
-            (s.combineJob_ && s.combineJob_->started) || (s.classicInstall_ && s.classicInstall_->started);
+            (s.combineJob_ && s.combineJob_->started) ||
+            // Also the tick after a walk has arrived and its Use has not begun.
+            (s.classicInstall_ && (s.classicInstall_->started || !s.actor_->target()));
         if(protectedBox && !s.isPieDiagnostic()){
             if(hit.status==Status::object && item.empty()){
                 const auto* def=s.bindings_?s.bindings_->exactObject(hit.object):nullptr;

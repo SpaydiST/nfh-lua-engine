@@ -29,12 +29,17 @@ class CaughtPresentation final : public caught_tick::TickHost {
     using Sink=std::function<void(const door_timing::AnimationActivation&)>;
     static constexpr unsigned woody=0,neighbor=1;
 public:
+    // Pets, birds and a second neighbor keep their own jobs in the same world.
+    struct Others {
+        std::function<Name(Id)> name,animation;
+        std::function<void(Id,const Name&)> setAnimation;
+    };
     // Only the ordinary, same-room pair. A missing actor/room/definition
     // must not fabricate a clip, a speed or an unfinishable end job.
     static std::unique_ptr<CaughtPresentation> prepare(
         World& world,const bnd::Archive& data,const std::string& stage,
         const nfh84::config::Layout& layout,const std::vector<Record>& records,
-        caught_tick::WorldRandom& random,Sink sink) {
+        caught_tick::WorldRandom& random,Sink sink,Others others={}) {
         const auto find=[&](std::string_view key)->const Record*{
             const auto it=std::find_if(records.begin(),records.end(),[&](const auto& r){return r.name==key;});
             if(it==records.end() || !it->active || !it->room || !it->point || !it->animation ||
@@ -47,6 +52,7 @@ public:
         const auto room=std::find_if(layout.rooms.begin(),layout.rooms.end(),[&](const auto& r){return r.name==*a->room;});
         if(room==layout.rooms.end() || room->path1.x>room->path2.x)return {};
         auto seq=std::unique_ptr<CaughtPresentation>(new CaughtPresentation(world,random,std::move(sink)));
+        seq->others_=std::move(others);
         seq->path_={{room->path1.x,room->path1.y},{room->path2.x,room->path2.y}};
         for(const auto* row:{a,b}){
             const auto i=row==a?woody:neighbor;
@@ -90,6 +96,7 @@ private:
     World& world_;
     caught_tick::WorldRandom& random_;
     Sink sink_;
+    Others others_;
     b84::motion::RoomWalkPath path_{};
     std::array<Id,2> id_{};
     std::array<std::optional<ActorLab>,2> actors_;
@@ -100,6 +107,7 @@ private:
     static Name wide(std::string_view s){return std::u16string(s.begin(),s.end());}
     static std::string ascii(const Name& n){return n?std::string(n->begin(),n->end()):std::string{};}
     unsigned role(Id id) const noexcept {return id==id_[woody]?woody:neighbor;}
+    bool cast(Id id) const noexcept {return id==id_[woody] || id==id_[neighbor];}
     int x(unsigned i) const {return actors_[i]->actor()->location.position.x;}
 
     bool bind(const bnd::Archive& data,const std::string& stage){
@@ -223,9 +231,9 @@ private:
             jobs.push(std::make_shared<EndJob>(*this,i));
         }
     }
-    Name name(Id id) const override {return wide(actors_[role(id)]->actor()->location.name);}
-    Name animation(Id id) const override {return wide(actors_[role(id)]->actor()->animation);}
-    void set_animation(Id id,const Name& n) override {(void)actors_[role(id)]->setScheduledPose(ascii(n));}
+    Name name(Id id) const override {if(!cast(id))return others_.name?others_.name(id):Name{};return wide(actors_[role(id)]->actor()->location.name);}
+    Name animation(Id id) const override {if(!cast(id))return others_.animation?others_.animation(id):Name{};return wide(actors_[role(id)]->actor()->animation);}
+    void set_animation(Id id,const Name& n) override {if(!cast(id)){if(others_.setAnimation)others_.setAnimation(id,n);return;}(void)actors_[role(id)]->setScheduledPose(ascii(n));}
     void emit_animation(const door_timing::AnimationActivation& a) override {sink_(a);}
     std::optional<b84::rebuild::GateObject> find_object(const Name&) const override {return {};}
     std::optional<b84::rebuild::RoomId> find_room(const Name&) const override {return {};}

@@ -78,6 +78,20 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
             why="generic/trigger.xml is not readable";return {};
         }
         host->loadRules(text(arc.read(prefix+"combine.xml")),text(arc.read(prefix+"trigger.xml")));
+        // The object index keeps no inventory flags.
+        for(const auto& path:{std::string("generic/objects.xml"),prefix+"objects.xml"}){
+            std::vector<nfh84::assets::AttributeNode> open=nfh84::assets::parseAttributeXml(text(arc.read(path)));
+            while(!open.empty()){
+                auto node=std::move(open.back());
+                open.pop_back();
+                if(node.tag=="inventar")for(const auto& part:node.children){
+                    const auto flag=part.attrs.find("name");
+                    if(part.tag=="flag" && flag!=part.attrs.end() && flag->second=="singleuse")
+                        host->singleUse_.push_back(node.attrs["name"]);
+                }
+                for(auto& child:node.children)open.push_back(std::move(child));
+            }
+        }
         auto json=session.modText(prefix+"neighbor_path.json");
         if(json)host->program_=b84::route::load(id,*json,neighbor);
         if(host->program_.code.empty())if(auto shipped=b84::route::authored(id);!shipped.empty())
@@ -1043,6 +1057,11 @@ std::optional<b84::motion::StaticReach> RouteStockHost::reach(std::string_view o
                           std::string(object),0,nfh84::config::Point{at.x,at.y},std::string("ms")});
     }
     return b84::motion::resolveAuthoredApproach(only,*index,object,actor);
+}
+const RouteStockHost::Recipe* RouteStockHost::directRecipe(std::string_view item) const noexcept {
+    if(std::find(singleUse_.begin(),singleUse_.end(),item)==singleUse_.end())return nullptr;
+    for(const auto& r:recipes_)if(r.item==item)return &r;
+    return nullptr;
 }
 bool RouteStockHost::canInstall(const Recipe& r,std::string_view room) const {
     const auto* product=records_.find(r.product);
