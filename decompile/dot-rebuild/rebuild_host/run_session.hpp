@@ -232,6 +232,7 @@ private:
         std::string object,item;
         std::uint64_t incarnation=0;
         FloorPace pace=FloorPace::walk;
+        bool audible=false; // owner +15 of the order behind this route
     };
     std::optional<PointerRoute> pointerRoute_;
     struct DoorPointer {
@@ -243,6 +244,8 @@ private:
         FloorPace pace;
         bool reverse=false;
         b84::routing::Point hotspot{};
+        bool running=false; // already the queued order, waiting for its LeaveJob
+        std::shared_ptr<DoorPointer> replaces{}; // the running order this one interrupts
     };
     std::optional<DoorPointer> doorPointer_,protectedPointer_;
     // One protected Woody UseJob: 47351a (lookat), 4404ba (declinetext) or
@@ -377,9 +380,16 @@ private:
         b84::motion::AuthoredApproach contact;
         door_timing::ResolvedAction definition;
         std::array<door_timing::Name,3> poses;
-        bool started=false;
+        bool withItem=false,started=false;
     };
     std::optional<ClassicInstallState> classicInstall_;
+    // Owner +15 (last argument of 472dc0) is 1 for an accepted use-with (440395),
+    // a container (43f73b) and an unoccupied hideout (43f8bf). Interrupting such
+    // an owner posts sfx/illegal.wav (473082); any other order goes silently.
+    bool audibleOrder() const noexcept {
+        return arkJob_ || classicBox_ || (hideJob_ && hideJob_->entering) || (combineJob_ && combineJob_->action) ||
+            (classicInstall_ && classicInstall_->withItem) || (pointerRoute_ && pointerRoute_->audible);
+    }
     struct HideJobState {bool entering, started=false; std::array<door_timing::Name,3> poses;};
     std::optional<b84::motion::BoundWoodyHideout> hideBinding_;
     b84::motion::WoodyHideState hideState_;
@@ -433,7 +443,7 @@ private:
     template<class Stock,class Recipe> bool queueClassicInstall(Stock&,const Recipe&,
         const b84::motion::AuthoredApproach&,const door_timing::ResolvedAction&);
     template<class Ready,class Commit> bool queueBoundInstall(const b84::motion::AuthoredApproach&,
-        const door_timing::ResolvedAction&,b84::routing::Point,Ready,Commit);
+        const door_timing::ResolvedAction&,b84::routing::Point,bool withItem,Ready,Commit);
     std::optional<DoorState> validatedDoor(std::string_view departure,bool roomRoute) const;
     std::optional<DoorState> prepareDoor(const nfh84::config::Room&,std::string_view departure,bool roomRoute) const;
     bool scheduleDoor(std::string_view departure,bool roomRoute,FloorPace pace=FloorPace::walk);

@@ -37,8 +37,9 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_start/test_peep_handoff.cpp",
     "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
     "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
-CASES = {**CASES, **UNITS}
-RUNNABLE += UNITS
+QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue")}
+CASES = {**CASES, **UNITS, **QUEUES}
+RUNNABLE += [*UNITS, *QUEUES]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
 IMPORTER_NEEDS = [Path(p) for p in ("rebuild_app/UserData.cpp", "rebuild_bnd/bnd.cpp", "rebuild_integration/campaign_catalog.cpp", "rebuild_loader/level_config.cpp")]
 METER = Path("rebuild_audio/win_peak.cpp")

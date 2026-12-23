@@ -350,6 +350,196 @@ int main(int argc,char** argv){
         assert(declined("kit")==length);
         std::cout<<"SILENT_REFUSAL_OK floor+object+container+remote ticks="<<length<<" latest-of-three combine-buffer\n";
     }
+    {
+        // 440395 gives +15=1 only to the owner of an accepted use-with;
+        // 473082 then posts sfx/illegal.wav when that owner is interrupted.
+        constexpr Point chest{985,517},mailbox{1205,507};
+        const auto cancel=[&](unsigned stage){
+            RunSession t(data,false);
+            assert(t.openStage("level_mail")==OpenStage::opened);
+            auto h=HostMedia::bind(t,data,graphics,sound);
+            tick(t,56);
+            const auto click=[&](Point p,std::string_view item={}){return dispatchWorldPointer(t,*h,p,item).result;};
+            const auto illegal=[&]{return std::count_if(t.soundRequests().begin(),t.soundRequests().end(),
+                [](const auto& r){return r.exactMusic=="sfx/illegal.wav";});};
+            assert(click(chest)==Result::action);
+            tick(t,1);
+            // 43f73b/43f8bf: a container and the hideout sound, a look does not.
+            constexpr Point mum{780,448},wardrobe{694,497};
+            assert(click(localFloor(t,*h,80))==Result::walk && illegal()==1);
+            assert(click(wardrobe)==Result::action);
+            tick(t,1);
+            assert(t.hideCommandPending() && click(mum)==Result::action && illegal()==2);
+            tick(t,1);
+            assert(click(localFloor(t,*h,80))==Result::walk && illegal()==2);
+            assert(click(chest)==Result::action);
+            drain(t);
+            assert(t.heldItem("mousetrap")==1 && illegal()==2);
+            const auto silent=illegal();
+            const auto floor=localFloor(t,*h,80);
+            if(stage==0){ // refusal: another owner, no sound
+                assert(click(Point{780,448},"mousetrap")==Result::action);
+                tick(t,1);
+                assert(click(floor)==Result::walk && illegal()==silent);
+            }else if(stage==1){ // same room, before the placement
+                assert(click(mailbox,"mousetrap")==Result::action && t.combineCommandPending());
+                tick(t,1);
+                assert(click(floor,"egg")==Result::no_action && illegal()==silent);
+                assert(click(floor)==Result::walk && illegal()==silent+1 && !t.combineCommandPending());
+                assert(t.soundRequests().back().logicFrame==t.sceneFrame());
+            }else if(stage==2){ // finished: no interruption, no sound
+                assert(click(mailbox,"mousetrap")==Result::action);
+                drain(t);
+                assert(t.heldItem("mousetrap")==0 && illegal()==silent);
+                return;
+            }else{
+                assert(t.routeToAdjacentRoom("toi"));
+                drain(t);
+                assert(t.actor()->room()=="toi" && click(mailbox,"mousetrap")==Result::action && t.doorCommandPending());
+                if(stage==3){ // the owner covers the walk to the door
+                    assert(!t.inDoorPair() && illegal()==silent);
+                    assert(click(Point{190,600})==Result::walk && illegal()==silent+1);
+                }else{ // and the turn in the doorway
+                    for(unsigned n=0;n<200 && !t.inDoorPair();++n)tick(t,1);
+                    tick(t,3);
+                    assert(t.inDoorPair() && illegal()==silent && click(Point{190,600})==Result::walk);
+                    tick(t,1);
+                    assert(illegal()==silent+1);
+                }
+                drain(t);
+                assert(t.actor()->room()=="toi");
+            }
+            for(unsigned n=0;n<60;++n)tick(t,1);
+            assert(t.heldItem("mousetrap")==1 && illegal()==silent+(stage==0?0:1));
+        };
+        for(unsigned stage=0;stage<5;++stage)cancel(stage);
+        // 440f04 interrupts all of Woody's orders before 440f63 asks for the jingle.
+        const auto capture=[&](std::uint32_t orderAt){
+            RunSession t(data,true);
+            assert(t.openStage("level_mail")==OpenStage::opened);
+            auto h=HostMedia::bind(t,data,graphics,sound);
+            tick(t,56);
+            assert(dispatchWorldPointer(t,*h,chest).result==Result::action);
+            drain(t);
+            assert(dispatchWorldPointer(t,*h,{470,600}).result==Result::walk);
+            while(!t.terminalReport() && t.sceneFrame()<1500){
+                if(orderAt && t.sceneFrame()==orderAt)
+                    assert(dispatchWorldPointer(t,*h,mailbox,"mousetrap").result==Result::action);
+                t.advanceScene();
+            }
+            assert(t.terminalReport() && t.terminalReport()->notice.mode==nfh84::rules::Mode::caught);
+            const auto at=t.sceneFrame();
+            assert(t.combineCommandPending()==(orderAt!=0));
+            const auto before=t.soundRequests().size();
+            for(unsigned n=0;n<3 && t.soundRequests().size()==before;++n)t.advanceScene();
+            std::vector<std::string> heard;
+            for(auto i=before;i<t.soundRequests().size();++i)heard.push_back(t.soundRequests()[i].exactMusic);
+            assert((heard==(orderAt?std::vector<std::string>{"sfx/illegal.wav","music/jingle_caught.mp3"}:
+                                   std::vector<std::string>{"music/jingle_caught.mp3"})));
+            return at;
+        };
+        const auto caughtAt=capture(0);
+        assert(capture(caughtAt-3)==caughtAt);
+        std::cout<<"COMBINE_CANCEL_OK floor+door+doorway+capture="<<caughtAt<<" container+hideout+use-with sound once, look+refusal+finish silent\n";
+    }
+    {
+        // 475cc6 leaves the used hideout before any walk; 43fa50 keeps the
+        // newest order while the Enter or Leave Use is protected.
+        using Phase=nfh::b84::motion::HidePhase;
+        constexpr Point chest{985,517},wardrobe{694,497};
+        for(unsigned stage=0;stage<5;++stage){
+            RunSession t(data,false);
+            assert(t.openStage("level_mail")==OpenStage::opened);
+            auto h=HostMedia::bind(t,data,graphics,sound);
+            tick(t,56);
+            const auto click=[&](Point p,std::string_view item={}){return dispatchWorldPointer(t,*h,p,item).result;};
+            const auto near=localFloor(t,*h,60);
+            const auto illegal=[&]{return std::count_if(t.soundRequests().begin(),t.soundRequests().end(),
+                [](const auto& r){return r.exactMusic=="sfx/illegal.wav";});};
+            assert(h->worldPointerTarget(wardrobe).object=="anc/wardrobe" && click(wardrobe)==Result::action);
+            for(unsigned n=0;n<300 && t.hidePhase()==Phase::free;++n)tick(t,1);
+            const auto spot=t.actor()->actor()->location.position;
+            assert(t.hideCommandPending() && t.hidePhase()!=Phase::inside);
+            if(stage==0){ // two orders inside the Enter Use, then a worthless one
+                assert(click(near)==Result::walk && click(chest)==Result::action);
+                assert(click({99999,0})==Result::no_action && click(near,"egg")==Result::no_action);
+            }else if(stage==1){ // the hideout again: only out
+                assert(click(wardrobe)==Result::action);
+            }else{
+                for(unsigned n=0;n<100 && t.hideCommandPending();++n)tick(t,1);
+                tick(t,30);
+                assert(t.hidePhase()==Phase::inside && click(near,"egg")==Result::no_action && !t.hideCommandPending());
+                assert(click(stage!=3?chest:Point{190,600})==(stage!=3?Result::action:Result::walk));
+                if(stage==3){ // and the Leave Use keeps the newest order as well
+                    tick(t,3);
+                    assert(click(chest)==Result::action && click(Point{190,600})==Result::walk);
+                }else if(stage==4){ // which interrupts the order for the chest
+                    tick(t,3);
+                    assert(click(wardrobe)==Result::action && click(Point{190,600})==Result::walk && illegal()==0);
+                }
+            }
+            bool inside=stage>1;
+            for(unsigned n=0;n<200 && (!inside || t.hidePhase()!=Phase::free);++n){
+                inside=inside || t.hidePhase()==Phase::inside || !t.hideCommandPending();
+                assert(!t.arkCommandPending() && !t.doorCommandPending() && t.actor()->room()=="anc");
+                tick(t,1);
+            }
+            assert(inside && t.hidePhase()==Phase::free);
+            for(unsigned n=0;n<400;++n)tick(t,1);
+            assert(t.hidePhase()==Phase::free && !t.hideCommandPending());
+            assert(t.heldItem("mousetrap")==(stage==0 || stage==2?1:0));
+            assert(t.actor()->room()==(stage>=3?"toi":"anc") && illegal()==(stage==4?1:0));
+            if(stage==1)assert(std::abs(t.actor()->actor()->location.position.x-spot.x)<60);
+        }
+        std::cout<<"HIDE_ORDERS_OK enter+inside+leave keep the newest order, always outside first\n";
+    }
+    {
+        // 436c74: same logical room and no 0x04 on either. Tiptoeing is no
+        // excuse, the wardrobe and a doorway are, until they are over.
+        using Phase=nfh::b84::motion::HidePhase;
+        enum class Way {stand,sneak,hide,doorway};
+        const auto meet=[&](Way way){
+            RunSession t(data,true);
+            assert(t.openStage("level_mail")==OpenStage::opened);
+            auto h=HostMedia::bind(t,data,graphics,sound);
+            tick(t,56);
+            const auto click=[&](Point p,WorldButton b=WorldButton::left){
+                const auto r=dispatchWorldPointer(t,*h,p,{},b).result;assert(r==Result::action || r==Result::walk);};
+            const auto beside=[&]{return t.mailNeighbor()->actor.room=="anc";};
+            bool sneaking=false; // on the last tick before the meeting
+            if(way==Way::hide)click({694,497});
+            else if(way==Way::doorway)click({190,600});
+            for(unsigned n=0;n<600 && !t.terminalReport() && !((way==Way::hide || way==Way::doorway) && beside());++n){
+                if(way==Way::sneak && t.sceneFrame()==212)click(localFloor(t,*h,150),WorldButton::right);sneaking=t.playerSneaking();
+                t.advanceScene();
+            }
+            if(way==Way::hide){
+                assert(t.hidePhase()==Phase::inside);
+                tick(t,10);
+                assert(beside());
+                click({694,497});
+                while(!t.terminalReport()){assert(beside() && t.sceneFrame()<400);t.advanceScene();}
+                assert(t.hidePhase()==Phase::free);
+            }else if(way==Way::doorway){
+                assert(t.actor()->room()=="toi" && !t.terminalReport());
+                click({510,600});
+                bool passing=false;
+                while(!t.terminalReport()){
+                    passing=passing || t.inDoorPair();
+                    assert(beside() && t.sceneFrame()<400);
+                    t.advanceScene();
+                }
+                assert(passing && t.actor()->room()=="anc");
+            }else if(way==Way::sneak)assert(sneaking);;
+            assert(t.terminalReport() && t.terminalReport()->notice.mode==nfh84::rules::Mode::caught);
+            return t.sceneFrame();
+        };
+        const auto stood=meet(Way::stand);
+        assert(meet(Way::sneak)==stood);
+        const auto hid=meet(Way::hide),passed=meet(Way::doorway);
+        assert(hid>stood && passed>stood);
+        std::cout<<"MEETING_OK stand=sneak="<<stood<<" leaves-wardrobe="<<hid<<" leaves-doorway="<<passed<<"\n";
+    }
     auto m=bind("level_peep");
     assert(m->worldPointerTarget({-1,200}).status==Status::none);
     assert(m->worldPointerTarget({3526,200}).status==Status::none);

@@ -766,6 +766,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     // head with immediate=0. The portable approach has not opened a child
     // or taken an item yet. Retain the preflight state for a rejected target
     // and never replace ActorLab, whose address the motion job references.
+    const bool audible=audibleOrder();
     jt::ActorJobQueue previous;
     auto& live=*actor_->live_;
     // Replacing a displayed description must not leave the reading pose
@@ -793,6 +794,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     try {
         if(submit() && (!narration || walker_->jobs.size()!=0)){
             if(cancelledPose)captureAnimation({u"woody",actorName(live.actor.animation),0});
+            if(audible)recordPointerRejection();
             return true; // enqueue only, do not advance the world
         }
     } catch(const std::exception&) {
@@ -1211,6 +1213,7 @@ bool RunSession::reverseDoor(){
     reverse->poses={std::move(old.poses[0]),std::move(old.poses[2]),std::move(old.poses[1])};
     reverse->reversing=true;
     door_.emplace(std::move(*reverse));
+    if(audibleOrder())recordPointerRejection();
     pointerRoute_.reset();
     interactionSneak_=false;
     if(actor_)actor_->interactionSneak(false);
@@ -1458,7 +1461,7 @@ bool RunSession::queuePieInstall(const PieInstallTicket& chosen) {
         captureAnimation({actorName(product),u"ms",0});
         return true;
     };
-    return queueBoundInstall(spec.contact,spec.definition,{0,0},ready,commit);
+    return queueBoundInstall(spec.contact,spec.definition,{0,0},true,ready,commit);
 }
 
 template<class Stock,class Recipe>
@@ -1472,12 +1475,12 @@ bool RunSession::queueClassicInstall(Stock& stock,const Recipe& recipe,const b84
     const auto commit=[this,&stock,recipe,ingredient,room=contact.room]{
         return stock.install(recipe,room) && (!ingredient || classicLedger_->spend(*ingredient));
     };
-    return queueBoundInstall(contact,action,ingredient?b84::routing::Point{0,0}:contact.anchor,ready,commit);
+    return queueBoundInstall(contact,action,ingredient?b84::routing::Point{0,0}:contact.anchor,ingredient.has_value(),ready,commit);
 }
 
 template<class Ready,class Commit>
 bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,const jt::ResolvedAction& action,
-                                    b84::routing::Point product,Ready ready,Commit commit){
+                                    b84::routing::Point product,bool withItem,Ready ready,Commit commit){
     if(!ready())return false;
     // The queued job retires before its stage's stock owner and ledger. A
     // request is not an install: revalidate location and stock at both edges.
@@ -1514,7 +1517,7 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
     });
     auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
     if(!actor_->walkToContact(contact))return false;
-    classicInstall_=ClassicInstallState{contact,action,{},false};
+    classicInstall_=ClassicInstallState{contact,action,{},withItem,false};
     walker_->jobs.push(std::move(continuation));
     walker_->jobs.push(std::move(walk));
     append(TraceKind::path_request,actor_->target());
@@ -1542,7 +1545,7 @@ bool RunSession::queueFloorSoap(b84::routing::Point at,FloorPace pace){
     // This is the exact GoToThen contact (both axes); ordinary floor
     // clicks instead project cursor X and path1.Y.
     const b84::motion::AuthoredApproach contact{{},here->name,at,std::nullopt,at};
-    if(!queueBoundInstall(contact,*action,at,ready,commit))return false;
+    if(!queueBoundInstall(contact,*action,at,true,ready,commit))return false;
     interactionSneak_=pace==FloorPace::sneak;
     return true;
 }
@@ -1735,6 +1738,8 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         if(!caught_->delivered()){
             // GameOverAnimMsg is consumed at the next input drain. The
             // old actor continuations must not commit inventory or score.
+            // 440f04 interrupts Woody's whole queue before 440f63 asks for music.
+            if(audibleOrder())recordPointerRejection();
             captureAudio(std::nullopt,terminalReport()->notice.musicCue);
             doorPointer_.reset();
             protectedPointer_.reset();
@@ -1817,13 +1822,15 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         combineJob_.reset();
         classicInstall_.reset();
     }
-    if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
-    if(containerFinished || combineFinished || (look_ && walker_->jobs.size()==0)){
+    const bool hideFinished=hideJob_ && walker_->jobs.size()==0;
+    if(hideFinished)hideJob_.reset();
+    if(containerFinished || combineFinished || hideFinished || (look_ && walker_->jobs.size()==0)){
         // 43b0fd precedes the next actor update. Stage the latest order
         // after both old owners have retired; do not run the new job here.
         look_.reset();
         if(auto click=std::exchange(protectedPointer_,std::nullopt);click && !terminalReport())
-            (void)WorldPointer::afterDoor(*this,*click);
+            (void)(hidePhase()==b84::motion::HidePhase::inside?WorldPointer::leaveFor(*this,std::move(*click)):
+                   WorldPointer::afterLeave(*this,*click));
     }
 
     if(startup_pending_ && walker_->jobs.size()==0) finishVerifiedIntro();
@@ -1840,6 +1847,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             const bool wasSneaking=interactionSneak_;
             interactionSneak_=false;
             if(WorldPointer::afterDoor(*this,click)){
+                if(previous && previous->audible)recordPointerRejection();
                 // Keep a continuous right-to-right move, but let a plain
                 // floor step own and cancel its pace after this boundary.
                 if(wasSneaking && click.pace==FloorPace::sneak && walker_->jobs.size()!=0)

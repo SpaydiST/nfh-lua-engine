@@ -97,6 +97,14 @@ struct WorldPointer {
     static bool floorSoap(const RunSession& s,const Hit& hit,std::string_view item){
         return hit.status==Status::floor && s.canFloorSoap(hit.room,item,{hit.hotspot.x,hit.hotspot.y});
     }
+    // Which orders give their owner +15=1; see RunSession::audibleOrder.
+    static bool audible(const RunSession& s,const Hit& hit,std::string_view item){
+        if(!item.empty())return !refused(s,hit,item) && (hit.status==Status::object || floorSoap(s,hit,item));
+        if(hit.status!=Status::object)return false;
+        if(s.hideBinding_ && s.hideBinding_->approach().object==hit.object)return true;
+        const auto* def=s.bindings_?s.bindings_->exactObject(hit.object):nullptr;
+        return def && std::find(def->flags.begin(),def->flags.end(),"container")!=def->flags.end();
+    }
     static Hit routeTarget(Hit hit,bool decline){
         // A wrong room recipe uses WalkToRoom, not the successful
         // GoToThenJob's placement coordinates (4367ed..436828).
@@ -120,6 +128,7 @@ struct WorldPointer {
         try {route.rooms=path(s,routeTarget(hit,decline),*s.actor_,soap);}catch(const std::exception&){return rejected;}
         if(route.rooms.empty())return rejected;
         route.pace=pace;
+        route.audible=audible(s,hit,item);
         if(decline || soap)route.item=std::string(item);
         if(soap)route.combineHotspot=Point{hit.hotspot.x,hit.hotspot.y};
         else if(!decline && hit.status==Status::floor)route.floor=Point{hit.local.x,0};
@@ -230,12 +239,23 @@ struct WorldPointer {
                        r.incarnation==click.incarnation;
             }))return false;
         }
-        const Hit target{click.kind==Deferred::Kind::object?Status::object:
-                         click.kind==Deferred::Kind::floor?Status::floor:Status::roomGoto,
-                         click.room,click.object,{click.local.x,click.local.y},
-                         {click.hotspot.x,click.hotspot.y},click.incarnation};
-        const auto result=deliver(s,target,click.item,click.pace).result;
+        const auto result=deliver(s,hitOf(click),click.item,click.pace).result;
         return result==Result::walk || result==Result::action;
+    }
+    static Hit hitOf(const Deferred& click){
+        return {click.kind==Deferred::Kind::object?Status::object:
+                click.kind==Deferred::Kind::floor?Status::floor:Status::roomGoto,
+                click.room,click.object,{click.local.x,click.local.y},
+                {click.hotspot.x,click.hotspot.y},click.incarnation};
+    }
+    // The order that made Woody leave resumes first, so a newer one interrupts
+    // it with its usual sound. A newer order that no longer holds leaves it be.
+    static bool afterLeave(RunSession& s,const Deferred& click){
+        const auto* old=click.replaces.get();
+        const bool sounds=old && audible(s,hitOf(*old),old->item);
+        if(!afterDoor(s,click))return old && afterDoor(s,*old);
+        if(sounds)s.recordPointerRejection();
+        return true;
     }
 
     // All three original world receivers keep one message when a
@@ -254,6 +274,35 @@ struct WorldPointer {
         return {kind==Deferred::Kind::object || decline || soap?Result::action:Result::walk,{}};
     }
 
+    // 475cc6: every order of an actor who uses an object starts with LeaveJob
+    // (473ea0). The hideout itself has nothing left to do afterwards (43f860).
+    static bool leaveFor(RunSession& s,Deferred click){
+        const bool own=click.kind==Deferred::Kind::object && click.object==s.hideBinding_->approach().object;
+        if(!s.useNamedHideout())return false;
+        if(!own){
+            click.running=true;
+            s.protectedPointer_.emplace(std::move(click));
+        }
+        return true;
+    }
+    // Enter and Leave are protected Uses: the newest order waits (43fa50),
+    // and is only resolved once Woody stands outside again.
+    static DiagnosticPointerDispatch fromHideout(RunSession& s,const Hit& hit,std::string_view item,FloorPace pace){
+        if((!item.empty() && s.heldItem(item)<=0) || (pace==FloorPace::sneak && !s.actor_->canSneak()))
+            return {Result::no_action,{}};
+        const auto kind=hit.status==Status::object?Deferred::Kind::object:
+                        hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
+        Deferred click{kind,hit.room,hit.object,std::string(item),
+            {hit.local.x,hit.local.y},hit.incarnation,pace,false,{hit.hotspot.x,hit.hotspot.y}};
+        if(s.hideJob_){
+            if(const auto& last=s.protectedPointer_)
+                click.replaces=last->running?std::make_shared<Deferred>(*last):last->replaces;
+            s.protectedPointer_.emplace(std::move(click));
+        }
+        else if(!leaveFor(s,std::move(click)))return {Result::no_action,{}};
+        return {kind==Deferred::Kind::object || !item.empty()?Result::action:Result::walk,{}};
+    }
+
     static DiagnosticPointerDispatch dispatch(RunSession& s,const HostMedia& media,scene_media::PointI world,
                                                std::string_view item,WorldButton button){
         if(!media.boundTo(s))return {Result::unavailable,{}};
@@ -266,6 +315,9 @@ struct WorldPointer {
         case Status::floor:case Status::object:case Status::roomGoto:break;
         }
         const auto pace=button==WorldButton::right?FloorPace::sneak:FloorPace::walk;
+        if(s.hideBinding_ && s.actor_ && !s.terminalReport() &&
+           (s.hidePhase()!=b84::motion::HidePhase::free || (s.hideJob_ && s.hideJob_->started)))
+            return fromHideout(s,hit,item,pace);
         if(s.look_ && s.look_->childQueued && !s.dismissibleLook())return deferProtected(s,hit,item,pace);
         // 475223 -> protected Open; 47529d -> protected Transfer (including
         // take/surprise). The walk *to* the container is still replaceable.

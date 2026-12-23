@@ -84,6 +84,26 @@ def verify(path):
             raise ValueError(f"unexpected slot +{slot:x}: {log:#x}/{handler:#x}")
     e.check(IGNORED, bytes.fromhex("b001c20400"))  # mov al, 1; ret 4: accepted, no effect
 
+    # Order owner +15 is the last argument of 472dc0; use-with, container and hideout pass 1.
+    if callers(0x472DC0) != [0x43F95F, 0x43FC2C, 0x4403B2, 0x440687, 0x44145F, 0x44166B]:
+        raise ValueError("472dc0 callers changed")
+    e.check(0x472B77, bytes.fromhex("8a44242c884615"))
+    e.check(0x440395, bytes.fromhex("6a0150"))
+    e.check(0x44066A, bytes.fromhex("6a0052"))
+    e.check(0x441438, bytes.fromhex("6a00"))
+    e.check(0x441651, bytes.fromhex("6a0051"))
+    # 43f5b0 keeps it in a local: 0, then 1 for flag 0x10 and for an unused 0x40.
+    e.check(0x43F6B7, bytes.fromhex("c644242400"))
+    e.check(0x43F6F1, bytes.fromhex("6a10"))
+    e.check(0x43F73B, bytes.fromhex("c644242401"))
+    e.check(0x43F825, bytes.fromhex("6a40"))
+    e.check(0x43F8BF, bytes.fromhex("c644242401"))
+    e.check(0x43F936, bytes.fromhex("8b4c2424"))
+    e.check(0x43F93F, bytes.fromhex("5152"))
+    e.check(0x43FC0C, bytes.fromhex("55"))
+    e.check(0x47307D, bytes.fromhex("8a461584c0"))
+    # Unknown behaviour name: the filter ends in "mov al, 1", the handler in no job.
+    e.check(0x47D508, bytes.fromhex("b001"))
     for table, (run, interrupt, name) in JOBS.items():
         if run:
             e.table(table + 8, run)

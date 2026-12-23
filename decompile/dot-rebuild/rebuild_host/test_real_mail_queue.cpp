@@ -40,6 +40,7 @@ struct Bridge final:mtick::TickHost {
         assert(!host.routeBehavior(id,u"mum_smeared",target,flags));
         assert(!host.routeBehavior(id,message,u"anc/mum_smeared",flags));
         assert(!host.routeBehavior(id,message,target,0));
+        assert(!host.routeBehavior(id,u"no_such_behavior",target,flags));
         ++deliveries;
         return host.routeBehavior(id,message,target,flags);
     }

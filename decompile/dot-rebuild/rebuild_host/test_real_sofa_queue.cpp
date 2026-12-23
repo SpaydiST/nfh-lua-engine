@@ -31,6 +31,7 @@ struct SofaBridge final:shtick::TickHost {
         assert(message==u"dirty_microwave" && target==u"kit/microwavedirty" && flags==0x1002u);
         assert(world.scripts().pending().size()==1 && world.scripts().watches().size()==3);
         ++seen;
+        assert(!host.routeBehavior(id,u"no_such_behavior",target,flags));
         return host.routeBehavior(id,message,target,flags);
     }
 };
