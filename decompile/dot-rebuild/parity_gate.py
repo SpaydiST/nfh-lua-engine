@@ -81,7 +81,7 @@ def main():
         with checklist.open(encoding="utf-8", newline="") as file:
             ids = [row["id"] for row in csv.DictReader(file, delimiter="\t")]
         report = json.loads(args.report.read_text(encoding="utf-8"))
-        if not isinstance(report, dict) or report.get("checklist_sha256") != hashlib.sha256(checklist.read_bytes()).hexdigest():
+        if not isinstance(report, dict) or report.get("checklist_sha256") != hashlib.sha256(checklist.read_bytes().replace(b"\r\n", b"\n")).hexdigest():
             raise ValueError("report checklist hash does not match; review before rescoring")
         result = parse_report(ids, report)
     except (OSError, ValueError, KeyError) as err:
