@@ -360,6 +360,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     classicBox_.reset();classicBoxes_.clear();classicLedger_.reset();pieInstalls_.clear();
     hideJob_.reset();hideActor_.reset();hideBinding_.reset();hideObject_.reset();hideState_={};
     combineJob_.reset();classicInstall_.reset();installed_.reset();
+    combinations_.clear();declineUse_.reset();declineTextUse_.reset();
     liveDoors_=LiveDoors::load(host_.active()->layout);
     if(host_.activeId()=="level_peep") {
         // This selects the implemented Peep operations, not archive
@@ -475,6 +476,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
         }
     }
     if(classicCampaign_ && !mailStock_ && !sofaStock_)return OpenStage::invalid_resources;
+    loadRefusals();
     append(TraceKind::stage_open,live?std::optional{live->location.position}:std::nullopt);
     return result;
 }
@@ -718,7 +720,7 @@ bool RunSession::dismissibleLook() const noexcept {
     // Responsiveness override for pure descriptions: the original holds
     // priority-1 input during this Use. Only admit our own approach, use
     // and its optional timing child, never a similarly shaped other Use.
-    if(!look_ || !look_->childQueued || !look_->wrongKey.empty() || !walker_)return false;
+    if(!look_ || !look_->childQueued || look_->kind!=LookState::Kind::description || !walker_)return false;
     const auto& jobs=walker_->jobs;
     const auto approach=look_->approach.lock(), thought=look_->thought.lock(), head=jobs.head();
     if(jobs.paused() || !jobs.contains(approach) || !jobs.contains(thought))return false;
@@ -874,19 +876,26 @@ bool RunSession::queueLook(std::string_view target,std::uint64_t incarnation,Flo
     const auto* room=host_.observedRoom();
     if(!room || room->name!=actor_->room())return false;
     auto ready=prepareLook(room->name,target,incarnation);
-    if(!ready)return false;
-    auto approach=std::make_shared<DoorContinuation>([this](jt::ActorJobQueue& q,jt::TimingHost&){
+    return ready && queueObjectThought([](const RunSession& s,const LookState& x,std::string_view){
+        return s.prepareLook(x.contact.room,x.contact.object,x.incarnation);
+    },std::move(*ready),{},pace);
+}
+// Approach(object, Use): 473690 for a look, 440667 for a refused item.
+bool RunSession::queueObjectThought(
+        std::optional<LookState>(*again)(const RunSession&,const LookState&,std::string_view),
+        LookState ready,std::string_view item,FloorPace pace){
+    auto approach=std::make_shared<DoorContinuation>([this,again,held=std::string(item)](jt::ActorJobQueue& q,jt::TimingHost&){
         auto& current=*look_;
         if(current.childQueued)return jt::Step::complete;
         if(!actor_ || !actor_->actor() || actor_->room()!=current.contact.room ||
            actor_->actor()->location.position!=current.contact.contact ||
-           !prepareLook(current.contact.room,current.contact.object,current.incarnation))
+           !again(*this,current,held))
             return jt::Step::complete;
         pushThoughtUse(q);
         return jt::Step::running;
     });
     auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
-    if(!actor_->walkToContact(ready->contact))return false;
+    if(!actor_->walkToContact(ready.contact))return false;
     look_=std::move(ready);
     look_->approach=approach;
     interactionSneak_=pace==FloorPace::sneak;
@@ -904,7 +913,7 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
         [this,phase](bool finishing){
             auto& live=*look_;
             const auto& pose=finishing?live.definition.actor_after:live.definition.actor_begin;
-            if(!finishing && live.wrongKey.empty() && actor_ && actor_->actor())
+            if(!finishing && live.kind==LookState::Kind::description && actor_ && actor_->actor())
                 live.beforeThought=actor_->actor()->animation;
             const bool applied=actor_ && pose && actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
             if(finishing || applied){
@@ -917,30 +926,111 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
     q.push(std::move(use));
     look_->childQueued=true;
 }
-std::string_view RunSession::wrongFloorKey(std::string_view room,std::string_view item) const {
-    if(!mailStock_ || !bindings_ || hidePhase()!=b84::motion::HidePhase::free || heldItem(item)<=0)return {};
-    const auto key=mailStock_->profile().wrongFloorKey(room,item);
-    if(key.empty())return {};
-    const auto* use=mailStock_->profile().action("woody","declinetext","woody");
-    if(!use || !use->definition.actorBegin || !use->definition.actorAfter ||
-       !bindings_->frame("woody",*use->definition.actorBegin,0) ||
-       !bindings_->frame("woody",*use->definition.actorAfter,0))return {};
-    return key;
+b84::rebuild::Catalog RunSession::progressCatalog() const {
+    auto out=host_.catalog();
+    if(!rebuiltProfileDirectory_)return out;
+    b84::rebuild::UserData profile(out);
+    if(!profile.load(*rebuiltProfileDirectory_))return out;
+    for(auto& level:out.levels){
+        const auto* saved=profile.findLevel(level.name);
+        if(!saved || level.state<b84::rebuild::LevelState::playable)continue;
+        level.state=std::max(level.state,saved->state);
+        level.score=saved->score;
+        level.quota=saved->quota;
+    }
+    return out;
 }
-bool RunSession::queueWrongFloor(std::string_view item,FloorPace pace,bool arrived){
+void RunSession::loadRefusals(){
+    if(!bindings_ || (!stock_ && !mailStock_ && !sofaStock_))return;
+    try {
+        const auto& archive=host_.levelData();
+        std::vector<AuthoredCombination> rows;
+        for(const auto& node:nfh84::assets::parseAttributeXml(bytesText(archive.read(host_.activeId()+"/combine.xml")))){
+            const auto name=node.attrs.find("name"),wrong=node.attrs.find("wrong");
+            if(node.tag!="combination" || name==node.attrs.end())return;
+            AuthoredCombination row{name->second,wrong!=node.attrs.end() && wrong->second=="true",{}};
+            for(const auto& child:node.children){
+                const auto part=child.attrs.find("name");
+                if(child.tag!="ingredient" || part==child.attrs.end())return;
+                row.ingredients.push_back(part->second);
+            }
+            rows.push_back(std::move(row));
+        }
+        const auto generic=nfh84::assets::parseAnimsXml(bytesText(archive.read("generic/anims.xml")));
+        const auto local=nfh84::assets::parseAnimsXml(bytesText(archive.read(host_.activeId()+"/anims.xml")));
+        const auto* woody=bindings_->exactObject("woody");
+        const auto bind=[&](std::string_view name)->std::optional<jt::ResolvedAction>{
+            const auto* use=woody?woody->uniqueAction(name,"woody"):nullptr;
+            if(!use || !use->actorBegin || !use->actorAfter || use->objectBegin || use->objectAfter ||
+               use->behavior || !bindings_->frame("woody",*use->actorBegin,0) ||
+               !bindings_->frame("woody",*use->actorAfter,0))return {};
+            const auto ticks=b84::rebuild::startup::resolve_live_action_duration(
+                *use,woody->gfxKey,std::nullopt,generic,local);
+            if(!ticks)return {};
+            jt::ResolvedAction action;
+            action.actor_begin=actorName(*use->actorBegin);
+            action.actor_after=actorName(*use->actorAfter);
+            action.duration=*ticks;
+            return action;
+        };
+        declineUse_=bind("decline");
+        declineTextUse_=bind("declinetext");
+        combinations_=std::move(rows);
+    } catch(const std::exception&) {
+        // Incomplete custom data keeps the old "nothing happens" result.
+        declineUse_.reset();declineTextUse_.reset();
+    }
+}
+std::optional<std::string_view> RunSession::refusal(std::string_view target,std::string_view item) const {
+    if(!declineUse_ || target.empty() || hidePhase()!=b84::motion::HidePhase::free || heldItem(item)<=0)return {};
+    // 43c2c0 walks the target's own combinations and takes the first that
+    // contains the other operand; no such row is index -1 and a null recipe.
+    for(const auto& row:combinations_){
+        const auto has=[&](std::string_view name){
+            return std::find(row.ingredients.begin(),row.ingredients.end(),name)!=row.ingredients.end();
+        };
+        if(!has(target) || !has(item))continue;
+        if(!row.wrong || !declineTextUse_)return {};
+        return std::string_view{row.name};
+    }
+    return std::string_view{};
+}
+std::optional<RunSession::LookState> RunSession::prepareRefusal(std::string_view room,std::string_view target,
+        std::uint64_t incarnation,std::string_view item) const {
+    const auto key=refusal(target,item);
+    if(!key)return {};
+    const auto reach=authoredReach(target,"woody");
+    if(!reach || !reach->approach || reach->approach->room!=room)return {};
+    const auto records=drawRecords();
+    if(std::none_of(records.begin(),records.end(),[&](const auto& r){
+        return r.active && r.name==target && r.room==room && r.incarnation==incarnation;
+    }))return {};
+    LookState out{*reach->approach,key->empty()?*declineUse_:*declineTextUse_,incarnation};
+    out.kind=key->empty()?LookState::Kind::decline:LookState::Kind::wrongText;
+    out.wrongKey=*key;
+    return out;
+}
+bool RunSession::queueRefusal(std::string_view target,std::uint64_t incarnation,std::string_view item,FloorPace pace){
+    if(commandPending() || !actor_ || !actor_->actor() || !walker_ || walker_->jobs.size()!=0 ||
+       (pace==FloorPace::sneak && !actor_->canSneak()))return false;
+    const auto* room=host_.observedRoom();
+    if(!room || room->name!=actor_->room())return false;
+    auto ready=prepareRefusal(room->name,target,incarnation,item);
+    return ready && queueObjectThought([](const RunSession& s,const LookState& x,std::string_view held){
+        return s.prepareRefusal(x.contact.room,x.contact.object,x.incarnation,held);
+    },std::move(*ready),item,pace);
+}
+bool RunSession::queueFloorRefusal(std::string_view item,FloorPace pace,bool arrived){
     const auto* room=host_.observedRoom();
     if(commandPending() || !room || !actor_ || !actor_->actor() || room->name!=actor_->room() ||
        !walker_ || walker_->jobs.size()!=0 || actor_->target() ||
        (pace==FloorPace::sneak && !actor_->canSneak()))return false;
-    const auto key=wrongFloorKey(room->name,item);
-    if(key.empty())return false;
-    const auto& use=*mailStock_->profile().action("woody","declinetext","woody");
-    jt::ResolvedAction action;
-    action.actor_begin=actorName(*use.definition.actorBegin);
-    action.actor_after=actorName(*use.definition.actorAfter);
-    action.duration=use.logicDelay;
+    const auto key=refusal(room->name,item);
+    if(!key)return false;
     const auto at=actor_->actor()->location.position;
-    look_=LookState{{{},room->name,at,std::nullopt,at},std::move(action),0,false,false,key};
+    look_=LookState{{{},room->name,at,std::nullopt,at},key->empty()?*declineUse_:*declineTextUse_,0};
+    look_->kind=key->empty()?LookState::Kind::decline:LookState::Kind::wrongText;
+    look_->wrongKey=*key;
     interactionSneak_=pace==FloorPace::sneak;
     // 4405ad..440606: WalkToRoom, then Use. Arrival from the door
     // chain already completes the room leg, never walk to the floor pixel.
@@ -953,7 +1043,7 @@ bool RunSession::queueWrongFloor(std::string_view item,FloorPace pace,bool arriv
             // resumes on the next update (476363/47637e).
             if(phase++<2)return jt::Step::running;
             if(!actor_ || actor_->room()!=look_->contact.room ||
-               wrongFloorKey(look_->contact.room,held)!=look_->wrongKey)return jt::Step::complete;
+               refusal(look_->contact.room,held)!=std::string_view{look_->wrongKey})return jt::Step::complete;
             pushThoughtUse(q);
             return jt::Step::running;
         }));
@@ -1146,11 +1236,12 @@ void RunSession::continuePointerRoute(){
         if(const auto row=diagnosticClickAction(*this,route.object,route.item))
             (void)dispatchDiagnosticAction(*this,*row,route.pace);
         else if(route.item.empty())(void)queueLook(route.object,route.incarnation,route.pace);
+        else (void)queueRefusal(route.object,route.incarnation,route.item,route.pace);
     }else if(route.combineHotspot){
         if(canFloorSoap(actor_->room(),route.item,*route.combineHotspot))
             (void)queueFloorSoap(*route.combineHotspot,route.pace);
     }else if(!route.item.empty()){
-        (void)queueWrongFloor(route.item,route.pace,true);
+        (void)queueFloorRefusal(route.item,route.pace,true);
     }else if(route.floor){
         (void)clickWalk(*route.floor,route.pace);
     }
@@ -1648,10 +1739,13 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         arkJob_.reset();
         classicBox_.reset();
     }
-    if(combineJob_ && walker_->jobs.size()==0)combineJob_.reset();
-    if(classicInstall_ && walker_->jobs.size()==0)classicInstall_.reset();
+    const bool combineFinished=(combineJob_ || classicInstall_) && walker_->jobs.size()==0;
+    if(combineFinished){
+        combineJob_.reset();
+        classicInstall_.reset();
+    }
     if(hideJob_ && walker_->jobs.size()==0)hideJob_.reset();
-    if(containerFinished || (look_ && walker_->jobs.size()==0)){
+    if(containerFinished || combineFinished || (look_ && walker_->jobs.size()==0)){
         // 43b0fd precedes the next actor update. Stage the latest order
         // after both old owners have retired; do not run the new job here.
         look_.reset();

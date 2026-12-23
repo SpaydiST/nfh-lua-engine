@@ -97,6 +97,7 @@ public:
         return records_.retireGlue(identity.object,identity.incarnation);
     }
     void emit(const psn::GlueEvent&) override;
+    std::uint32_t reactionPreludes() const noexcept {return preludes_;}
     void emit(const psn::FartbagEvent&) override;
     bool restoreOrdinarySofa(const psn::FartbagSofaPair&) override;
 
@@ -165,6 +166,7 @@ private:
     pmw::OnceNear nearMicrowave_;
     std::uint32_t microwaveSafeChecks_=0,microwavePlanChecks_=0,microwaveDispatches_=0;
     bool actorBit4_=false;
+    std::uint32_t preludes_=0;
     std::string topic_;
     std::weak_ptr<psn::StockPeepJob> script_;
     std::vector<Row> log_;

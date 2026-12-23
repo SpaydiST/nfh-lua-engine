@@ -11,12 +11,7 @@ inline Snapshot snapshot(State& state,const RunSession& session,const std::strin
     out.status=notice;
     if(state.page==Page::options || state.page==Page::title ||
        state.page==Page::splash || state.page==Page::credits)return out;
-    if(state.page==Page::selection || state.page==Page::pause) {
-        if(out.status.empty())out.status=state.page==Page::selection?
-            "Enter: play   O: options   Esc: main menu   F2: diagnostics":
-            "Esc: resume   R: restart   O: options";
-        return out;
-    }
+    if(state.page==Page::selection || state.page==Page::pause)return out;
     out.status.clear(); // Debug messages belong to the separate developer view.
     // A terminal dialog covers the play field, not the HUD. Carry the
     // same bindings, inventory and frozen clock into the terminal frame.

@@ -387,8 +387,8 @@ bool SofaStockHost::setMotion(Id id,std::uint32_t mode){
 }
 bool SofaStockHost::preReaction(Id id){
     if(id!=actorId())return false;
-    // The logical hook really executed. No claim to implement the legacy
-    // presentation visitor/camera-dependent B0 packet from 0x47b350.
+    // 0x47b350. The host turns it into the trick camera's B0 packet; the
+    // visitor +0x68 half has no observable effect here.
     ++preludeCount_;
     return true;
 }

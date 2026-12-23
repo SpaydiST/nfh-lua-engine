@@ -1,12 +1,12 @@
 """Drive the rebuilt engine's own window with posted messages and grab its frames.
 
-It never moves the user's mouse and never takes focus. Used by verify_windows_gui.py.
+The engine runs on its own window-station desktop, so it is the active window there while the
+user's desktop, focus and mouse stay untouched. Used by verify_windows_gui.py.
 """
 import ctypes as C
 from ctypes import wintypes as W
 from pathlib import Path
 import struct
-import subprocess
 import time
 import zlib
 
@@ -25,19 +25,58 @@ user.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
 MOVE, LDOWN, LUP, RDOWN, RUP, KEYDOWN, KEYUP, CLOSE = 0x200, 0x201, 0x202, 0x204, 0x205, 0x100, 0x101, 0x10
 
 
-class Game:
-    def __init__(self, exe, data, profile=None, graphics="", sound=""):
-        command = f'"{exe}" "{data}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
-        info = subprocess.STARTUPINFO(); info.dwFlags = 1; info.wShowWindow = 4  # SW_SHOWNOACTIVATE
-        self.process = subprocess.Popen(command, startupinfo=info)
-        self.hwnd = self._find(20)
-        self.activate()
+class StartupInfo(C.Structure):
+    _fields_ = [("cb", W.DWORD), ("reserved", W.LPWSTR), ("desktop", W.LPWSTR), ("title", W.LPWSTR)] + \
+        [(n, W.DWORD) for n in ("x", "y", "w", "h", "cw", "ch", "fill", "flags")] + \
+        [("show", W.WORD), ("cb2", W.WORD), ("lp2", C.c_void_p), ("i", W.HANDLE), ("o", W.HANDLE), ("e", W.HANDLE)]
 
-    def activate(self):
-        """Active inside the engine's own input queue; the user's foreground window stays."""
-        mine, other = C.WinDLL("kernel32").GetCurrentThreadId(), user.GetWindowThreadProcessId(self.hwnd, None)
-        user.PeekMessageW(C.byref(W.MSG()), None, 0, 0, 0)
-        user.AttachThreadInput(mine, other, True); user.SetActiveWindow(self.hwnd); user.AttachThreadInput(mine, other, False)
+
+class ProcessInfo(C.Structure):
+    _fields_ = [("process", W.HANDLE), ("thread", W.HANDLE), ("pid", W.DWORD), ("tid", W.DWORD)]
+
+
+kernel = C.WinDLL("kernel32", use_last_error=True)
+user.CreateDesktopW.restype = W.HANDLE
+user.CreateDesktopW.argtypes = [W.LPCWSTR, C.c_void_p, C.c_void_p, W.DWORD, W.DWORD, C.c_void_p]
+user.SetThreadDesktop.argtypes = [W.HANDLE]
+kernel.WaitForSingleObject.argtypes = [W.HANDLE, W.DWORD]
+kernel.GetExitCodeProcess.argtypes = [W.HANDLE, C.c_void_p]
+kernel.TerminateProcess.argtypes = [W.HANDLE, W.UINT]
+
+
+class Process:
+    def __init__(self, command, desktop):
+        info, out = StartupInfo(), ProcessInfo()
+        info.cb, info.desktop, info.flags, info.show = C.sizeof(info), desktop, 1, 1
+        if not kernel.CreateProcessW(None, C.create_unicode_buffer(command), None, None, False, 0, None, None,
+                                     C.byref(info), C.byref(out)):
+            raise C.WinError(C.get_last_error())
+        self.handle, self.pid = out.process, out.pid
+
+    def wait(self, seconds):
+        if kernel.WaitForSingleObject(self.handle, int(seconds * 1000)): return None
+        code = W.DWORD(); kernel.GetExitCodeProcess(self.handle, C.byref(code)); return code.value
+
+    def poll(self): return self.wait(0)
+
+    def kill(self): kernel.TerminateProcess(self.handle, 1)
+
+
+class Game:
+    """One engine per Python process: the calling thread joins the private desktop."""
+    def __init__(self, exe, data, profile=None, graphics="", sound=""):
+        name = f"nfh-rebuild-{kernel.GetCurrentProcessId()}"
+        self.desktop = user.CreateDesktopW(name, None, None, 0, 0x10000000, None)
+        if not self.desktop or not user.SetThreadDesktop(self.desktop): raise C.WinError(C.get_last_error())
+        self.command = f'"{exe}" "{data}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
+        self.name = name
+        self.again()
+
+    def again(self):
+        """Launch the same command line on the same desktop once more."""
+        self.process = Process(self.command, self.name)
+        self.hwnd = self._find(20)
+        return self
 
     def _windows(self):
         found = []
@@ -52,7 +91,7 @@ class Game:
     def _find(self, seconds):
         end = time.time() + seconds
         while time.time() < end:
-            if self.process.poll() is not None: raise RuntimeError(f"engine exited with {self.process.returncode}")
+            if self.process.poll() is not None: raise RuntimeError(f"engine exited with {self.process.poll()}")
             windows = self._windows()
             if windows: return windows[0]
             time.sleep(0.05)
@@ -108,8 +147,8 @@ class Game:
         return w, h, raw
 
     def close(self, seconds=5):
-        if self.alive():
-            self.post(CLOSE)
-            try: return self.process.wait(seconds)
-            except subprocess.TimeoutExpired: self.process.kill(); return None
-        return self.process.returncode
+        """The engine's own exit code, or None if it had to be killed."""
+        if self.alive(): self.post(CLOSE)
+        code = self.process.wait(seconds)
+        if code is None: self.process.kill()
+        return code

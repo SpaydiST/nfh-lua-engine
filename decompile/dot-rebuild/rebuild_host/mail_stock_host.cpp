@@ -376,6 +376,7 @@ std::optional<mail::Combo> MailStockHost::combo() const {
     return mail::Combo{world_.timers().combo_remaining!=0,profile_.layout().angryTime};
 }
 void MailStockHost::emit(const mail::Notice& e){
+    preludes_+=e.kind==mail::NoticeKind::preludeVisitor68;
     if(e.actor==actorId() && e.kind==mail::NoticeKind::topic)topic_=e.name;
     if(e.kind==mail::NoticeKind::extendCombo){
         auto& timer=world_.timers();

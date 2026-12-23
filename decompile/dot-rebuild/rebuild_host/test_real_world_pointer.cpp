@@ -271,6 +271,85 @@ int main(int argc,char** argv){
         assert(t.playerSneaking());
         std::cout<<"AUTHORED_LOOK_OK mail=retarget+invalid-preserves+valid-dismisses sofa=remote peep=phone+right-walk\n";
     }
+    {
+        // 43fd00 without a recipe: walk there and `decline`, no words, and
+        // the item stays. Only an authored wrong="true" pair has a phrase.
+        RunSession t(data,false);
+        assert(t.openStage("level_mail")==OpenStage::opened);
+        auto h=HostMedia::bind(t,data,graphics,sound);
+        assert(h && h->hasGraphicsArchive());
+        tick(t,56);
+        const auto click=[&](Point p,std::string_view item={},WorldButton b=WorldButton::left){
+            return dispatchWorldPointer(t,*h,p,item,b).result;
+        };
+        const auto pose=[&]{return t.actor() && t.actor()->actor()?t.actor()->actor()->animation:std::string{};};
+        const auto declined=[&](std::string_view room){
+            for(unsigned n=0;n<500 && pose()!="decline";++n)tick(t,1);
+            assert(pose()=="decline" && t.actor()->room()==room && !t.actor()->target());
+            unsigned ticks=0;
+            for(;ticks<200 && pose()=="decline";++ticks){
+                assert(t.activeWrongThought().empty() && t.activeLookDescription().empty());
+                tick(t,1);
+            }
+            assert(pose()=="ms2" && t.heldItem("mousetrap")==1);
+            return ticks;
+        };
+        constexpr Point chest{985,517},mailbox{1205,507},microwave{917,215};
+        const auto floor=localFloor(t,*h,100);
+        assert(click(floor,"mousetrap")==Result::no_action); // not owned yet
+        assert(click(chest)==Result::action);
+        drain(t);
+        assert(t.heldItem("mousetrap")==1);
+        const auto stood=t.actor()->actor()->location.position;
+        assert(click(floor,"mousetrap")==Result::action && t.lookCommandPending());
+        const auto length=declined("anc");
+        // 18 authored ticks plus the start frame, like declinetext's 120+1.
+        assert(length==19 && t.actor()->actor()->location.position==stood); // no step to the pixel
+        // Any object, a container included, first gets Woody's approach.
+        for(const auto& [point,name]:{std::pair{chest,"anc/ark"},std::pair{Point{780,448},"anc/candlebox"}}){
+            const auto hit=h->worldPointerTarget(point,true);
+            assert(hit.status==Status::object);
+            if(hit.object!=name)std::cerr<<"object "<<hit.object<<"\n";
+            const auto reach=t.authoredReach(hit.object,"woody");
+            assert(reach && reach->approach && click(point,"mousetrap")==Result::action);
+            assert(declined("anc")==length && t.actor()->actor()->location.position==reach->approach->contact);
+            assert(!t.arkCommandPending() && t.heldItem("mousetrap")==1);
+        }
+        // Three releases before the next actor update, then three more
+        // inside the protected gesture: the newest accepted one runs, and
+        // neither a wall nor an unowned item is a message at all.
+        assert(click(chest,"mousetrap")==Result::action && click(mailbox)==Result::action &&
+               click(floor,"mousetrap",WorldButton::right)==Result::action);
+        for(unsigned n=0;n<10 && pose()!="decline";++n)tick(t,1);
+        assert(pose()=="decline" && t.playerSneaking() && t.heldItem("mousetrap")==1);
+        assert(click(floor)==Result::walk && click(chest,"mousetrap")==Result::action &&
+               click(mailbox,"mousetrap")==Result::action);
+        assert(click({99999,0},"mousetrap")==Result::no_action && click(floor,"egg")==Result::no_action);
+        assert(pose()=="decline" && !t.actor()->target() && !t.combineCommandPending());
+        for(unsigned n=0;n<40 && !t.combineCommandPending();++n)tick(t,1);
+        assert(t.combineCommandPending() && !t.lookCommandPending() && t.heldItem("mousetrap")==1);
+        // The placement Use is protected too: the click waits, then runs.
+        const auto started=[&]{return std::any_of(t.trace().begin(),t.trace().end(),
+            [](const auto& row){return row.kind==TraceKind::combine_started;});};
+        for(unsigned n=0;n<300 && !started();++n)tick(t,1);
+        const auto placed=t.actor()->actor()->location.position;
+        assert(started() && click(chest)==Result::action && click(floor)==Result::walk);
+        for(unsigned n=0;n<200 && t.combineCommandPending();++n){
+            assert(t.actor()->actor()->location.position==placed && !t.actor()->target());
+            tick(t,1);
+        }
+        assert(t.heldItem("mousetrap")==0 && t.actor()->target() && !t.arkCommandPending());
+        // Remote refusal on a fresh stage: the route first, then the gesture.
+        assert(t.openStage("level_mail")==OpenStage::opened);
+        h=HostMedia::bind(t,data,graphics,sound);
+        tick(t,56);
+        assert(click(chest)==Result::action);
+        drain(t);
+        const auto remote=h->worldPointerTarget(microwave,true);
+        assert(remote.object=="kit/microwave" && click(microwave,"mousetrap")==Result::action && t.doorCommandPending());
+        assert(declined("kit")==length);
+        std::cout<<"SILENT_REFUSAL_OK floor+object+container+remote ticks="<<length<<" latest-of-three combine-buffer\n";
+    }
     auto m=bind("level_peep");
     assert(m->worldPointerTarget({-1,200}).status==Status::none);
     assert(m->worldPointerTarget({3526,200}).status==Status::none);

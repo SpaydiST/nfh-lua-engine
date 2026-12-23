@@ -160,6 +160,8 @@ struct View {
     ui::Presentation display=ui::Presentation::windowed;
     bool diagnostics=false;
     std::wstring notice;
+    std::wstring problem; // The only notice a menu page shows to the player.
+    std::optional<nfh::b84::rebuild::Catalog> progress;
     std::filesystem::path data, graphics, sound;
     std::optional<std::filesystem::path> rebuiltProfile;
     std::unique_ptr<nfh::rebuild::HostMedia> media;
@@ -246,8 +248,9 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,boo
         // Only a new world step may emit intro/retained focus. Drawing and
         // rebinding the click room never track an actor implicitly.
         const bool caught=v.session->caughtPresentationActive();
+        v.cameraFocus.setAutoscroll(v.ui.settings.committed().trickCamera);
         v.cameraFocus.afterLogic(v.session->sceneFrame(),v.session->introFocusFrame(),
-            caught && v.session->actor() && v.session->actor()->actor(),[&](render::FocusActor actor) {
+            caught && v.session->actor() && v.session->actor()->actor(),v.session->reactionPreludes(),[&](render::FocusActor actor) {
                 (void)render::focusFromRecords(v.camera,actor,stage->layout,v.session->drawRecords());
             });
         v.camera.advance(elapsedMs);
@@ -273,6 +276,7 @@ void refreshLiveMedia(View& v,bool advance,std::uint32_t elapsedMs=1000u/12u,boo
     }
 }
 void bindLiveMedia(View& v) {
+    v.problem.clear();
     v.audio.stop();
     v.media.reset();
     v.playbackSynced=false;
@@ -461,10 +465,11 @@ void openEpisode(HWND hwnd,View& v,std::string id) {
                 run(hwnd,v);
             }
             return;
-        case OpenStage::locked:v.notice=L"Episode is locked.";break;
-        case OpenStage::not_in_catalog:v.notice=L"Episode is not in this catalog.";break;
-        case OpenStage::invalid_resources:v.notice=L"Could not load scene: "+wide(v.session->data().lastError());break;
+        case OpenStage::locked:v.problem=L"Episode is locked.";break;
+        case OpenStage::not_in_catalog:v.problem=L"Episode is not in this catalog.";break;
+        case OpenStage::invalid_resources:v.problem=L"Could not load scene: "+wide(v.session->data().lastError());break;
     }
+    v.notice=v.problem;
     if(v.media && !v.media->boundTo(*v.session)){
         v.media.reset();v.scenePixels=false;v.thumb.reset();
     }
@@ -520,13 +525,13 @@ void transition(HWND hwnd,View& v,const ui::Target& input) {
         v.notice.clear();
         break;
     case Command::options:case Command::toggleMute:case Command::toggleMusicMute:case Command::toggleTime:
-    case Command::toggleColoredCursors:case Command::acceptOptions:case Command::cancelOptions:
+    case Command::toggleColoredCursors:case Command::toggleTrickCamera:case Command::acceptOptions:case Command::cancelOptions:
         if(v.ui.optionsCommand(target.command)){
             syncAudioMode(v);
             v.notice.clear();
             if(target.command==Command::acceptOptions && v.rebuiltProfile){
                 try {ui::SettingsFile::save(*v.rebuiltProfile,v.ui.settings.committed());}
-                catch(const std::exception& e){v.notice=L"Settings applied for this session only. "+wide(e.what());}
+                catch(const std::exception& e){v.notice=v.problem=L"Settings applied for this session only. "+wide(e.what());}
             }
         }
         break;
@@ -731,7 +736,11 @@ nfh::rebuild::DiagnosticViewport presentationArea(RECT client,const View& v) noe
 void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
     const auto area=presentationArea(client,v);
     if(area.right<=area.left||area.bottom<=area.top)return;
-    auto model=ui::snapshot(v.ui,*v.session,narrow(v.notice));
+    auto model=ui::snapshot(v.ui,*v.session,narrow(v.problem));
+    if(!v.progress || v.ui.page!=v.paintedPage) {
+        try {v.progress=v.session->progressCatalog();}
+        catch(const std::exception&) {v.progress=v.session->data().catalog();}
+    }
     // Resample against the displayed camera, even if a pan happened while
     // the physical mouse was still. The same ordered world hit feeds cursor
     // and release. A HUD panel must not be interpreted as a world target.
@@ -772,7 +781,7 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
             v.presentation.copyTo(pixels);
         };
     }
-    const auto& frame=v.screen->render(v.ui,v.session->data().catalog(),model,v.bgra,speech);
+    const auto& frame=v.screen->render(v.ui,*v.progress,model,v.bgra,speech);
     v.paintedPage=v.ui.page;
     const auto buffer=v.presentation.copyFrom(dc,frame.pixels);
     SetBkMode(buffer,TRANSPARENT);
@@ -1432,7 +1441,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show) {
             if(const auto saved=ui::SettingsFile::load(*view.rebuiltProfile))
                 view.ui.settings.initialize(*saved);
         } catch(const std::exception& e) {
-            view.notice=L"Using default settings. "+wide(e.what());
+            view.notice=view.problem=L"Using default settings. "+wide(e.what());
             OutputDebugStringW(view.notice.c_str());
         }
     }

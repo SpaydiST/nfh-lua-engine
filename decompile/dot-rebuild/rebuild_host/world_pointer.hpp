@@ -87,8 +87,12 @@ struct WorldPointer {
         return rooms;
     }
 
-    static bool wrongFloor(const RunSession& s,const Hit& hit,std::string_view item){
-        return hit.status==Status::floor && !item.empty() && !s.wrongFloorKey(hit.room,item).empty();
+    // 43fd00 without a usable recipe: walk there and decline. An authored
+    // pair the host cannot install right now stays unresolved instead.
+    static bool refused(const RunSession& s,const Hit& hit,std::string_view item){
+        if(item.empty())return false;
+        if(hit.status==Status::floor)return s.refusal(hit.room,item).has_value();
+        return hit.status==Status::object && s.prepareRefusal(hit.room,hit.object,hit.incarnation,item).has_value();
     }
     static bool floorSoap(const RunSession& s,const Hit& hit,std::string_view item){
         return hit.status==Status::floor && s.canFloorSoap(hit.room,item,{hit.hotspot.x,hit.hotspot.y});
@@ -96,7 +100,7 @@ struct WorldPointer {
     static Hit routeTarget(Hit hit,bool decline){
         // A wrong room recipe uses WalkToRoom, not the successful
         // GoToThenJob's placement coordinates (4367ed..436828).
-        if(decline)hit.status=Status::roomGoto;
+        if(decline && hit.status==Status::floor)hit.status=Status::roomGoto;
         return hit;
     }
     static DiagnosticPointerDispatch remote(RunSession& s,const Hit& hit,
@@ -108,8 +112,8 @@ struct WorldPointer {
             diagnosticRemoteClickAction(s,hit.room,hit.object,item):std::nullopt;
         const bool look=hit.status==Status::object && !row && item.empty() &&
             s.prepareLook(hit.room,hit.object,hit.incarnation).has_value();
-        if(hit.status==Status::object && !row && !look)return rejected;
-        const bool decline=wrongFloor(s,hit,item);
+        const bool decline=!row && refused(s,hit,item);
+        if(hit.status==Status::object && !row && !look && !decline)return rejected;
         const bool soap=floorSoap(s,hit,item);
         if(hit.status!=Status::object && !item.empty() && !decline && !soap)return rejected;
         RunSession::PointerRoute route;
@@ -119,7 +123,7 @@ struct WorldPointer {
         if(decline || soap)route.item=std::string(item);
         if(soap)route.combineHotspot=Point{hit.hotspot.x,hit.hotspot.y};
         else if(!decline && hit.status==Status::floor)route.floor=Point{hit.local.x,0};
-        if(row || look){
+        if(hit.status==Status::object){
             route.object=hit.object;
             route.item=std::string(item);
             route.incarnation=hit.incarnation;
@@ -144,7 +148,7 @@ struct WorldPointer {
         const bool sameRoom=hit.room==post.room();
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
-        const bool decline=wrongFloor(s,hit,item);
+        const bool decline=refused(s,hit,item);
         const bool soap=floorSoap(s,hit,item);
         std::string label;
         if(kind==Deferred::Kind::object){
@@ -152,6 +156,7 @@ struct WorldPointer {
                 DiagnosticActionQuery::collect(s,hit.room,DiagnosticActionQuery::Source::doorPreview),
                 hit.object,item);
             if(row)label=row->label;
+            else if(decline)label={};
             else if(item.empty() && s.prepareLook(hit.room,hit.object,hit.incarnation))
                 label="Look at "+hit.object;
             else if(sameRoom && item.empty()){
@@ -187,11 +192,13 @@ struct WorldPointer {
                 if(dispatchDiagnosticAction(s,*row,pace))return {Result::action,row->label};
             }else if(item.empty() && s.queueLook(hit.object,hit.incarnation,pace)){
                 return {Result::action,"Look at "+hit.object};
+            }else if(!item.empty() && s.queueRefusal(hit.object,hit.incarnation,item,pace)){
+                return {Result::action,{}};
             }
         }else if(floorSoap(s,hit,item)){
             if(s.queueFloorSoap({hit.hotspot.x,hit.hotspot.y},pace))return {Result::action,{}};
-        }else if(wrongFloor(s,hit,item)){
-            if(s.queueWrongFloor(item,pace,false))return {Result::action,{}};
+        }else if(refused(s,hit,item)){
+            if(s.queueFloorRefusal(item,pace,false))return {Result::action,{}};
         }else if(hit.status==Status::floor && item.empty()){
             if(s.clickWalk({hit.local.x,0},pace))return {Result::walk,{}};
         }else if(hit.status==Status::roomGoto && item.empty()){
@@ -238,7 +245,7 @@ struct WorldPointer {
                                         std::string_view item,FloorPace pace){
         const auto kind=hit.status==Status::object?Deferred::Kind::object:
                         hit.status==Status::floor?Deferred::Kind::floor:Deferred::Kind::room;
-        const bool decline=wrongFloor(s,hit,item);
+        const bool decline=refused(s,hit,item);
         const bool soap=floorSoap(s,hit,item);
         if((!item.empty() && ((kind!=Deferred::Kind::object && !decline && !soap) || s.heldItem(item)<=0)) ||
            (pace==FloorPace::sneak && !s.actor_->canSneak()))return {Result::no_action,{}};
@@ -264,9 +271,11 @@ struct WorldPointer {
         // take/surprise). The walk *to* the container is still replaceable.
         // Only project the regular stock GoToPos / UseObject paths here.
         const bool protectedBox=(s.arkJob_ && s.arkJob_->phase!=RunSession::ArkJobState::Phase::approach) ||
-            (s.classicBox_ && s.classicBox_->child);
-        if(protectedBox && !s.isPieDiagnostic() && item.empty()){
-            if(hit.status==Status::object){
+            (s.classicBox_ && s.classicBox_->child) ||
+            // 43fd00's placement Use has the same {0,2} traits.
+            (s.combineJob_ && s.combineJob_->started) || (s.classicInstall_ && s.classicInstall_->started);
+        if(protectedBox && !s.isPieDiagnostic()){
+            if(hit.status==Status::object && item.empty()){
                 const auto* def=s.bindings_?s.bindings_->exactObject(hit.object):nullptr;
                 if(!def || (!(def->flags.size()==1 && def->flags.front()=="container") &&
                             !s.prepareLook(hit.room,hit.object,hit.incarnation)))

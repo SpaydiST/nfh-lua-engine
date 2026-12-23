@@ -113,10 +113,12 @@ public:
     b84::motion::HidePhase hidePhase() const noexcept {return hideState_.phase();}
     bool lookCommandPending() const noexcept {return look_.has_value();}
     std::string_view activeWrongThought() const noexcept {
-        return look_ && look_->visible && !terminalReport()?look_->wrongKey:std::string_view{};
+        return look_ && look_->visible && look_->kind==LookState::Kind::wrongText && !terminalReport()?
+               std::string_view{look_->wrongKey}:std::string_view{};
     }
     std::string_view activeLookDescription() const noexcept {
-        return look_ && look_->visible && !terminalReport()?look_->contact.object:std::string_view{};
+        return look_ && look_->visible && look_->kind==LookState::Kind::description && !terminalReport()?
+               std::string_view{look_->contact.object}:std::string_view{};
     }
     bool hideCommandPending() const noexcept {return hideJob_.has_value();}
     bool arkCommandPending() const noexcept { return arkJob_.has_value()||classicBox_.has_value(); }
@@ -180,7 +182,15 @@ public:
     std::uint64_t sceneSerial() const noexcept {return sceneSerial_;}
     bool startupPending() const noexcept { return startup_pending_; }
     // One 0x4e7990 non-snap packet at its actual enabled intro tick.
+    // The archive catalog plus this player's best results, for the menus.
+    // Only levels this host can open take a saved rank. Throws UserDataError.
+    b84::rebuild::Catalog progressCatalog() const;
     std::optional<std::uint32_t> introFocusFrame() const noexcept { return introFocusFrame_; }
+    // How many neighbour reactions have begun in this scene (0x47b350).
+    std::uint32_t reactionPreludes() const noexcept {
+        return stock_?stock_->reactionPreludes():mailStock_?mailStock_->reactionPreludes():
+               sofaStock_?sofaStock_->reactionPreludes():0u;
+    }
     std::optional<b84::rebuild::startup::ClassicIntroSnapshot> classicWoody() const {
         return classicIntro_?std::optional{classicIntro_->snapshot()}:std::nullopt;
     }
@@ -231,12 +241,16 @@ private:
         b84::routing::Point hotspot{};
     };
     std::optional<DoorPointer> doorPointer_,protectedPointer_;
+    // One protected Woody UseJob: 47351a (lookat), 4404ba (declinetext) or
+    // 4404e4 (decline, no text). Only the first is dismissible.
     struct LookState {
+        enum class Kind { description, wrongText, decline };
         b84::motion::AuthoredApproach contact;
         door_timing::ResolvedAction definition;
         std::uint64_t incarnation;
         bool childQueued=false,visible=false;
-        std::string_view wrongKey{}; // Static key from the verified profile; no GLObject.
+        Kind kind=Kind::description;
+        std::string wrongKey{}; // Name of the authored wrong="true" combination.
         std::weak_ptr<door_timing::ActorJob> approach{},thought{};
         std::optional<std::string> beforeThought{};
     };
@@ -246,8 +260,24 @@ private:
     bool queueLook(std::string_view target,std::uint64_t incarnation,FloorPace pace);
     void pushThoughtUse(door_timing::ActorJobQueue&);
     bool dismissibleLook() const noexcept;
-    std::string_view wrongFloorKey(std::string_view room,std::string_view item) const;
-    bool queueWrongFloor(std::string_view item,FloorPace pace,bool arrived);
+    // combine.xml as LevelScript::onCombine sees it. An authored pair the
+    // host cannot install is neither accepted nor refused.
+    struct AuthoredCombination {
+        std::string name;
+        bool wrong;
+        std::vector<std::string> ingredients;
+    };
+    std::vector<AuthoredCombination> combinations_;
+    std::optional<door_timing::ResolvedAction> declineUse_,declineTextUse_;
+    void loadRefusals();
+    // nullopt: not refused. Empty: no such pair, a silent decline.
+    std::optional<std::string_view> refusal(std::string_view target,std::string_view item) const;
+    std::optional<LookState> prepareRefusal(std::string_view room,std::string_view target,
+                                            std::uint64_t incarnation,std::string_view item) const;
+    bool queueObjectThought(std::optional<LookState>(*)(const RunSession&,const LookState&,std::string_view),
+                            LookState,std::string_view item,FloorPace);
+    bool queueRefusal(std::string_view target,std::uint64_t incarnation,std::string_view item,FloorPace);
+    bool queueFloorRefusal(std::string_view item,FloorPace pace,bool arrived);
     bool canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point) const noexcept;
     bool queueFloorSoap(b84::routing::Point,FloorPace);
     void continuePointerRoute();

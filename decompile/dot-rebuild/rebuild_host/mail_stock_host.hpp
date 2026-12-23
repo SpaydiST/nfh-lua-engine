@@ -53,6 +53,7 @@ public:
     bool setContext80ToOne(Id) override;
     std::optional<mail::Combo> combo() const override;
     void emit(const mail::Notice&) override;
+    std::uint32_t reactionPreludes() const noexcept {return preludes_;}
     bool canInstall(const mail::Recipe&,std::string_view) const noexcept;
     bool install(const mail::Recipe&,std::string_view);
     bool canPlaceFloorSoap(std::string_view,b84::routing::Point) const noexcept;
@@ -93,5 +94,6 @@ private:
     std::weak_ptr<door_timing::ActorJob> approachOwner_,walkLeaf_;
     std::optional<mail::Identity> used_;
     bool context80_=false;
+    std::uint32_t preludes_=0;
 };
 }

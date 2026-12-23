@@ -78,16 +78,23 @@ public:
     // second world step. Reset on stage replacement with the rest of policy.
     template<class Dispatch>
     void afterLogic(std::uint32_t frame,std::optional<std::uint32_t> introFrame,
-                    bool forceWoody,Dispatch&& dispatch) {
+                    bool forceWoody,std::uint32_t reactionPreludes,Dispatch&& dispatch) {
         if(lastFrame_==frame)return;
         lastFrame_=frame;
         if(introFrame==frame)dispatch(FocusActor::woody);
+        // 47b415: every neighbour reaction starts with this callback. It is
+        // sent from the actor update, so a retained target still wins below.
+        if(preludes_!=reactionPreludes){
+            preludes_=reactionPreludes;
+            if(const auto focus=reactionPrelude().smooth)dispatch(*focus);
+        }
         if(forceWoody && !forced_)(void)select(FocusActor::woody,0x20u,true);
         forced_=forceWoody;
         if(const auto focus=afterEnabledWork().smooth)dispatch(*focus);
     }
 private:
     std::optional<std::uint32_t> lastFrame_;
+    std::uint32_t preludes_=0;
     bool forced_=false;
     bool autoscroll_=false;
     std::optional<FocusActor> held_;

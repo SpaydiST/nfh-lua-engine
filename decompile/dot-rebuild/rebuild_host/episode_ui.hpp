@@ -55,7 +55,7 @@ inline std::string timer(std::uint32_t elapsed,std::uint32_t limit) {
 enum class Page { splash, title, credits, selection, play, pause, result, options, loading, episodeIntro };
 enum class Command { none, stage, start, quit, pause, resume, restart, episodes, prev, next, item, world,
                      options, toggleMute, toggleTime, toggleColoredCursors, acceptOptions, cancelOptions,
-                     confirmYes, confirmNo, home, credits, neighborPortrait, toggleMusicMute, masterVolume, musicVolume };
+                     confirmYes, confirmNo, home, credits, neighborPortrait, toggleMusicMute, masterVolume, musicVolume, toggleTrickCamera };
 struct Target {
     Command command=Command::none;
     std::string name{};
@@ -294,6 +294,7 @@ struct State {
         else if(command==Command::toggleMusicMute)settings.toggleMusicMute();
         else if(command==Command::toggleTime)settings.toggleTimeLimit();
         else if(command==Command::toggleColoredCursors && cursorBanksReady)settings.toggleColoredCursors();
+        else if(command==Command::toggleTrickCamera)settings.toggleTrickCamera();
         else if(command==Command::acceptOptions || command==Command::cancelOptions){
             if(command==Command::acceptOptions)settings.apply();
             change(returnPage);
@@ -775,7 +776,18 @@ class Screen {
         field(left,"canceltext",text("canceltext"),19);
         button(left,s,"cancel",{Command::home});
     }
-    void briefing(const State& s,const Level& level,bool playable,bool paused) {
+    // GFX 1001c8a0: the best result of the level from the player's profile.
+    // Record +10/+14/+18 are reachable/score/quota; ten dot slots exist.
+    void record(const Node& p,const Level& level) {
+        for(const auto* key:{"lastscoretitle","lasttrickscap","lastquotacap","lastquotaperc"})
+            field(p,key,text(key),std::string_view(key)=="lastscoretitle"?15:std::string_view(key)=="lastquotaperc"?13:14);
+        const auto at=position(p);
+        for(int i=0;i<std::min(level.reachable,10);++i)
+            stamp(i<level.score?"gui/main/punkt_rot.tga":"gui/main/punkt_hell.tga",{at.x+35+9*i,at.y+529});
+        field(p,"lasttricknum",std::to_string(level.score)+"/"+std::to_string(level.reachable),19);
+        field(p,"lastquotanum",std::to_string(level.quota),19);
+    }
+    void briefing(const State& s,const Level& level,bool playable,bool paused,const std::string& problem) {
         const auto& p=background(paused?"mmwhilegameright":"newgameright");
         const auto path=briefingPath(level.name);
         const auto brief=[&](const std::string& id) {return text(id,path,"briefing");};
@@ -792,6 +804,8 @@ class Screen {
         const bool timed=paused?s.startedWithLimit:s.settings.committed().timeLimit;
         field(p,"timenum",timed && level.time>0?timer(0,static_cast<std::uint32_t>(level.time)):"--:--",19,0xffffff);
         field(p,"timecap",text("timecap"),11,0xffffff);
+        if(problem.empty())record(p,level);
+        else label({469,475,185,69},problem,14,0x212121,Label::wrap);
         if(playable){
             const auto* key=paused?"continuetext":"play";
             field(p,key,text(key),15,0x222222,Label::wrap);
@@ -943,7 +957,7 @@ class Screen {
         fieldText("soundquality1text");
         toggle("timelimit",Command::toggleTime,preview.timeLimit);
         fieldText("timelimit_text");
-        toggle("autoscroll",Command::none,false);
+        toggle("autoscroll",Command::toggleTrickCamera,preview.trickCamera);
         fieldText("autoscroll_text");
         toggle("coloredcursors",s.cursorBanksReady?Command::toggleColoredCursors:Command::none,preview.coloredCursors);
         fieldText("coloredcursors_text");
@@ -957,6 +971,7 @@ class Screen {
         case Command::musicVolume:key="musicvolume";break;
         case Command::toggleTime:key="timelimit";break;
         case Command::toggleColoredCursors:key="coloredcursors";break;
+        case Command::toggleTrickCamera:key="autoscroll";break;
         case Command::cancelOptions:key="cancel";break;
         case Command::acceptOptions:key="ok";break;
         case Command::none:
@@ -1174,15 +1189,13 @@ public:
         } else if(s.page==Page::selection) {
             picker(s,catalog);
             const auto& active=catalog.levels.at(s.selected);
-            briefing(s,active,allowed(catalog,active),false);
-            label({469,475,185,69},run.status,14,0x212121,Label::wrap);
+            briefing(s,active,allowed(catalog,active),false,run.status);
         } else if(s.page==Page::options) {
             options(s);
         } else if(s.page==Page::pause) {
             pause(s);
             const auto it=std::find_if(catalog.levels.begin(),catalog.levels.end(),[&](const auto& l){return l.name==run.stage;});
-            if(it!=catalog.levels.end())briefing(s,*it,true,true);
-            label({469,475,185,69},run.status,14,0x212121,Label::wrap);
+            if(it!=catalog.levels.end())briefing(s,*it,true,true,run.status);
         } else if(s.page==Page::result) {
             // G:1000f230 registers the six HUD panels; 1000e48d appends
             // gameover via +34 (10009d10), not +38 (10009da0/remove).

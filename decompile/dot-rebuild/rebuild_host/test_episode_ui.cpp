@@ -73,10 +73,11 @@ void persistentSettings(){
     assert(u.optionsCommand(Command::options) && u.optionsVolume(Command::masterVolume,27) &&
            u.optionsVolume(Command::musicVolume,58) && u.optionsCommand(Command::toggleMute) &&
            u.optionsCommand(Command::toggleMusicMute) && u.optionsCommand(Command::toggleTime) &&
-           u.optionsCommand(Command::toggleColoredCursors) && u.optionsCommand(Command::acceptOptions));
+           u.optionsCommand(Command::toggleColoredCursors) && u.optionsCommand(Command::toggleTrickCamera) &&
+           u.optionsCommand(Command::acceptOptions));
     ui::SettingsFile::save(folder,u.settings.committed());
     const auto saved=ui::SettingsFile::load(folder);
-    assert(saved && !saved->timeLimit && !saved->coloredCursors && saved->masterMute && saved->musicMute &&
+    assert(saved && saved->trickCamera && !saved->timeLimit && !saved->coloredCursors && saved->masterMute && saved->musicMute &&
            saved->masterVolume==27 && saved->musicVolume==58);
     ui::State next;
     next.settings.initialize(*saved);
@@ -90,6 +91,18 @@ void persistentSettings(){
     assert(read(original)==originalBytes && !fs::exists(folder/"userdata.rebuild.xml"));
     assert(std::distance(fs::directory_iterator(folder),fs::directory_iterator{})==2);
     const auto validBytes=read(rebuilt);
+    {
+        // Profiles written before the trick camera have no such attribute.
+        auto old=validBytes;
+        const std::string added=" trick_camera=\"1\"";
+        const auto at=old.find(added);
+        assert(at!=std::string::npos);
+        old.erase(at,added.size());
+        write(rebuilt,old);
+        const auto loaded=ui::SettingsFile::load(folder);
+        assert(loaded && !loaded->trickCamera && loaded->masterVolume==81);
+        write(rebuilt,validBytes);
+    }
     auto invalid=validBytes;
     const auto value=invalid.find("master_volume=\"81\"");
     assert(value!=std::string::npos);
@@ -364,7 +377,8 @@ void liveWrongFloor(const std::filesystem::path& data,const std::filesystem::pat
     // Explicit positive recipes are tested separately. The wrong-key
     // branch cannot match arbitrary or unowned items on an authored floor.
     assert(click(bath,"egg")==Result::no_action && click(kitchen,"egg")==Result::no_action);
-    assert(click({1205,507},"soap")==Result::no_action && !s.lookCommandPending());
+    // Owned soap on the mailbox is a real, silent refusal: see world_pointer.
+    assert(click({1205,507},"egg")==Result::no_action && !s.lookCommandPending());
     ui::State u;
     u.open();
     std::vector<std::uint8_t> bgra(ui::width*ui::worldHeight*4,84);
@@ -755,6 +769,35 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
         assert(u.optionsCommand(u.mouse.release(paint().hit(p)).command));
     };
     assert(!u.optionsCommand(Command::acceptOptions));
+    {
+        // GFX 1001c8a0: best tricks as dots and "4/N", best rating beside "%".
+        auto saved=catalog;
+        const auto mail=std::find_if(saved.levels.begin(),saved.levels.end(),[](const auto& l){return l.name=="level_mail";});
+        assert(mail!=saved.levels.end() && mail->reachable>=4 && mail->reachable<=10);
+        u.selected=static_cast<std::size_t>(mail-saved.levels.begin());
+        const auto view=[&]{return screen.render(u,saved,run,{});};
+        const auto total="/"+std::to_string(mail->reachable);
+        const auto fresh=view();
+        assert(has(fresh,"Record:") && has(fresh,"Tricks Played") && has(fresh,"Rating") && has(fresh,"0"+total));
+        for(const auto& l:fresh.labels)assert(l.text.find("Enter: play")==std::string::npos);
+        mail->score=3;mail->quota=71;
+        const auto won=view();
+        assert(has(won,"3"+total) && has(won,"71") && !has(won,"0"+total));
+        for(int i=0;i<10;++i){
+            bool changed=false;
+            for(int y=529;y<537;++y)for(int x=435+9*i;x<443+9*i;++x)for(int c=0;c<3;++c){
+                const auto at=4u*(unsigned(y)*ui::width+unsigned(x))+unsigned(c);
+                changed=changed || fresh.pixels.at(at)!=won.pixels.at(at);
+            }
+            assert(changed==(i<3));
+        }
+        run.status="Could not load scene";
+        const auto failed=view();
+        assert(has(failed,run.status) && !has(failed,"Record:"));
+        run.status.clear();
+        u.selected=0;
+        std::cout<<"UI_RECORD_OK dots, tricks, rating, failure text\n";
+    }
     assert(u.optionsCommand(Command::options) && u.page==Page::options);
     const auto& original=paint();
     const auto originalPixels=original.pixels;
@@ -814,7 +857,7 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
     mountedPixel("gui/volume_norm.tga",35,30,295,252);
     mountedPixel("gui/volume_norm.tga",35,30,295,290);
     mountedPixel("gui/volume_dark.tga",75,30,295,290);
-    for(const auto point:{ui::Point{283,342},ui::Point{322,373},ui::Point{322,419},ui::Point{323,440}}){
+    for(const auto point:{ui::Point{283,342},ui::Point{322,373},ui::Point{323,440}}){
         const auto passive=original.hit(point);
         assert(passive.command==Command::none && !passive.name.empty());
         u.mouse.press(passive);
@@ -854,7 +897,16 @@ void preferences(ui::Screen& screen,const ui::Catalog& catalog,const SceneAssets
     assert(original.hit({546,404}).command==Command::none);
     assert(original.hit({296,405}).command==Command::none);
     assert(original.hit({283,342}).command==Command::none); // no reset
-    assert(original.hit({322,419}).command==Command::none); // no trick camera
+    assert(original.hit({322,419}).command==Command::toggleTrickCamera);
+    assert(!u.settings.preview().trickCamera); // GameOptions default
+    u.mouse.hot={Command::toggleTrickCamera};
+    assert(has(paint(),"When the neighbour walks into a trap, the trick camera will pan to him."));
+    u.mouse.hot={};
+    const auto unticked=paint().pixels;
+    click({322,419},Command::toggleTrickCamera);
+    assert(u.settings.preview().trickCamera && !u.settings.committed().trickCamera && paint().pixels!=unticked);
+    click({322,419},Command::toggleTrickCamera);
+    assert(!u.settings.preview().trickCamera);
     assert(!u.optionsCommand(Command::toggleColoredCursors) && u.settings.preview().coloredCursors);
     u.cursorBanksReady=true; // simulated complete handle installation; PE bank checked separately
     u.mouse.hot={};

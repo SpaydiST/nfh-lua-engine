@@ -125,6 +125,7 @@ std::optional<psn::ComboObservation> PeepStockHost::combo() const {
     return psn::ComboObservation{world_.timers().combo_remaining,defaultCombo_};
 }
 void PeepStockHost::emit(const psn::GlueEvent& event) {
+    preludes_+=event.kind==psn::GlueEventKind::preludeVisitor68;
     if(event.kind==psn::GlueEventKind::extendCombo)extendCombo(event.numeric,event.comboPreviouslyActive);
     if(event.kind==psn::GlueEventKind::eventSfx)postAudio(event.numeric);
     if(event.kind==psn::GlueEventKind::musicCue)postAudio(std::nullopt,event.name);
@@ -141,6 +142,7 @@ void PeepStockHost::extendCombo(std::uint32_t amount,bool alreadyActive){
     timer.combo_flag=alreadyActive?1:0;
 }
 void PeepStockHost::emit(const psn::FartbagEvent& event){
+    preludes_+=event.kind==psn::FartbagEventKind::preludeVisitor68;
     if(event.kind==psn::FartbagEventKind::extendCombo)extendCombo(event.numeric,event.comboPreviouslyActive);
     if(event.kind==psn::FartbagEventKind::eventSfx)postAudio(event.numeric);
     if(event.kind==psn::FartbagEventKind::musicCue)postAudio(std::nullopt,event.name);
@@ -322,6 +324,7 @@ bool PeepStockHost::Antenna::restoreBase(const pat::Target& target,std::int32_t 
     return true;
 }
 void PeepStockHost::Antenna::emit(const pat::Event& e){
+    host_.preludes_+=e.kind==pat::EventKind::preludeVisitor68;
     if(e.kind==pat::EventKind::eventSfx)host_.postAudio(e.number);
     if(e.kind==pat::EventKind::musicCue)host_.postAudio(std::nullopt,e.name);
     if(e.kind!=pat::EventKind::comboTimer || !e.timer)return;
@@ -385,6 +388,7 @@ bool PeepStockHost::Microwave::restoreMicrowave(pmw::Identity id){
     return true;
 }
 void PeepStockHost::Microwave::emit(const pmw::Notice& e){
+    host_.preludes_+=e.kind==pmw::NoticeKind::preludeVisitor68;
     if(e.kind==pmw::NoticeKind::extendCombo)host_.extendCombo(e.numeric,e.comboPreviouslyActive);
     if(e.kind==pmw::NoticeKind::eventSfx)host_.postAudio(e.numeric);
     if(e.kind==pmw::NoticeKind::musicCue)host_.postAudio(std::nullopt,e.name);

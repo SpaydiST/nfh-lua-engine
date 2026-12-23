@@ -1,6 +1,7 @@
 #include "camera_focus.hpp"
 #include <cassert>
 #include <cstdio>
+#include <vector>
 
 #ifdef NDEBUG
 #error Focus policy verification requires assertions
@@ -52,20 +53,20 @@ static void freeCamera() {
     CameraFocusPolicy focus;
     unsigned woody=0,neighbor=0;
     const auto dispatch=[&](Actor actor){if(actor==Actor::woody)++woody;else ++neighbor;};
-    focus.afterLogic(2,{},false,dispatch);
-    focus.afterLogic(101,101,false,dispatch);
-    focus.afterLogic(101,101,false,dispatch);
+    focus.afterLogic(2,{},false,0,dispatch);
+    focus.afterLogic(101,101,false,0,dispatch);
+    focus.afterLogic(101,101,false,0,dispatch);
     assert(woody==1 && !neighbor);
     focus.toggleNeighbor(0x20);
-    focus.afterLogic(101,101,false,dispatch);
+    focus.afterLogic(101,101,false,0,dispatch);
     assert(!neighbor);
-    focus.afterLogic(102,101,false,dispatch);
-    focus.afterLogic(103,101,false,dispatch);
+    focus.afterLogic(102,101,false,0,dispatch);
+    focus.afterLogic(103,101,false,0,dispatch);
     assert(neighbor==2 && woody==1);
     assert(focus.pointer(1,0).consumesPointer);
-    focus.afterLogic(104,101,false,dispatch);
+    focus.afterLogic(104,101,false,0,dispatch);
     assert(neighbor==2 && woody==1);
-    focus.afterLogic(105,101,true,dispatch);
+    focus.afterLogic(105,101,true,0,dispatch);
     assert(focus.priority() && focus.held()==Actor::woody && woody==2);
 }
 
@@ -104,6 +105,29 @@ int main() {
         assert(result.consumesPointer && !result.smooth);
         assert(result.neighborIndicator.has_value()==released);
         assert(!result.neighborIndicator.value_or(false) && bool(free.held())!=released);
+    }
+    {
+        // The host feeds a running count of neighbour reactions.
+        for(const bool on:{false,true}){
+            CameraFocusPolicy p;
+            p.setAutoscroll(on);
+            std::vector<Actor> sent;
+            const auto send=[&](Actor a){sent.push_back(a);};
+            p.afterLogic(1,{},false,0,send);
+            p.afterLogic(2,{},false,1,send);
+            p.afterLogic(2,{},false,1,send); // repaint
+            p.afterLogic(3,{},false,1,send);
+            assert(sent.size()==(on?1u:0u) && (!on || sent[0]==Actor::neighbor));
+            p.afterLogic(4,{},false,2,send);
+            assert(sent.size()==(on?2u:0u));
+        }
+        CameraFocusPolicy late;
+        std::vector<Actor> sent;
+        const auto send=[&](Actor a){sent.push_back(a);};
+        late.afterLogic(1,{},false,1,send);
+        late.setAutoscroll(true); // enabling it does not replay an old reaction
+        late.afterLogic(2,{},false,1,send);
+        assert(sent.empty());
     }
     // Real Peep initial poses, but synthetic event sequencing. The previous
     // actor's room continues to own world-click coordinates.

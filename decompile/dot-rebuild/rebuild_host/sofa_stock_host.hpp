@@ -62,6 +62,7 @@ public:
     shs::Retirable reaction(const shs::ReactionRequest&,Job retainedNativeChild)override;
     bool setMotion(Id actor,std::uint32_t mode)override;
     bool preReaction(Id actor)override;
+    std::uint32_t reactionPreludes()const noexcept{return preludeCount_;}
     bool resultDirty(Id actor)override;
     bool restore(std::string_view variant,const shs::LiveObject& exactVariant,
                  std::string_view base,const shs::LiveObject& exactBase,std::uint32_t layer)override;

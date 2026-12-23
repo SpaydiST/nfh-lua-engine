@@ -107,7 +107,7 @@ struct CameraProbe {
                 focus=PointI{record.point->x,record.point->y};
         assert(camera.bindScene(view,layout,*room));
         if(tick) {
-            policy.afterLogic(run.sceneFrame(),run.introFocusFrame(),false,[&](FocusActor actor) {
+            policy.afterLogic(run.sceneFrame(),run.introFocusFrame(),false,run.reactionPreludes(),[&](FocusActor actor) {
                 ++received;
                 assert(focusFromRecords(camera,actor,layout,run.drawRecords()));
             });

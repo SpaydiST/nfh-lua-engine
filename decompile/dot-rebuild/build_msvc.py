@@ -5,13 +5,15 @@
   python build_msvc.py --out DIR --data BUILD/data --tests all
   python build_msvc.py --out DIR --data BUILD/data --tests mail sofa --no-host
 
-Objects are kept in DIR and reused while neither the source nor any header changed.
+Objects are kept in DIR and reused while neither the source nor a header it includes changed.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import os
+import re
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -53,9 +55,16 @@ def main():
     (out / "obj").mkdir(parents=True, exist_ok=True)
     env = environment()
     cl = next(str(Path(p) / "cl.exe") for p in env.get("PATH", env.get("Path", "")).split(";") if (Path(p) / "cl.exe").is_file())
-    headers = hashlib.sha256()
-    for file in sorted([*ROOT.rglob("*.hpp"), *ROOT.rglob("*.h"), *ROOT.rglob("*.inc")]):
-        headers.update(file.read_bytes())
+    def includes(file, seen):
+        """Every project header reached through #include "...", read once."""
+        for name in re.findall(rb'^\s*#\s*include\s*"([^"]+)"', file.read_bytes(), re.M):
+            header = (file.parent / os.fsdecode(name)).resolve()
+            if header not in seen and header.is_file():
+                seen.add(header)
+                includes(header, seen)
+        return seen
+
+    shim = b"".join(p.read_bytes() for p in sorted((ROOT / "msvc_shim").iterdir()))
     flags = ["/nologo", "/c", "/std:c++17", "/EHsc", "/O2", "/MT", "/W3", "/utf-8", "/permissive-", "/Zc:__cplusplus",
              "/D_WIN32_WINNT=0x0601", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS", f"/I{ROOT / 'msvc_shim'}"]
 
@@ -66,7 +75,7 @@ def main():
         if path.as_posix() == CASES["mail"]: extra = ["/DNFH_MAIL_RELEASE_MEDIA"]
         if full.name == "HostWin32.cpp": extra = ["/DUNICODE", "/D_UNICODE"]
         local = [f for f in flags if full.suffix != ".c" or not f.startswith(("/std", "/Zc", "/permissive"))]
-        key = hashlib.sha256(full.read_bytes() + headers.digest() + repr((local, extra)).encode()).hexdigest()
+        key = hashlib.sha256(full.read_bytes() + shim + b"".join(h.read_bytes() for h in sorted(includes(full, set()))) + repr((local, extra)).encode()).hexdigest()
         obj = out / "obj" / (full.parent.name + "__" + full.stem + ".obj")
         stamp = obj.with_suffix(".key")
         if obj.is_file() and stamp.is_file() and stamp.read_text() == key:
@@ -112,7 +121,8 @@ def main():
         exe = out / f"test_{name}.exe"
         link(exe, [built[p] for p in [*shared, *miniz, Path(CASES[name])]], "/SUBSYSTEM:CONSOLE")
         work = out / f"run_{name}"
-        work.mkdir(exist_ok=True)
+        shutil.rmtree(work, ignore_errors=True)  # tests insist on a fresh profile directory
+        work.mkdir()
         params = [str(exe), str(data)]
         if name == "house":
             house_variants(work)

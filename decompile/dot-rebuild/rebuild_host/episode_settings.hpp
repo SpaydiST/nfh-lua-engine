@@ -13,6 +13,7 @@ struct Preferences {
     bool musicMute=false;
     int masterVolume=96;
     int musicVolume=64;
+    bool trickCamera=false; // XML and GameOptions +4: autoscroll
 };
 
 class Settings {
@@ -56,6 +57,11 @@ public:
     bool toggleColoredCursors() noexcept {
         if(!draft_)return false;
         draft_->coloredCursors=!draft_->coloredCursors;
+        return true;
+    }
+    bool toggleTrickCamera() noexcept {
+        if(!draft_)return false;
+        draft_->trickCamera=!draft_->trickCamera;
         return true;
     }
     bool apply() noexcept {

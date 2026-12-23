@@ -24,8 +24,10 @@ class SettingsFile {
     }
     static Preferences decode(std::string_view xml) {
         const auto rows=nfh84::assets::parseAttributeXml(xml);
+        // Files written before the trick camera existed have six values.
+        const bool camera=!rows.empty() && rows[0].attrs.count("trick_camera")!=0;
         if(rows.size()!=1 || rows[0].tag!="rebuilt_options_v1" || !rows[0].children.empty() ||
-           rows[0].attrs.size()!=6)throw std::runtime_error("Invalid rebuilt settings");
+           rows[0].attrs.size()!=(camera?7u:6u))throw std::runtime_error("Invalid rebuilt settings");
         const auto value=[&](const char* key,int maximum){
             const auto v=rows[0].attrs.find(key);
             if(v==rows[0].attrs.end())throw std::runtime_error("Missing rebuilt setting");
@@ -38,7 +40,8 @@ class SettingsFile {
         };
         return {value("time_limit",1)!=0,value("colored_cursors",1)!=0,
                 value("master_mute",1)!=0,value("music_mute",1)!=0,
-                value("master_volume",100),value("music_volume",100)};
+                value("master_volume",100),value("music_volume",100),
+                camera && value("trick_camera",1)!=0};
     }
 public:
     static constexpr auto filename="gameoptions.rebuild.xml";
@@ -64,7 +67,7 @@ public:
         const auto xml=std::string("<rebuilt_options_v1")+attr("time_limit",p.timeLimit)+
             attr("colored_cursors",p.coloredCursors)+attr("master_mute",p.masterMute)+
             attr("music_mute",p.musicMute)+attr("master_volume",p.masterVolume)+
-            attr("music_volume",p.musicVolume)+"/>\n";
+            attr("music_volume",p.musicVolume)+attr("trick_camera",p.trickCamera)+"/>\n";
         (void)decode(xml);
         static std::atomic<unsigned> counter{0};
         const auto nonce=std::chrono::steady_clock::now().time_since_epoch().count();
