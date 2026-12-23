@@ -20,6 +20,18 @@ SceneBindings::SceneBindings(const bnd::Archive& archive,const std::string& stag
         if(auto bytes=optional(archive,scope+"/anims.xml"))
             animations_.push_back(nfh84::assets::parseAnimsXml(*bytes));
     }
+    // Piano's objects.xml only adds an action to the generic Woody. The game
+    // keeps one table per actor, so he stays one full definition here too.
+    if(definitions_.size()==2){
+        auto& common=definitions_[0].objects;
+        auto& level=definitions_[1].objects;
+        const auto base=common.find("woody"),extra=level.find("woody");
+        if(base!=common.end() && extra!=level.end() && base->second.gfxKey==extra->second.gfxKey && extra->second.speeds.empty()){
+            auto& all=base->second.actions;
+            all.insert(all.end(),extra->second.actions.begin(),extra->second.actions.end());
+            level.erase(extra);
+        }
+    }
 }
 std::optional<std::string> SceneBindings::inventoryImage(std::string_view key,nfh84::assets::State state) const {
     std::optional<std::string> path;

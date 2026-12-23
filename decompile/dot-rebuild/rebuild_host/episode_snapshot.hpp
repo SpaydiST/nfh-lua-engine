@@ -35,6 +35,7 @@ inline Snapshot snapshot(State& state,const RunSession& session,const std::strin
     if(const auto n=session.stockNeighbor())score(*n);
     else if(const auto n=session.mailNeighbor())score(*n);
     else if(const auto n=session.sofaNeighbor())score(*n);
+    else if(const auto* route=session.routeStage())score(route->observation());
     return out;
 }
 } // namespace nfh::rebuild::ui

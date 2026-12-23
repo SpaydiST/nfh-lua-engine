@@ -101,7 +101,7 @@ struct WorldPointer {
     static bool audible(const RunSession& s,const Hit& hit,std::string_view item){
         if(!item.empty())return !refused(s,hit,item) && (hit.status==Status::object || floorSoap(s,hit,item));
         if(hit.status!=Status::object)return false;
-        if(s.hideBinding_ && s.hideBinding_->approach().object==hit.object)return true;
+        if(s.isHideout(hit.object))return true;
         const auto* def=s.bindings_?s.bindings_->exactObject(hit.object):nullptr;
         return def && std::find(def->flags.begin(),def->flags.end(),"container")!=def->flags.end();
     }
@@ -205,7 +205,7 @@ struct WorldPointer {
                 return {Result::action,{}};
             }
         }else if(floorSoap(s,hit,item)){
-            if(s.queueFloorSoap({hit.hotspot.x,hit.hotspot.y},pace))return {Result::action,{}};
+            if(s.queueFloorSoap(item,{hit.hotspot.x,hit.hotspot.y},pace))return {Result::action,{}};
         }else if(refused(s,hit,item)){
             if(s.queueFloorRefusal(item,pace,false))return {Result::action,{}};
         }else if(hit.status==Status::floor && item.empty()){
@@ -323,7 +323,7 @@ struct WorldPointer {
         // take/surprise). The walk *to* the container is still replaceable.
         // Only project the regular stock GoToPos / UseObject paths here.
         const bool protectedBox=(s.arkJob_ && s.arkJob_->phase!=RunSession::ArkJobState::Phase::approach) ||
-            (s.classicBox_ && s.classicBox_->child) ||
+            (s.classicBox_ && s.classicBox_->child) || (s.routeBox_ && s.routeBox_->stage) ||
             // 43fd00's placement Use has the same {0,2} traits.
             (s.combineJob_ && s.combineJob_->started) || (s.classicInstall_ && s.classicInstall_->started);
         if(protectedBox && !s.isPieDiagnostic()){

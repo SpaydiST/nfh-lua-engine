@@ -1,4 +1,5 @@
 #include "actor_lab.hpp"
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -58,7 +59,12 @@ ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
     std::optional<b84::motion::BoundActorSpeeds> selected;
     unsigned definitions=0;
     for(const auto& scope:scopes) {
-        if(!scope.object(id))continue;
+        const auto* def=scope.object(id);
+        // A level file may only add actions to the generic actor (Piano).
+        if(!def || (def->speeds.empty() && std::any_of(scopes.begin(),scopes.end(),[&](const auto& other){
+            const auto* full=other.object(id);
+            return full && !full->speeds.empty();
+        })))continue;
         if(++definitions>1){status_=ActorBindStatus::ambiguous_definition;return;}
         selected=b84::motion::bindActorSpeeds(scope,id);
     }

@@ -9,6 +9,7 @@
 #include "peep_stock_host.hpp"
 #include "mail_stock_host.hpp"
 #include "sofa_stock_host.hpp"
+#include "route_stock_host.hpp"
 #include "pie_kitchen_prelude.hpp"
 #include "../rebuild_start/live_action_duration.hpp"
 #include "../rebuild_start/peep_startup.hpp"
@@ -85,6 +86,8 @@ public:
     std::optional<PieKitchenPrelude::Observation> pieNeighbor() const {
         return pieStock_?std::optional{pieStock_->observation()}:std::nullopt;
     }
+    // Anything Woody was ordered to do, including the walk to it.
+    bool orderPending() const noexcept { return commandPending(); }
     bool inspectRoom(const std::string& name) { return !commandPending() && host_.inspectRoom(name); }
     bool clickWalk(b84::routing::Point,FloorPace pace=FloorPace::walk);
     bool edgeWalk(bool right);
@@ -125,8 +128,12 @@ public:
                std::string_view{look_->contact.object}:std::string_view{};
     }
     bool hideCommandPending() const noexcept {return hideJob_.has_value();}
-    bool arkCommandPending() const noexcept { return arkJob_.has_value()||classicBox_.has_value(); }
+    bool arkCommandPending() const noexcept { return arkJob_ || classicBox_ || routeBox_; }
     int heldItem(std::string_view key) const noexcept;
+    // Stages whose neighbor follows neighbor_path.json.
+    const RouteStockHost* routeStage() const noexcept {return routeStock_.get();}
+    bool useRouteContainer(std::string_view target);
+    bool isHideout(std::string_view name) const noexcept;
     const door_timing::Name& arkPose() const noexcept { return arkPose_; }
     bool combineNamed(std::string_view target,std::string_view item);
     bool useNamedAntenna();
@@ -146,6 +153,7 @@ public:
     }
     std::string neighborTopic() const {
         if(stock_)return std::string(stock_->neighborTopic());
+        if(routeStock_)return std::string(routeStock_->neighborTopic());
         if(mailStock_)return std::string(mailStock_->neighborTopic());
         if(sofaStock_)return std::string(sofaStock_->observation().topic);
         return {}; // The diagnostic Pie script does not use this HUD.
@@ -194,7 +202,7 @@ public:
     std::optional<std::uint32_t> introFocusFrame() const noexcept { return introFocusFrame_; }
     // How many neighbour reactions have begun in this scene (0x47b350).
     std::uint32_t reactionPreludes() const noexcept {
-        return stock_?stock_->reactionPreludes():mailStock_?mailStock_->reactionPreludes():
+        return routeStock_?routeStock_->reactionPreludes():stock_?stock_->reactionPreludes():mailStock_?mailStock_->reactionPreludes():
                sofaStock_?sofaStock_->reactionPreludes():0u;
     }
     std::optional<b84::rebuild::startup::ClassicIntroSnapshot> classicWoody() const {
@@ -288,7 +296,12 @@ private:
     bool queueRefusal(std::string_view target,std::uint64_t incarnation,std::string_view item,FloorPace);
     bool queueFloorRefusal(std::string_view item,FloorPace pace,bool arrived);
     bool canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point) const noexcept;
-    bool queueFloorSoap(b84::routing::Point,FloorPace);
+    bool queueFloorSoap(std::string_view item,b84::routing::Point,FloorPace);
+    // The recipe that fits now, else one whose moment has passed.
+    const RouteStockHost::Recipe* routeRecipe(std::string_view target,std::string_view item,bool floor) const;
+    bool combineRoute(std::string_view target,std::string_view item);
+    RouteStockHost::Woody woodyPlace() const;
+    bool stageOwned() const noexcept {return stock_ || mailStock_ || sofaStock_ || routeStock_;}
     void continuePointerRoute();
     bool replacePointerWalk(const std::function<bool()>& submit);
     struct OpenProbe {};
@@ -297,7 +310,7 @@ private:
     RunSession(const RunSession& live,OpenProbe)
         : host_(live.host_),enforceTerminal_(live.enforceTerminal_),
           rebuiltProfileDirectory_(live.rebuiltProfileDirectory_) {}
-    std::array<bool,3> verifiedStageBindings_{};
+    std::set<std::string> verifiedStages_;
     OpenStage openStageImpl(const std::string& id,std::optional<ClassicSceneRegistry> pieRecords,
                             std::shared_ptr<PieKitchenPrelude> pieStock={},
                             std::optional<b84::rebuild::UserData> peepProfile={},bool timeLimitEnabled=true,
@@ -367,6 +380,12 @@ private:
     std::map<std::string,ClassicContainerEntry,std::less<>> classicBoxes_;
     std::optional<ClassicBoxState> classicBox_;
     std::shared_ptr<nfh84::classic_container::Ledger> classicLedger_;
+    struct RouteBoxState {
+        b84::motion::AuthoredApproach contact;
+        std::array<door_timing::Name,3> poses;
+        int stage=0; // 0 walking, 1 opened, 2 taking or surprised
+    };
+    std::optional<RouteBoxState> routeBox_;
     std::optional<ArkLedger> ledger_;
     std::optional<b84::rebuild::startup::PeepLiveActionTimings> liveTimings_;
     door_timing::Name arkPose_;
@@ -389,23 +408,27 @@ private:
     // a container (43f73b) and an unoccupied hideout (43f8bf). Interrupting such
     // an owner posts sfx/illegal.wav (473082); any other order goes silently.
     bool audibleOrder() const noexcept {
-        return arkJob_ || classicBox_ || (hideJob_ && hideJob_->entering) || (combineJob_ && combineJob_->action) ||
+        return arkJob_ || classicBox_ || routeBox_ || (hideJob_ && hideJob_->entering) || (combineJob_ && combineJob_->action) ||
             (classicInstall_ && classicInstall_->withItem) || (pointerRoute_ && pointerRoute_->audible);
     }
     struct HideJobState {bool entering, started=false; std::array<door_timing::Name,3> poses;};
-    std::optional<b84::motion::BoundWoodyHideout> hideBinding_;
+    struct Hideout {b84::motion::BoundWoodyHideout binding; b84::motion::HideObjectLive object;};
+    std::vector<Hideout> hideouts_;
+    bool selectHideout(std::string_view name);
+    std::optional<b84::motion::BoundWoodyHideout> hideBinding_; // the one Woody uses or used last
     b84::motion::WoodyHideState hideState_;
     std::optional<b84::motion::HideObjectLive> hideObject_;
     std::optional<b84::motion::HideActorLive> hideActor_;
     std::optional<HideJobState> hideJob_;
     std::optional<InstalledBinoculars> installed_;
-    bool commandPending() const noexcept { return look_ || door_ || arkJob_ || classicBox_ || combineJob_ || classicInstall_ ||
+    bool commandPending() const noexcept { return look_ || door_ || arkJob_ || classicBox_ || routeBox_ || combineJob_ || classicInstall_ ||
         hideJob_ || hidePhase()!=b84::motion::HidePhase::free || terminalReport(); }
     // World queue must be destroyed before its callbacks, ledger and leases.
     std::optional<b84::rebuild::ShowcaseCampaign> classicCampaign_;
     std::unique_ptr<PeepStockHost> stock_;
     std::unique_ptr<MailStockHost> mailStock_;
     std::unique_ptr<SofaStockHost> sofaStock_;
+    std::unique_ptr<RouteStockHost> routeStock_;
     std::optional<b84::rebuild::startup::ClassicWoodyIntro> classicIntro_;
     std::array<door_timing::Name,3> classicPoses_;
     // World+8c. 435810 has three callers in game.exe: event sounds, the
@@ -414,6 +437,8 @@ private:
     // The fallback job 444db0 appends to Woody's empty queue. It lives in its
     // own queue: an empty walker_ queue still means "ready for a command".
     b84::rebuild::timing::ActorJobQueue idleJobs_;
+    mutable std::optional<std::pair<std::uint64_t,nfh84::assets::ObjectIndex>> doorDefs_; // of this scene
+    bool startleWoody(const b84::rebuild::timing::Name& pose);
     std::optional<b84::rebuild::startup::WoodyDurations> idleTimes_;
     void bindIdle();
     void updateIdle();

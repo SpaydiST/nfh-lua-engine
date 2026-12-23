@@ -33,12 +33,15 @@ public:
         : pose_(pose),doorPoses_(doorPoses),names_{jt::Name{u"woody"},std::move(depart),std::move(arrive)},stock_(stock),
           woody_(std::move(woody)), animation_(std::move(animation)), mailStock_(mailStock),sofaStock_(sofaStock),classicCampaign_(classicCampaign),pie_(pie),pieStock_(pieStock),layout_(layout) {}
 
+    RouteStockHost* route=nullptr; // every stage without a host of its own
     jt::Name name(wt::EntityId id) const override {
+        if(id>names_.size() && route)return route->name(id);
         return id>=1 && id<=names_.size()?names_[id-1]:stock_?stock_->name(id):mailStock_?mailStock_->name(id):
                sofaStock_?sofaStock_->name(id):pie_ && pie_->get(id)?actorName(pie_->get(id)->name):std::nullopt;
     }
     jt::Name animation(wt::EntityId id) const override {
         if(doorPoses_&&id>=1&&id<=doorPoses_->size())return (*doorPoses_)[id-1];
+        if(id>names_.size() && route)return route->animation(id);
         if(id>names_.size() && stock_)return stock_->animation(id);
         if(id>names_.size() && mailStock_)return mailStock_->animation(id);
         if(id>names_.size() && sofaStock_)return sofaStock_->animation(id);
@@ -49,6 +52,7 @@ public:
     void set_animation(wt::EntityId id,const jt::Name& next) override {
         if(doorPoses_&&id>=1&&id<=doorPoses_->size())(*doorPoses_)[id-1]=next;
         else if(pose_&&id==debugActorId)*pose_=next;
+        else if(id>names_.size()&&route)route->setAnimation(id,next);
         else if(id>names_.size()&&stock_)stock_->setAnimation(id,next);
         else if(id>names_.size()&&mailStock_)mailStock_->setAnimation(id,next);
         else if(id>names_.size()&&sofaStock_)sofaStock_->setAnimation(id,next);
@@ -68,14 +72,15 @@ public:
     std::int32_t evaluate_terminal_mode(wt::WorldTick& world,std::int32_t previous) override {
         const auto woody=woody_?woody_():std::nullopt;
         if(stock_)return stock_->evaluateTerminal(previous,woody);
-        if(!classicCampaign_ || (!mailStock_ && !sofaStock_))return previous;
+        if(!classicCampaign_ || (!mailStock_ && !sofaStock_ && !route))return previous;
         std::optional<b84::rebuild::StageTerminalPresence> pair;
-        const auto actor=mailStock_?mailStock_->observation().actor:sofaStock_->observation().actor;
+        const auto actor=route?route->observation().actor:
+                         mailStock_?mailStock_->observation().actor:sofaStock_->observation().actor;
         if(woody && (actor.room || actor.phase==b84::motion::StockNeighborPhase::roomless)){
-            // The pinned stock interactions here have no hide flag; this
-            // stock runtime has no source of a PauseActor operation.
+            // Mail's and Sofa's interactions have no hide flag (Pig's bed
+            // has); this stock runtime has no source of a PauseActor operation.
             const b84::rebuild::StageTerminalActor next{
-                actor.room?std::optional<std::string_view>{*actor.room}:std::nullopt,0};
+                actor.room?std::optional<std::string_view>{*actor.room}:std::nullopt,route?route->actorFlags():0u};
             pair=b84::rebuild::StageTerminalPresence{*woody,next,false};
         }
         return classicCampaign_->evaluate(world,previous,pair);
@@ -85,6 +90,7 @@ public:
         else if(classicCampaign_)classicCampaign_->onModeChanged(world,mode);
     }
     std::optional<b84::rebuild::GateObject> find_object(const jt::Name& name) const override {
+        if(route)return route->scriptObject(name);
         if(mailStock_)return mailStock_->scriptObject(name);
         return sofaStock_?sofaStock_->scriptObject(name):std::nullopt;
     }
@@ -100,12 +106,13 @@ public:
     }
     std::int32_t hotspot_x(const b84::rebuild::GateObject& target,const jt::Name& actor) const override {
         // Mail and Sofa pre-resolve the live neighbor hotspot for nearobj.
-        return (mailStock_ || sofaStock_) && actor==u"neighbor" ? target.x : 0;
+        return (mailStock_ || sofaStock_ || route) && actor==u"neighbor" ? target.x : 0;
     }
     jt::Point progress_anchor(wt::EntityId) const override { return {}; }
     void emit_progress(const jt::ProgressUpdate&) override {}
     bool route_behavior(wt::WorldTick&,wt::EntityId id,const jt::Name& message,
                         const jt::Name& target,std::uint32_t flags) override {
+        if(route)return route->routeBehavior(id,message,target,flags);
         if(mailStock_)return mailStock_->routeBehavior(id,message,target,flags);
         return sofaStock_ && sofaStock_->routeBehavior(id,message,target,flags);
     }
@@ -178,7 +185,7 @@ void RunSession::captureAnimation(const jt::AnimationActivation& packet){
     if(std::any_of(id.begin(),id.end(),[](char16_t ch){return ch>=128;}))return;
     const auto narrow=std::string(id.begin(),id.end());
     const auto* pieRecord=pieRecords_?pieRecords_->find(narrow):nullptr;
-    const auto version=stock_?stock_->generation(narrow):mailStock_?mailStock_->generation(narrow):
+    const auto version=routeStock_?routeStock_->generation(narrow):stock_?stock_->generation(narrow):mailStock_?mailStock_->generation(narrow):
                        sofaStock_?sofaStock_->generation(narrow):pieRecord?pieRecord->incarnation:0;
     // 474af0 sends one shared logical offset for the pair. Mark only the
     // reciprocal departure's enter packet; the renderer will check its
@@ -193,8 +200,8 @@ void RunSession::captureAudio(std::optional<std::uint32_t> event,std::string_vie
 }
 std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
     // Only the live stage owner may emit records, including inactive variants.
-    if(!stock_ && !mailStock_ && !sofaStock_ && !pieRecords_)return {};
-    auto out=stock_?stock_->drawRecords():mailStock_?mailStock_->drawRecords():
+    if(!stageOwned() && !pieRecords_)return {};
+    auto out=routeStock_?routeStock_->drawRecords():stock_?stock_->drawRecords():mailStock_?mailStock_->drawRecords():
              sofaStock_?sofaStock_->drawRecords():pieRecords_->snapshot();
     for(auto& record:out){
         if(pieStock_ && record.id==pieStock_->actorId()){
@@ -219,7 +226,8 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
                 classicBox_->poses[1]:box->second.pose;
         if(record.active && classicInstall_ && classicInstall_->started && record.name==classicInstall_->contact.object &&
            classicInstall_->poses[1])record.animation=classicInstall_->poses[1];
-        if(hideJob_ && hideJob_->started && record.name=="anc/wardrobe")record.animation=hideJob_->poses[1];
+        if(routeBox_ && routeBox_->stage && record.name==routeBox_->contact.object)record.animation=routeBox_->poses[1];
+        if(hideJob_ && hideJob_->started && record.name==hideBinding_->approach().object)record.animation=hideJob_->poses[1];
     }
     PeepSceneRecords::Record woody{debugActorId,"woody",std::nullopt,std::nullopt,std::nullopt,true,0,4};
     if(inDoorPair()){
@@ -241,6 +249,7 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
         woody.animation=actorName(actor_->actor()->animation);
         if(arkJob_ && arkJob_->poses[0])woody.animation=arkJob_->poses[0];
         if(classicBox_ && classicBox_->poses[0])woody.animation=classicBox_->poses[0];
+        if(routeBox_ && routeBox_->poses[0])woody.animation=routeBox_->poses[0];
         if(combineJob_ && combineJob_->started && combineJob_->poses[0])woody.animation=combineJob_->poses[0];
         if(classicInstall_ && classicInstall_->started && classicInstall_->poses[0])woody.animation=classicInstall_->poses[0];
         if(hideJob_ && hideJob_->started && hideJob_->poses[0])woody.animation=hideJob_->poses[0];
@@ -250,10 +259,8 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
     return out;
 }
 OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,IntroGate gate) {
-    static constexpr std::array<std::string_view,3> stages{"level_peep","level_mail","level_sofa"};
-    const auto stage=std::find(stages.begin(),stages.end(),id);
-    if(!enforceTerminal_ || stage==stages.end())return openStageImpl(id,{},{},{},timeLimitEnabled);
-    auto& verified=verifiedStageBindings_[static_cast<std::size_t>(stage-stages.begin())];
+    if(!enforceTerminal_ || id.rfind("level_",0)!=0)return openStageImpl(id,{},{},{},timeLimitEnabled);
+    const bool verified=verifiedStages_.count(id)!=0;
     // Freeze the Peep profile before either binding: a file change between
     // probe and live setup must not invalidate an already accepted switch.
     std::optional<b84::rebuild::UserData> peepProfile;
@@ -285,7 +292,7 @@ OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,Intr
         }
     }
     const auto result=openStageImpl(id,{},{},std::move(peepProfile),timeLimitEnabled,gate);
-    if(result==OpenStage::opened)verified=true;
+    if(result==OpenStage::opened)verifiedStages_.insert(id);
     return result;
 }
 // E:43b238 posts the jingle and show event on the first frame; the frame
@@ -332,10 +339,12 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                                     std::shared_ptr<PieKitchenPrelude> pieStock,
                                     std::optional<b84::rebuild::UserData> peepProfile,bool timeLimitEnabled,IntroGate gate) {
     std::optional<b84::rebuild::ShowcaseCampaign> nextClassic;
-    if(enforceTerminal_ && (id=="level_mail" || id=="level_sofa")){
+    if(enforceTerminal_ && !pieRecords && id.rfind("level_",0)==0 && id!="level_peep"){
         try {
             nextClassic.emplace(b84::rebuild::ShowcaseCampaign::fromArchive(host_.levelData(),rebuiltProfileDirectory_));
-            if(nextClassic->availability(id)!=b84::rebuild::ShowcaseStageAccess::available)return OpenStage::locked;
+            const auto access=nextClassic->availability(id);
+            if(access==b84::rebuild::ShowcaseStageAccess::unknown_catalog_key)return OpenStage::not_in_catalog;
+            if(access!=b84::rebuild::ShowcaseStageAccess::available)return OpenStage::locked;
         } catch(const std::exception&) {return OpenStage::invalid_resources;}
     }
     const auto result=pieRecords?host_.openResources(id):host_.openStage(id);
@@ -348,7 +357,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     pendingIntro_=gate==IntroGate::waitForPresentation;
     interactionSneak_=false;
     introPacer_.reset();
-    walkWorld_=wt::WorldTick{};walker_.reset();pieStock_.reset();pieRecords_=std::move(pieRecords);stock_.reset();mailStock_.reset();sofaStock_.reset();classicIntro_.reset();classicPoses_={};lastWalk_.reset();
+    walkWorld_=wt::WorldTick{};walker_.reset();pieStock_.reset();pieRecords_=std::move(pieRecords);stock_.reset();mailStock_.reset();sofaStock_.reset();routeStock_.reset();classicIntro_.reset();classicPoses_={};lastWalk_.reset();
     caught_.reset();
     idleJobs_={};
     bindIdle();
@@ -362,6 +371,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     actor_.reset();bindings_.reset();trace_.clear();activations_.clear();audioRequests_.clear();updates_=0;pacer_.reset();peep_.reset();ark_.reset();door_.reset();
     arkJob_.reset();ledger_.reset();liveTimings_.reset();arkPose_.reset();
     classicBox_.reset();classicBoxes_.clear();classicLedger_.reset();pieInstalls_.clear();
+    routeBox_.reset();hideouts_.clear();
     hideJob_.reset();hideActor_.reset();hideBinding_.reset();hideObject_.reset();hideState_={};
     combineJob_.reset();classicInstall_.reset();installed_.reset();
     combinations_.clear();declineUse_.reset();declineTextUse_.reset();
@@ -479,6 +489,20 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 return ledger->stock(cc::Source::paperBracket,cc::Item::toiletpaper);
             });
         }
+        if(id!="level_mail" && id!="level_sofa" && id!="level_peep" && !pieRecords_){
+            std::string why;
+            routeStock_=RouteStockHost::bind(host_,*liveDoors_,walkWorld_,audio,visuals,score,why);
+            if(!routeStock_)host_.last_error_=id+": "+why;
+            else {
+                routeStock_->setWoodyReader([this]{return woodyPlace();});
+                routeStock_->setStartle([this](const char16_t* pose){return startleWoody(pose);});
+                for(auto& actor:routeStock_->schedule())walkWorld_.append_actor(std::move(actor));
+                const auto& intro=classicIntro_->transition();
+                for(const auto& record:routeStock_->drawRecords())if(record.room && record.animation &&
+                    record.name!=intro.departure.name && record.name!=intro.arrival.name)
+                    captureAnimation({actorName(record.name),record.animation,0});
+            }
+        }
         if(mailStock_ || sofaStock_){
             // Authored classic order: the first actor already installed by
             // armClassicIntro is Woody, unlike the Peep placement order.
@@ -488,10 +512,20 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 captureAnimation({actorName(record.name),record.animation,0});
         }
     }
-    if(classicCampaign_ && !mailStock_ && !sofaStock_)return OpenStage::invalid_resources;
+    if(classicCampaign_ && !mailStock_ && !sofaStock_ && !routeStock_)return OpenStage::invalid_resources;
     loadRefusals();
     append(TraceKind::stage_open,live?std::optional{live->location.position}:std::nullopt);
     return result;
+}
+// The room and floor point other actors see; none inside a door.
+RouteStockHost::Woody RunSession::woodyPlace() const {
+    if(inDoorPair())return {};
+    if(startup_pending_ && classicIntro_){
+        const auto at=classicIntro_->snapshot();
+        return {at.room,at.position};
+    }
+    if(actor_ && actor_->actor())return {std::string(actor_->room()),actor_->actor()->location.position};
+    return {};
 }
 bool RunSession::armVerifiedIntro() {
     namespace boot=b84::rebuild::startup;
@@ -578,22 +612,33 @@ void RunSession::loadClassicHideout(){
         const auto ga=nfh84::assets::parseAnimsXml(bytesText(arc.read("generic/anims.xml")));
         const auto la=nfh84::assets::parseAnimsXml(bytesText(arc.read(id+"/anims.xml")));
         auto layout=host_.active()->layout;
-        const nfh84::config::Placement* selected=nullptr;
-        for(auto& room:layout.rooms)for(auto& p:room.placements)if(p.name=="anc/wardrobe") {
-            if(selected)return;
-            const auto pose=nfh84::config::initializeRoomPlacement(p);
-            if(!pose.visible)return;
-            p.position=pose.position;
-            selected=&p;
+        for(auto& room:layout.rooms)for(auto& p:room.placements)
+            if(!p.position)p.position=nfh84::config::initializeRoomPlacement(p).position;
+        for(const auto& room:layout.rooms)for(const auto& p:room.placements){
+            const auto* def=local.object(p.name);
+            if(!def)def=generic.object(p.name);
+            if(!def || def->flags!=std::vector<std::string>{"hideout"} ||
+               !nfh84::config::initializeRoomPlacement(p).visible)continue;
+            auto bound=b84::motion::BoundWoodyHideout::bind(layout,generic,local,ga,la,p.name);
+            if(!bound.hideout || bound.hideout->approach().contact!=bound.hideout->exit())continue;
+            const auto& info=bound.hideout->approach();
+            b84::motion::HideObjectLive live{debugDepartureId,sceneSerial_,info.object,info.room,info.anchor,
+                                             0x20u | b84::motion::object_hideout_bit};
+            hideouts_.push_back({std::move(*bound.hideout),std::move(live)});
         }
-        if(!selected)return;
-        auto bound=b84::motion::BoundWoodyHideout::bind(layout,generic,local,ga,la,"anc/wardrobe");
-        if(!bound.hideout || bound.hideout->approach().contact!=bound.hideout->exit())return;
-        const auto& info=bound.hideout->approach();
-        hideObject_=b84::motion::HideObjectLive{debugDepartureId,sceneSerial_,info.object,info.room,info.anchor,
-                                               0x20u | b84::motion::object_hideout_bit};
-        hideBinding_=std::move(bound.hideout);
+        const auto first=std::find_if(hideouts_.begin(),hideouts_.end(),[](const auto& x){return x.object.name=="anc/wardrobe";});
+        if(!hideouts_.empty())selectHideout(first!=hideouts_.end()?first->object.name:hideouts_.front().object.name);
     } catch(const std::exception&) {}
+}
+bool RunSession::selectHideout(std::string_view name){
+    for(const auto& x:hideouts_)if(x.object.name==name){
+        hideBinding_=x.binding;hideObject_=x.object;
+        return true;
+    }
+    return false;
+}
+bool RunSession::isHideout(std::string_view name) const noexcept {
+    return std::any_of(hideouts_.begin(),hideouts_.end(),[&](const auto& x){return x.object.name==name;});
 }
 bool RunSession::useNamedHideout(){
     using Phase=b84::motion::HidePhase;
@@ -621,6 +666,7 @@ bool RunSession::useNamedHideout(){
         }
         const bool finished=current.entering?hideState_.enterUseFinished(*hideActor_,*hideObject_):hideState_.leaveUseFinished(*hideActor_);
         if(!finished)return jt::Step::running;
+        if(routeStock_)routeStock_->setPose(hideObject_->name,current.poses[1]);
         if(const auto& pose=current.poses[0];pose)actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
         if(!current.entering)hideActor_.reset();
         return jt::Step::complete;
@@ -749,11 +795,11 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
        startupPending() || episodeIntroPending() || terminalReport() ||
        inDoorPair() || hidePhase()!=b84::motion::HidePhase::free ||
        (arkJob_ && arkJob_->phase!=ArkJobState::Phase::approach) ||
-       (classicBox_ && classicBox_->child) || (combineJob_ && combineJob_->started) ||
+       (classicBox_ && classicBox_->child) || (routeBox_ && routeBox_->stage) || (combineJob_ && combineJob_->started) ||
        (classicInstall_ && classicInstall_->started) || (hideJob_ && hideJob_->started) ||
        (look_ && look_->childQueued && !narration))
         return false;
-    const auto approach=unsigned(arkJob_.has_value())+unsigned(classicBox_.has_value())+
+    const auto approach=unsigned(arkJob_.has_value())+unsigned(classicBox_.has_value())+unsigned(routeBox_.has_value())+
                         unsigned(combineJob_.has_value())+unsigned(classicInstall_.has_value())+
                         unsigned(hideJob_.has_value())+unsigned(look_.has_value());
     const bool walking=bool(dynamic_cast<WalkJob*>(walker_->jobs.head().get()));
@@ -791,6 +837,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     const auto priorSneak=std::exchange(interactionSneak_,false);
     auto ark=std::exchange(arkJob_,std::nullopt);
     auto box=std::exchange(classicBox_,std::nullopt);
+    auto routeBox=std::exchange(routeBox_,std::nullopt);
     auto combine=std::exchange(combineJob_,std::nullopt);
     auto install=std::exchange(classicInstall_,std::nullopt);
     auto hide=std::exchange(hideJob_,std::nullopt);
@@ -820,6 +867,7 @@ bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     interactionSneak_=priorSneak;
     arkJob_=std::move(ark);
     classicBox_=std::move(box);
+    routeBox_=std::move(routeBox);
     combineJob_=std::move(combine);
     classicInstall_=std::move(install);
     hideJob_=std::move(hide);
@@ -859,7 +907,7 @@ std::optional<RunSession::LookState> RunSession::prepareLook(std::string_view ro
                                                    std::uint64_t incarnation) const {
     // 43f8cb ordinary UseObject case after container/door/hide flags.
     // 4077a0 sends singleuse through Combine, not this receiver.
-    if(!bindings_ || (!stock_ && !mailStock_ && !sofaStock_) ||
+    if(!bindings_ || !stageOwned() ||
        hidePhase()!=b84::motion::HidePhase::free)return {};
     const auto* def=bindings_->exactObject(target);
     const auto* woody=bindings_->exactObject("woody");
@@ -956,7 +1004,7 @@ b84::rebuild::Catalog RunSession::progressCatalog() const {
     return out;
 }
 void RunSession::loadRefusals(){
-    if(!bindings_ || (!stock_ && !mailStock_ && !sofaStock_))return;
+    if(!bindings_ || !stageOwned())return;
     try {
         const auto& archive=host_.levelData();
         std::vector<AuthoredCombination> rows;
@@ -1091,7 +1139,16 @@ std::optional<RunSession::DoorState> RunSession::prepareDoor(const nfh84::config
     try {
         const auto& archive=host_.levelData();
         const auto& layout=host_.active()->layout;
-        const auto defs=nfh84::assets::parseObjectsXml(bytesText(archive.read(host_.activeId()+"/objects.xml")));
+        // The menu asks this for every door in the room, over and over.
+        if(!doorDefs_ || doorDefs_->first!=sceneSerial_){
+        auto defs=nfh84::assets::parseObjectsXml(bytesText(archive.read(host_.activeId()+"/objects.xml")));
+        if(routeStock_)b84::rebuild::startup::resolve_door_ticks(defs,[&]{
+            return std::pair{nfh84::assets::parseAnimsXml(bytesText(archive.read("generic/anims.xml"))),
+                             nfh84::assets::parseAnimsXml(bytesText(archive.read(host_.activeId()+"/anims.xml")))};
+        });
+        doorDefs_.emplace(sceneSerial_,std::move(defs));
+        }
+        const auto& defs=doorDefs_->second;
         const auto found=b84::motion::resolveAuthoredDoorGeometry(layout,defs,room.name,link->target,"woody");
         if(!found.leg || found.leg->departure.name!=departure || found.leg->arrival.name!=link->doorOut)return std::nullopt;
         const auto* enterDef=defs.object(departure);
@@ -1255,7 +1312,7 @@ void RunSession::continuePointerRoute(){
         else (void)queueRefusal(route.object,route.incarnation,route.item,route.pace);
     }else if(route.combineHotspot){
         if(canFloorSoap(actor_->room(),route.item,*route.combineHotspot))
-            (void)queueFloorSoap(*route.combineHotspot,route.pace);
+            (void)queueFloorSoap(route.item,*route.combineHotspot,route.pace);
     }else if(!route.item.empty()){
         (void)queueFloorRefusal(route.item,route.pace,true);
     }else if(route.floor){
@@ -1345,6 +1402,7 @@ bool RunSession::useNamedArk(){
     } catch(const std::exception&) { return false; }
 }
 int RunSession::heldItem(std::string_view key) const noexcept {
+    if(routeStock_)return routeStock_->held(key);
     if(ledger_)return ledger_->held(key);
     const auto item=cc::item(key);
     return classicLedger_ && item?classicLedger_->held(*item):0;
@@ -1395,7 +1453,91 @@ bool RunSession::useClassicContainer(std::string_view target){
     append(TraceKind::path_request,actor_->target());
     return true;
 }
+// 0x47ef50: open, then take one of every item or shrug at an empty box.
+bool RunSession::useRouteContainer(std::string_view target){
+    const auto* room=host_.observedRoom();
+    if(commandPending() || !routeStock_ || !routeStock_->isContainer(target) || !room || !actor_ || !actor_->actor() ||
+       actor_->room()!=room->name || !walker_ || walker_->jobs.size()!=0)return false;
+    const auto reach=authoredReach(target,"woody");
+    if(!reach || !reach->approach || reach->approach->room!=room->name)return false;
+    auto continuation=std::make_shared<DoorContinuation>([this](jt::ActorJobQueue& q,jt::TimingHost& h){
+        auto& now=*routeBox_;
+        const auto& name=now.contact.object;
+        const auto use=[&](std::string_view owner,std::string_view key,bool onBox){
+            auto action=routeStock_->action(owner,key,"woody");
+            if(!action)return false;
+            action->object=onBox?std::optional<jt::EntityId>{debugDepartureId}:std::nullopt;
+            const jt::ResolvedUsePhase phase{{*action},std::nullopt};
+            return q.queue_and_run_immediately(std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{0,2},
+                [phase](bool){return phase;}),h);
+        };
+        const auto stocked=[&]{
+            const auto all=routeStock_->contents(name);
+            return std::any_of(all.begin(),all.end(),[](const auto& x){return x.second>0;});
+        };
+        const auto finish=[&]{
+            if(const auto& pose=now.poses[0];pose)actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
+            routeStock_->setPose(name,stocked()?jt::Name{u"ms"}:jt::Name{u"empty"});
+            append(TraceKind::ark_finished,now.contact.contact);
+            return jt::Step::complete;
+        };
+        if(now.stage==0){
+            if(actor_->room()!=now.contact.room || actor_->actor()->location.position!=now.contact.contact ||
+               !routeStock_->isContainer(name))return jt::Step::complete;
+            now.stage=1;
+            now.poses[0]=actorName(actor_->actor()->animation);
+            now.poses[1]=routeStock_->record(name)->animation;
+            append(TraceKind::ark_open_started,now.contact.contact);
+            if(use(name,"open",true))return jt::Step::running;
+        }
+        if(now.stage==1){
+            now.stage=2;
+            if(stocked()){
+                append(TraceKind::ark_take_started,now.contact.contact);
+                routeStock_->takeAll(name);
+                append(TraceKind::ark_transfer,now.contact.contact);
+                if(use(name,"take",true))return jt::Step::running;
+            } else {
+                append(TraceKind::ark_surprise_started,now.contact.contact);
+                if(use("woody","surprise",false))return jt::Step::running;
+            }
+        }
+        return finish();
+    });
+    auto walk=std::make_shared<WalkJob>(*actor_,lastWalk_,walkWorld_.scripts(),true);
+    if(!actor_->walkToContact(*reach->approach))return false;
+    routeBox_.emplace(RouteBoxState{*reach->approach,{},0});
+    walker_->jobs.push(std::move(continuation));
+    walker_->jobs.push(std::move(walk));
+    append(TraceKind::path_request,actor_->target());
+    return true;
+}
+const RouteStockHost::Recipe* RunSession::routeRecipe(std::string_view target,std::string_view item,bool floor) const {
+    if(!routeStock_)return nullptr;
+    const RouteStockHost::Recipe* any=nullptr;
+    for(const auto& r:routeStock_->recipes())if(r.floor==floor && (r.target==target || !r.call.empty()) && r.item==item){
+        const auto* base=routeStock_->record(target);
+        if(routeStock_->canInstall(r,floor?target:base && base->room?std::string_view{*base->room}:std::string_view{}))return &r;
+        any=&r;
+    }
+    return any;
+}
+bool RunSession::combineRoute(std::string_view target,std::string_view item){
+    const auto* room=host_.observedRoom();
+    const auto* recipe=routeRecipe(target,item,false);
+    if(commandPending() || !recipe || !actor_ || !actor_->actor() || !room || actor_->room()!=room->name ||
+       !walker_ || walker_->jobs.size()!=0)return false;
+    auto action=routeStock_->action(target,item.empty()?"use":item,"woody");
+    const auto reach=authoredReach(target,"woody");
+    if(!action || !reach || !reach->approach || reach->approach->room!=room->name)return false;
+    action->object=debugDepartureId;
+    const auto ready=[this,recipe,room=room->name]{return routeStock_->canInstall(*recipe,room);};
+    const auto commit=[this,recipe,room=room->name]{return routeStock_->install(*recipe,room);};
+    return queueBoundInstall(*reach->approach,*action,item.empty()?reach->approach->anchor:b84::routing::Point{0,0},
+                             !item.empty(),ready,commit);
+}
 bool RunSession::combineNamed(std::string_view target,std::string_view item){
+    if(routeStock_)return combineRoute(target,item);
     if(mailStock_ || sofaStock_ || isPieDiagnostic())return combineClassic(target,item);
     for(const auto& recipe:peepRecipes)
         if(!item.empty() && recipe.target==target && recipe.item==item)return installNamed(recipe.trap);
@@ -1507,6 +1649,7 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
         if(!current.started){
             current.poses[0]=actorName(actor_->actor()->animation);
             if(pieRecords_)current.poses[1]=pieRecords_->find(current.contact.object)->animation;
+            if(routeStock_)if(const auto* record=routeStock_->record(current.contact.object))current.poses[1]=record->animation;
             const jt::ResolvedUsePhase configured{{current.definition},std::nullopt};
             auto job=std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{1,2},
                 [configured,ready](bool resuming){
@@ -1533,14 +1676,30 @@ bool RunSession::queueBoundInstall(const b84::motion::AuthoredApproach& contact,
     return true;
 }
 bool RunSession::canFloorSoap(std::string_view room,std::string_view item,b84::routing::Point at) const noexcept {
+    if(routeStock_){
+        const auto* recipe=item.empty()?nullptr:routeRecipe(room,item,true);
+        return recipe && hidePhase()==b84::motion::HidePhase::free && routeStock_->canInstall(*recipe,room);
+    }
     return mailStock_ && classicLedger_ && item=="soap" && heldItem(item)>0 &&
            hidePhase()==b84::motion::HidePhase::free && mailStock_->canPlaceFloorSoap(room,at);
 }
-bool RunSession::queueFloorSoap(b84::routing::Point at,FloorPace pace){
+bool RunSession::queueFloorSoap(std::string_view item,b84::routing::Point at,FloorPace pace){
     const auto* here=host_.observedRoom();
     if(commandPending() || !here || !actor_ || !actor_->actor() || actor_->room()!=here->name ||
        !walker_ || walker_->jobs.size()!=0 || (pace==FloorPace::sneak && !actor_->canSneak()) ||
-       !canFloorSoap(here->name,"soap",at) || !bindings_)return false;
+       !canFloorSoap(here->name,item,at) || !bindings_)return false;
+    if(routeStock_){
+        const auto* recipe=routeRecipe(here->name,item,true);
+        auto action=recipe->call.empty()?routeStock_->action("woody","laydown","woody"):
+                                         routeStock_->action(recipe->call,item,"woody");
+        if(!action)return false;
+        action->object.reset();
+        const auto ready=[this,recipe,room=here->name]{return routeStock_->canInstall(*recipe,room);};
+        const auto commit=[this,recipe,room=here->name,at]{return routeStock_->install(*recipe,room,at);};
+        if(!queueBoundInstall({{},here->name,at,std::nullopt,at},*action,at,true,ready,commit))return false;
+        interactionSneak_=pace==FloorPace::sneak;
+        return true;
+    }
     const auto* use=mailStock_->profile().action("woody","laydown","woody");
     auto action=use?bindQuietAction(use->definition,debugActorId,use->logicDelay):std::nullopt;
     if(!action || !use->definition.actorAfter ||
@@ -1683,6 +1842,19 @@ void RunSession::bindIdle(){
         idleTimes_=times;
     } catch(const std::exception&) {} // custom media without the gestures: Woody just stands
 }
+bool RunSession::startleWoody(const jt::Name& pose){
+    if(!pose || !walker_ || walker_->jobs.size()!=0 || !actor_ || !actor_->actor() || actor_->target() || inDoorPair() ||
+       hidePhase()!=b84::motion::HidePhase::free || terminalReport())return false;
+    const auto action=routeStock_->action("woody",std::string(pose->begin(),pose->end()),"woody");
+    if(!action)return false;
+    auto fright=*action;
+    fright.object.reset();
+    // Same queue as the waiting gestures: any order interrupts it.
+    idleJobs_={};
+    const jt::ResolvedUsePhase phase{{fright},std::nullopt};
+    idleJobs_.push(std::make_shared<jt::UseTimingJob>(debugActorId,0,false,jt::JobTraits{1,2},[phase](bool){return phase;}));
+    return true;
+}
 void RunSession::updateIdle(){
     namespace boot=b84::rebuild::startup;
     // 444db0: only an empty queue and no used object (+30, the wardrobe).
@@ -1692,7 +1864,7 @@ void RunSession::updateIdle(){
         idleJobs_={};
         if(!actor_ || !actor_->live_)return;
         auto& pose=actor_->live_->actor.animation;
-        if(pose!="idle1" && pose!="idle2")return;
+        if(pose!="idle1" && pose!="idle2" && pose!="fear1" && pose!="fear3")return;
         pose="ms2";
         captureAnimation({u"woody",u"ms2",0});
     };
@@ -1753,7 +1925,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             doorPointer_.reset();
             protectedPointer_.reset();
             look_.reset();
-            door_.reset();arkJob_.reset();classicBox_.reset();combineJob_.reset();
+            door_.reset();arkJob_.reset();classicBox_.reset();routeBox_.reset();combineJob_.reset();
             classicInstall_.reset();hideJob_.reset();
         }
         walkWorld_.advance(*caught_);
@@ -1767,10 +1939,11 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     const auto* classic=classicIntro_ && startup_pending_?&classicIntro_->transition():nullptr;
     SessionTickHost hooks(startup_pending_?&intro_pose_:nullptr,
         classic?&classicPoses_:door_?&door_->poses:arkJob_?&arkJob_->poses:
-        classicBox_?&classicBox_->poses:combineJob_?&combineJob_->poses:classicInstall_?&classicInstall_->poses:hideJob_?&hideJob_->poses:nullptr,
+        classicBox_?&classicBox_->poses:combineJob_?&combineJob_->poses:classicInstall_?&classicInstall_->poses:hideJob_?&hideJob_->poses:routeBox_?&routeBox_->poses:nullptr,
         classic?actorName(classic->departure.name):door_?actorName(door_->leg.departure.name):arkJob_?jt::Name{u"anc/ark"}:
         classicBox_?actorName(classicBox_->entry.binding.contact().object):
-        combineJob_?actorName(combineJob_->contact.object):classicInstall_?actorName(classicInstall_->contact.object):hideJob_?jt::Name{u"anc/wardrobe"}:jt::Name{},
+        combineJob_?actorName(combineJob_->contact.object):classicInstall_?actorName(classicInstall_->contact.object):hideJob_?actorName(hideBinding_->approach().object):
+        routeBox_?actorName(routeBox_->contact.object):jt::Name{},
         classic?actorName(classic->arrival.name):door_?actorName(door_->leg.arrival.name):jt::Name{},stock_.get(),[this]()->std::optional<b84::rebuild::PeepTerminalActor>{
             using Actor=b84::rebuild::PeepTerminalActor;
             // Woody has no placed hideout in the exact supplied profile;
@@ -1790,6 +1963,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             return std::nullopt;
         },[this](const auto& packet){captureAnimation(packet);},mailStock_.get(),sofaStock_.get(),classicCampaign_?&*classicCampaign_:nullptr,
           pieRecords_?&*pieRecords_:nullptr,pieStock_.get(),&host_.active()->layout);
+    hooks.route=routeStock_.get();
     if(enforceTerminal_ && (stock_ || classicCampaign_) && audioRequests_.empty())
         hooks.startMusic=[this]{captureAudio(std::nullopt,"music/jingle_levelstart.mp3");};
     hooks.woodyUpdated=[this]{updateIdle();};
@@ -1825,6 +1999,7 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
     if(containerFinished){
         arkJob_.reset();
         classicBox_.reset();
+        routeBox_.reset();
     }
     const bool combineFinished=(combineJob_ || classicInstall_) && walker_->jobs.size()==0;
     if(combineFinished){
@@ -1898,6 +2073,8 @@ std::optional<b84::motion::MotionTick> RunSession::pollWalk(std::uint32_t now) {
 std::optional<b84::motion::StaticReach> RunSession::authoredReach(
     std::string_view target,std::string_view actor) const {
     if(!host_.active())return std::nullopt;
+    // Objects of these stages come, go and change rooms while the level runs.
+    if(routeStock_)return routeStock_->reach(target,actor);
     try {
         const auto& archive=host_.levelData();
         auto layout=host_.active()->layout;

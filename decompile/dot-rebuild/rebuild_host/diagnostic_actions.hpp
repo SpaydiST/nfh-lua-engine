@@ -24,7 +24,9 @@ inline std::vector<std::string> diagnosticItems(const RunSession& s) {
     const auto append=[&](std::string_view key) {
         if(s.heldItem(key)>0)items.emplace_back(key);
     };
-    if(s.peepRecipeSet()==nfh84::peep::RecipeSet::providedArchive) {
+    if(const auto* route=s.routeStage()){
+        for(const auto& key:route->itemNames())append(key);
+    } else if(s.peepRecipeSet()==nfh84::peep::RecipeSet::providedArchive) {
         for(auto key:ArkLedger::keys)append(key);
     } else {
         for(std::size_t i=0;i<cc::Stock{}.size();++i)append(cc::name(static_cast<cc::Item>(i)));
@@ -61,7 +63,7 @@ struct DiagnosticActionQuery {
         const auto* room=s.data().observedRoom();
         const auto* actor=s.actor();
         if(!room || !s.walker_ || s.startupPending() || s.terminalReport() || s.hideCommandPending() ||
-           (!s.stock_ && !s.mailStock_ && !s.sofaStock_ && !s.isPieDiagnostic()))return actions;
+           (!s.stageOwned() && !s.isPieDiagnostic()))return actions;
         if(doorPreview){
             if(!s.door_ || candidateRoom.empty() || !s.door_->post.actor())return actions;
         }else if(!actor || !actor->actor() || room->name!=actor->room() || actor->target() ||
@@ -87,8 +89,9 @@ struct DiagnosticActionQuery {
             return reach && reach->approach && reach->approach->room==room->name;
         };
         const bool wardrobe=s.hideBinding_ && s.hideObject_ && s.hideBinding_->approach().room==room->name;
+        const auto word=[](std::string_view object){return object=="anc/wardrobe"?std::string("wardrobe"):std::string(object);};
         if(s.hidePhase()==Phase::inside) {
-            if(wardrobe && s.hideActor_)add(Kind::leave,s.hideBinding_->approach().object,"Leave wardrobe");
+            if(wardrobe && s.hideActor_)add(Kind::leave,s.hideBinding_->approach().object,"Leave "+word(s.hideBinding_->approach().object));
             return actions;
         }
         if(!doorPreview && s.commandPending())return actions;
@@ -111,6 +114,21 @@ struct DiagnosticActionQuery {
                 add(Kind::take,"anc/ark",stocked?"Take from anc/ark":"Open anc/ark");
             for(const auto& r:s.peepRecipes)
                 if(s.stock_->canInstall(r.trap,room->name) && here(r.target))recipe(r.target,r.item);
+        }
+        if(const auto* route=s.routeStage()){
+            for(const auto& record:route->drawRecords()){
+                if(!record.active || record.room!=room->name || !here(record.name))continue;
+                if(route->isContainer(record.name)){
+                    const auto all=route->contents(record.name);
+                    const bool stocked=std::any_of(all.begin(),all.end(),[](const auto& x){return x.second>0;});
+                    if(stocked || allowEmpty)add(Kind::take,record.name,(stocked?"Take from ":"Open ")+record.name);
+                }
+                for(const auto& r:route->recipes()){
+                    if(r.floor || r.target!=record.name || !route->canInstall(r,room->name))continue;
+                    if(r.item.empty())add(Kind::singleUse,r.target,"Use "+r.target);
+                    else recipe(r.target,r.item);
+                }
+            }
         }
         if(s.classicLedger_) {
             for(const auto& [name,box]:s.classicBoxes_) {
@@ -138,7 +156,9 @@ struct DiagnosticActionQuery {
                    reach->approach->contact==r.woodyContact)recipe(r.base,r.ingredient);
             }
         }
-        if(wardrobe)add(Kind::hide,s.hideBinding_->approach().object,"Hide in wardrobe");
+        for(const auto& x:s.hideouts_)if(x.object.room==room->name &&
+            (!s.routeStock_ || s.routeStock_->record(x.object.name)->active))
+            add(Kind::hide,x.object.name,"Hide in "+word(x.object.name));
 
         if(!candidateRoom.empty())return actions;
         // A directed room route need not be the door's default object use.
@@ -203,11 +223,19 @@ inline bool DiagnosticActionQuery::submit(RunSession& s,const DiagnosticAction& 
         bool started=false;
         switch(a.kind) {
         case Kind::approach:started=s.walkToInteraction(a.target);break;
-        case Kind::take:started=a.target=="anc/ark"?s.useNamedArk():s.useClassicContainer(a.target);break;
-        case Kind::hide:case Kind::leave:started=s.useNamedHideout();break;
+        case Kind::take:started=s.routeStage()?s.useRouteContainer(a.target):a.target=="anc/ark"?s.useNamedArk():s.useClassicContainer(a.target);break;
+        case Kind::hide:{
+            auto binding=s.hideBinding_;
+            auto object=s.hideObject_;
+            started=s.selectHideout(a.target) && s.useNamedHideout();
+            if(!started){s.hideBinding_=std::move(binding);s.hideObject_=std::move(object);}
+            break;
+        }
+        case Kind::leave:started=s.useNamedHideout();break;
         case Kind::combine:started=s.combineNamed(a.target,a.item);break;
         case Kind::antenna:started=s.useNamedAntenna();break;
         case Kind::singleUse:
+            if(s.routeStage()){started=s.combineNamed(a.target,{});break;}
             for(const auto& r:s.peepRecipes)
                 if(r.item.empty() && r.target==a.target){started=s.installNamed(r.trap);break;}
             break;

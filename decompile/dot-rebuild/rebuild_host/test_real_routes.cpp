@@ -1,0 +1,571 @@
+#include "host_media.hpp"
+#include "run_session.hpp"
+#include "diagnostic_actions.hpp"
+#include "world_pointer.hpp"
+#include "route_wins.hpp"
+#include <algorithm>
+#include <chrono>
+#include <map>
+#include <random>
+#include <set>
+#include <sstream>
+#include <cassert>
+#include <iostream>
+
+#ifdef NDEBUG
+#error This test needs enabled assertions.
+#endif
+
+// The eleven stages without a host of their own, on the route files.
+namespace {
+using namespace nfh::rebuild;
+namespace fs=std::filesystem;
+constexpr const char* levels[]{"level_pie","level_bath","level_piano","level_art","level_suntan","level_pig",
+    "level_barbecue","level_laundry","level_fitness","level_DIY","level_hunter"};
+
+bool patrol(const fs::path& data,const std::string& id,bool verbose){
+    RunSession s(data,false);
+    const auto opened=s.openStage(id);
+    if(opened!=OpenStage::opened || !s.routeStage()){
+        std::cout<<"FAIL "<<id<<" open "<<int(opened)<<' '<<s.data().lastError()<<'\n';
+        return false;
+    }
+    auto media=HostMedia::bind(s,data);
+    const bool drawn=media && media->hasGraphicsArchive() && media->hasHouseBackground() &&
+                     media->synchronize(nfh::b84::scene_render::Alpha::straight);
+    std::string path;
+    unsigned frame=0,still=0,missing=0;
+    int woody=-1,points=0;
+    nfh::b84::routing::Point last{};
+    for(;frame<9000 && s.routeStage()->observation().loops==0;++frame){
+        s.advanceScene();
+        if(woody<0 && !s.startupPending())woody=int(frame);
+        const auto now=s.routeStage()->observation();
+        if(verbose && now.path!=path)std::cout<<"  "<<frame<<' '<<(path=now.path)<<" ("<<now.state<<") "<<now.actor.room.value_or("-")<<'\n';
+        if(verbose && now.points!=points)std::cout<<"  "<<frame<<" points "<<(points=now.points)<<" in "<<now.path<<'\n';
+        still=now.actor.position==last?still+1:0;
+        last=now.actor.position;
+        if(still>1500){std::cout<<"  stuck in "<<now.path<<'\n';break;}
+    }
+    const auto now=s.routeStage()->observation();
+    const bool good=drawn && woody>=0 && now.loops>0 && s.routeStage()->notes().empty();
+    std::cout<<(good?"ok   ":"FAIL ")<<id<<" picture="<<drawn<<" woody="<<woody<<" loop-frame="<<frame<<" loops="<<now.loops
+             <<" points="<<now.points<<" missing="<<missing<<'\n';
+    for(const auto& note:s.routeStage()->notes())std::cout<<"  NOTE "<<note<<'\n';
+    return good;
+}
+
+// Woody empties every container and sets every trap the level offers, then the
+// neighbor walks until he has met them. Nobody catches anybody in this run.
+struct Player {
+    RunSession& s;
+    HostMedia& media;
+    std::string path{};
+    bool verbose=false;
+    unsigned scares=0; // a pet has startled Woody
+    bool scared=false;
+    void tick(){
+        s.advanceScene();
+        const bool fear=s.actor() && s.actor()->actor() && s.actor()->actor()->animation.rfind("fear",0)==0;
+        if(fear && !scared)++scares;
+        scared=fear;
+        const auto now=s.routeStage()->observation();
+        if(verbose && now.path!=path)
+            std::cout<<"  "<<s.sceneFrame()<<"   "<<(path=now.path)<<" ("<<now.state<<") "<<now.actor.room.value_or("-")<<" points "<<now.points<<'\n';
+    }
+    bool drain(unsigned limit=1500){
+        for(;limit && (s.orderPending() || s.actor()->target());--limit)tick();
+        return limit!=0;
+    }
+    std::vector<std::string> rooms(const std::string& to) const {
+        std::map<std::string,std::string> from{{std::string(s.actor()->room()),{}}};
+        std::vector<std::string> queue{std::string(s.actor()->room())};
+        for(std::size_t i=0;i<queue.size() && !from.count(to);++i)
+            for(const auto& r:s.data().active()->layout.rooms)if(r.name==queue[i])
+                for(const auto& e:r.edges)if(e.target!="fro" && from.emplace(e.target,r.name).second)queue.push_back(e.target);
+        std::vector<std::string> out;
+        for(auto at=to;from.count(at) && !from[at].empty();at=from[at])out.insert(out.begin(),at);
+        return out;
+    }
+    bool go(const std::string& room){
+        for(const auto& next:rooms(room)){
+            for(unsigned tries=0;tries<400 && s.actor()->room()!=next;++tries){
+                if(!s.inspectRoom(std::string(s.actor()->room())))return false;
+                if(s.routeToAdjacentRoom(next)){if(!drain())return false;}else tick();
+            }
+            if(s.actor()->room()!=next)return false;
+        }
+        return s.actor()->room()==room && s.inspectRoom(room);
+    }
+};
+bool pranks(const fs::path& data,const std::string& id,bool verbose){
+    using Kind=DiagnosticActionKind;
+    RunSession s(data,false);
+    if(s.openStage(id)!=OpenStage::opened || !s.routeStage())return false;
+    auto media=HostMedia::bind(s,data);
+    if(!media)return false;
+    Player p{s,*media,{},verbose};
+    while(s.startupPending())p.tick();
+    const auto* route=s.routeStage();
+    std::set<std::string> set;
+    std::string bad;
+    std::set<std::string> laidOut; // traps that really stood in the house
+    const auto done=[&](const std::string& what,bool ok){
+        if(verbose)std::cout<<"  "<<s.sceneFrame()<<(ok?" did ":" FAILED ")<<what<<" in "<<s.actor()->room()<<'\n';
+        if(ok)set.insert(what);else bad+=' '+what;
+        for(const auto& r:route->recipes())if(r.trick)if(const auto* o=route->record(r.product);o && o->active)laidOut.insert(r.product);
+    };
+    const auto visit=[&](const nfh84::config::Room& room){
+        std::set<std::string> tried;
+        for(bool more=true;more;){
+            more=false;
+            for(const auto& a:diagnosticActions(s))if(a.kind==Kind::take || a.kind==Kind::combine || a.kind==Kind::singleUse){
+                const auto what=a.target+(a.item.empty()?"":"+"+a.item);
+                if(set.count(what) || !tried.insert(what).second)continue;
+                const auto recipe=std::find_if(route->recipes().begin(),route->recipes().end(),[&](const auto& r){
+                    return a.kind!=Kind::take && !r.floor && r.target==a.target && r.item==a.item;
+                });
+                const bool ok=dispatchDiagnosticAction(s,a) && p.drain();
+                // The neighbor may take the thing away while Woody reaches for it.
+                if(ok && recipe!=route->recipes().end() && route->canInstall(*recipe,room.name)){
+                    if(verbose)std::cout<<"  "<<s.sceneFrame()<<" too late for "<<what<<'\n';
+                    continue;
+                }
+                const auto* made=recipe==route->recipes().end()?nullptr:route->record(recipe->product);
+                if(ok && made && !made->active){more=true;break;}
+                done(what,ok);
+                more=true;
+                break;
+            }
+        }
+        for(const auto& r:route->recipes())if(r.floor && (r.target==room.name || !r.call.empty()) &&
+                                              !set.count(r.product) && route->canInstall(r,room.name)){
+            // A click that lands on an object is Woody's refusal; try the next spot.
+            const auto laid=[&]{return r.call.empty()?route->record(r.product)->active:!route->canInstall(r,room.name);};
+            bool settled=true;
+            for(const auto& floor:room.floors)if(!floor.wall.value_or(false))
+                for(int x=15;x<floor.size.x && settled && !laid();x+=30){
+                    assert(media->synchronize(nfh::b84::scene_render::Alpha::straight));
+                    (void)dispatchWorldPointer(s,*media,{room.offset.x+floor.offset.x+x,room.offset.y+floor.offset.y+floor.size.y/2},r.item);
+                    settled=p.drain();
+                    if(!r.call.empty())break;
+                }
+            done(r.product,settled && (laid() || !r.call.empty()));
+        }
+    };
+    const auto& rooms=s.data().active()->layout.rooms;
+    for(const auto& room:rooms)if(room.name!="fro"){
+        if(p.go(room.name))visit(room);else bad+=" room:"+room.name;
+    }
+    // Then wait for what only stands somewhere for a while: the full tub, the
+    // clothes on the line, the football.
+    std::map<std::string,unsigned> waited; // no second try in the same room at once
+    const auto chance=[&]()->const nfh84::config::Room* {
+        for(const auto& room:rooms){
+            if(room.name=="fro" || waited[room.name]>s.sceneFrame())continue;
+            for(const auto& r:route->drawRecords())if(r.active && r.room==room.name && route->isContainer(r.name) && !set.count(r.name)){
+                const auto all=route->contents(r.name);
+                if(std::any_of(all.begin(),all.end(),[](const auto& x){return x.second>0;}))return &room;
+            }
+            for(const auto& r:route->recipes())
+                if(route->canInstall(r,room.name) && r.call.empty() && !set.count(r.floor?r.product:r.target+(r.item.empty()?"":"+"+r.item))){
+                    if(verbose)std::cout<<"  "<<s.sceneFrame()<<" chance "<<r.product<<" in "<<room.name<<'\n';
+                    return &room;
+                }
+        }
+        return nullptr;
+    };
+    // An awake pet barks for as long as it sees Woody, so he waits elsewhere.
+    const auto rest=[&]{
+        const auto pet=[&](std::string_view room){
+            const auto all=route->drawRecords();
+            return std::any_of(all.begin(),all.end(),[&](const auto& r){return r.active && (r.name=="dog" || r.name=="chili") && r.room==std::string(room);});
+        };
+        if(!pet(s.actor()->room()))return;
+        for(const auto& room:rooms)if(room.name!="fro" && !pet(room.name) && p.go(room.name))return;
+    };
+    while(s.sceneFrame()<10000){
+        const auto* room=chance();
+        if(room){
+            if(p.go(room->name))visit(*room);
+            waited[room->name]=unsigned(s.sceneFrame())+60;
+        } else rest();
+        for(int i=0;i<10;++i)p.tick();
+    }
+    rest();
+    for(unsigned i=0;i<4000;++i)p.tick();
+    std::string never;
+    std::string missed;
+    for(const auto& r:route->recipes())if(r.trick){
+        if(laidOut.count(r.product) && !route->tricksPlayed().count(r.product))missed+=' '+r.product;
+        if(!laidOut.count(r.product) && r.product.find("marbles")==std::string::npos && r.product.find("ground")==std::string::npos)
+            never+=' '+r.product;
+    }
+    const auto now=route->observation();
+    // In these two the dog wakes up while Woody stands next to it.
+    if((std::string_view(id)=="level_laundry" || std::string_view(id)=="level_hunter") && !p.scares)bad+=" no-scare";
+    std::cout<<(bad.empty()?"ok   ":"FAIL ")<<id<<" scares="<<p.scares<<" tricks="<<now.count<<" of "<<s.data().active()->tricks.size()
+             <<" points="<<now.points<<" frames="<<s.sceneFrame()<<" path="<<now.path<<"\n";
+    if(!missed.empty())std::cout<<"  not met:"<<missed<<'\n';
+    if(!never.empty())std::cout<<"  never set:"<<never<<'\n';
+    if(!bad.empty())std::cout<<"  failed:"<<bad<<'\n';
+    std::cout<<"  played:";
+    for(const auto& m:route->tricksPlayed())std::cout<<' '<<m;
+    std::cout<<'\n';
+    bool clean=true;
+    for(const auto& note:route->notes()){
+        // Art's own route asks for it; the object has no such action. The mod skips the step too.
+        if(note=="no action take on kit/potterswheel_fast")continue;
+        clean=false;
+        std::cout<<"  NOTE "<<note<<'\n';
+    }
+    return bad.empty() && clean;
+}
+
+// The same house with the referee on. A run is a list of orders and the frames
+// they were given at, so it can be played again exactly.
+using Order=std::pair<unsigned,std::string>; // "room:kit", "act:kit/stool+pins", "lay:banana@45", "hide"
+struct Careful {
+    using Kind=DiagnosticActionKind;
+    RunSession s;
+    fs::path files;
+    std::unique_ptr<HostMedia> media; // only a floor click needs the picture
+    explicit Careful(const fs::path& data,const fs::path& profile):s(data,true,profile),files(data){}
+    bool open(const std::string& id){
+        if(s.openStage(id)!=OpenStage::opened || !s.routeStage())return false;
+        while(s.startupPending())s.advanceScene();
+        return true;
+    }
+    bool over() const {return s.terminalReport()!=nullptr;}
+    bool free() const {return !over() && !s.orderPending() && !s.actor()->target();}
+    bool hidden() const {return s.hidePhase()==nfh::b84::motion::HidePhase::inside;}
+    std::string here() const {return std::string(s.actor()->room());}
+    std::string neighbor() const {return s.routeStage()->observation().actor.room.value_or("");}
+    // Where he would catch Woody: nowhere while he is asleep in bed.
+    std::string danger() const {return s.routeStage()->actorFlags()&4u?"":neighbor();}
+    const std::vector<nfh84::config::Room>& rooms() const {return s.data().active()->layout.rooms;}
+    bool linked(const std::string& a,const std::string& b) const {
+        for(const auto& r:rooms())if(r.name==a)for(const auto& e:r.edges)if(e.target==b)return true;
+        return false;
+    }
+    static std::string key(const DiagnosticAction& a){return a.target+(a.item.empty()?"":"+"+a.item);}
+    bool work(const DiagnosticAction& a) const {return a.kind==Kind::take || a.kind==Kind::combine || a.kind==Kind::singleUse;}
+    // "~" in front: on tiptoe, the only way past somebody asleep.
+    bool give(std::string order){
+        const auto pace=order[0]=='~'?FloorPace::sneak:FloorPace::walk;
+        if(order[0]=='~')order.erase(0,1);
+        if(order=="hide"){
+            if(hidden())return s.useNamedHideout();
+            for(const auto& a:diagnosticActions(s))if(a.kind==Kind::hide)return dispatchDiagnosticAction(s,a,pace);
+            return false;
+        }
+        const auto what=order.substr(order.find(':')+1);
+        if(order[0]=='l'){
+            const auto at=what.find('@');
+            if(!media)media=HostMedia::bind(s,files);
+            if(!media || !media->synchronize(nfh::b84::scene_render::Alpha::straight))return false;
+            for(const auto& room:rooms())if(room.name==here())for(const auto& floor:room.floors)if(!floor.wall.value_or(false)){
+                (void)dispatchWorldPointer(s,*media,{room.offset.x+floor.offset.x+std::stoi(what.substr(at+1)),
+                                                     room.offset.y+floor.offset.y+floor.size.y/2},what.substr(0,at));
+                return true;
+            }
+            return false;
+        }
+        if(order[0]=='r')return s.inspectRoom(here()) && s.routeToAdjacentRoom(what,pace);
+        for(const auto& a:diagnosticActions(s))if(work(a) && key(a)==what)return dispatchDiagnosticAction(s,a,pace);
+        return false;
+    }
+    void play(const std::vector<Order>& orders){
+        for(const auto& [frame,order]:orders){
+            while(!over() && s.sceneFrame()<frame)tick();
+            if(over())return;
+            (void)s.inspectRoom(here());
+            assert(give(order));
+        }
+    }
+    void finish(){while(!over() && s.sceneFrame()<9000)tick();}
+    // While `camera` is on, every thing in the house has to have a picture.
+    bool camera=false;
+    std::map<std::string,unsigned> missing,longest; // in ticks
+    std::vector<std::uint8_t> canvas;
+    struct Art { nfh84::assets::ObjectIndex objects; nfh::b84::scene_render::AnimationMedia clips; };
+    std::vector<Art> art;
+    bool pictured(const std::string& object,const std::string& clip){
+        if(art.empty())for(const auto& scope:{std::string("generic/"),s.data().activeId()+"/"}){
+            const auto text=[&](const char* file){const auto raw=s.data().levelData().read(scope+file);return std::string(raw.begin(),raw.end());};
+            art.push_back({nfh84::assets::parseObjectsXml(text("objects.xml")),nfh::b84::scene_render::AnimationMedia::parse(text("anims.xml"))});
+        }
+        for(const auto& a:art)if(const auto* def=a.objects.object(object);def && def->gfxKey)
+            for(const auto& b:art)if(const auto* found=b.clips.animations().find(*def->gfxKey,clip))
+                return std::all_of(found->frames.begin(),found->frames.end(),[](const auto& x){return x.gfx.has_value();}) && !found->frames.empty();
+        return false;
+    }
+    void tick(){
+        namespace render=nfh::b84::scene_render;
+        s.advanceScene();
+        if(!camera)return;
+        if(!media)media=HostMedia::bind(s,files);
+        canvas.resize(800*600*4);
+        const render::PlaybackDraw pass{1,{0,0},{800,600},{canvas.data(),canvas.size(),0,800*4},{0,0,800,600}};
+        const auto synced=media?media->synchronize(render::Alpha::straight):std::nullopt;
+        const auto drawn=synced && *synced?media->draw(pass):std::nullopt;
+        if(!drawn || !*drawn){++longest["nothing drawn"];return;}
+        std::map<std::string,unsigned> now;
+        const auto records=s.drawRecords();
+        for(const auto& f:drawn->frames){
+            if((f.binding==render::DrawBindError::none || f.binding==render::DrawBindError::inactive || f.binding==render::DrawBindError::roomless) &&
+               f.media==render::MediaError::none)continue;
+            std::string clip;
+            for(const auto& r:records)if(r.name==f.instance && r.animation)clip.assign(r.animation->begin(),r.animation->end());
+            // Many authored clips are empty on purpose: the thing is painted on the house.
+            if(f.media==render::MediaError::none && !pictured(f.instance,clip))continue;
+            const auto what=f.instance+" "+clip+" binding "+std::to_string(int(f.binding))+" media "+std::to_string(int(f.media));
+            if((now[what]=missing[what]+1)>=3)longest[what]=std::max(longest[what],now[what]);
+        }
+        missing=std::move(now);
+    }
+    // First room on the shortest way that avoids the neighbor.
+    std::optional<std::string> toward(const std::string& to) const {
+        const auto he=danger();
+        std::map<std::string,std::string> from{{here(),{}}};
+        std::vector<std::string> queue{here()};
+        for(std::size_t i=0;i<queue.size() && !from.count(to);++i)for(const auto& r:rooms())if(r.name==queue[i])
+            for(const auto& e:r.edges)if(e.target!="fro" && e.target!=he && from.emplace(e.target,r.name).second)queue.push_back(e.target);
+        if(to==here() || !from.count(to))return {};
+        auto at=to;
+        while(from[at]!=here())at=from[at];
+        return at;
+    }
+};
+std::string written(const std::vector<Order>& orders){
+    std::string out;
+    for(const auto& [frame,what]:orders)out+=(out.empty()?"":" ")+std::to_string(frame)+'='+what;
+    return out;
+}
+std::vector<Order> parsed(std::string_view text){
+    std::vector<Order> out;
+    std::istringstream in{std::string(text)};
+    for(std::string word;in>>word;){
+        const auto at=word.find('=');
+        out.push_back({unsigned(std::stoul(word.substr(0,at))),word.substr(at+1)});
+    }
+    return out;
+}
+// Tries, gets caught, goes back a little and tries something else.
+std::vector<Order> search(const fs::path& data,const fs::path& profile,const std::string& id,unsigned seed,unsigned seconds){
+    std::mt19937 random(seed);
+    const auto dice=[&](unsigned n){return unsigned(random()%n);};
+    const auto stop=std::chrono::steady_clock::now()+std::chrono::seconds(seconds);
+    struct Game {std::vector<Order> orders;int value=-1;unsigned end=0,tried=0;bool lived=false;};
+    std::vector<Game> kept{{}}; // the best few, so one dead end does not trap it
+    // Orders on standard input, one game a line, are where it starts from.
+    for(std::string line;std::getline(std::cin,line);)if(!line.empty()){
+        Game game{parsed(line)};
+        Careful run(data,profile);
+        if(!run.open(id))return {};
+        run.play(game.orders);
+        run.finish();
+        game.end=run.s.terminalReport()->notice.frame;
+        game.lived=run.s.terminalReport()->notice.mode!=nfh84::rules::Mode::caught;
+        game.value=run.s.terminalReport()->notice.quota*60+int(game.orders.size())*50;
+        kept.insert(kept.begin(),game);
+    }
+    unsigned runs=0;
+    while(std::chrono::steady_clock::now()<stop){
+        ++runs;
+        auto& parent=kept[std::min(dice(unsigned(kept.size())),dice(unsigned(kept.size())))];
+        auto orders=parent.orders;
+        const unsigned back=60+dice(200+40*std::min(++parent.tried,80u)),from=parent.lived?dice(parent.end):parent.end,
+                       cut=from>back?from-back:0;
+        while(!orders.empty() && orders.back().first>=cut)orders.pop_back();
+        Careful run(data,profile);
+        if(!run.open(id))return {};
+        run.play(orders);
+        const auto& s=run.s;
+        std::set<std::string> done;
+        for(const auto& [f,o]:orders)if(o[0]=='a')done.insert(o.substr(4));
+        const auto* route=s.routeStage();
+        unsigned wait=0;
+        const unsigned patience=10+dice(150);
+        while(!run.over() && s.sceneFrame()<9000){
+            if(!run.free() && !(run.hidden() && !s.hideCommandPending())){run.s.advanceScene();continue;}
+            if(wait){--wait;run.s.advanceScene();continue;}
+            (void)run.s.inspectRoom(run.here());
+            const auto he=run.danger(),here=run.here();
+            const auto order=[&](const std::string& what){
+                if(!run.give(what))return false;
+                orders.push_back({unsigned(s.sceneFrame()),what});
+                if(what[0]=='a')done.insert(what.substr(4));
+                return true;
+            };
+            std::vector<std::string> goals;
+            for(const auto& room:run.rooms()){
+                if(room.name=="fro" || room.name==here)continue;
+                bool some=false;
+                for(const auto& r:route->drawRecords())if(r.active && r.room==room.name && route->isContainer(r.name) && !done.count(r.name))
+                    for(const auto& x:route->contents(r.name))some=some || x.second>0;
+                for(const auto& r:route->recipes())
+                    some=some || (!r.floor && route->canInstall(r,room.name) && !done.count(r.target+(r.item.empty()?"":"+"+r.item)));
+                // Some things stand there only for a while: go and lie in wait.
+                for(const auto& r:route->recipes())
+                    some=some || (!r.floor && !r.item.empty() && s.heldItem(r.item)>0 && r.target.rfind(room.name+"/",0)==0 &&
+                                  !done.count(r.target+"+"+r.item) && dice(8)==0);
+                if(some && run.toward(room.name))goals.push_back(room.name);
+            }
+            bool acted=false;
+            if(run.hidden()){
+                if(he!=here && !goals.empty() && (!run.linked(he,here) || dice(6)==0))acted=order("hide");
+                if(!acted)wait=5+dice(20);
+            } else {
+                if(he!=here && dice(12)){
+                    std::vector<std::string> can;
+                    for(const auto& a:diagnosticActions(s))if(run.work(a) && !done.count(Careful::key(a)))can.push_back(Careful::key(a));
+                    if(!can.empty())acted=order("act:"+can[dice(4)?0:dice(unsigned(can.size()))]);
+                }
+                if(!acted && he!=here && dice(4)==0)for(const auto& r:route->recipes())
+                    if(!acted && r.floor && (r.target==here || (!r.call.empty() && dice(12)==0)) && s.heldItem(r.item)>0 && route->canInstall(r,here))
+                        for(const auto& room:run.rooms())if(!acted && room.name==here)for(const auto& floor:room.floors)
+                            if(!acted && !floor.wall.value_or(false) && floor.size.x>30)
+                                acted=order("lay:"+r.item+"@"+std::to_string(15+dice(unsigned(floor.size.x-30))));
+                if(!acted && !goals.empty() && dice(5)){
+                    const auto next=run.toward(goals[dice(unsigned(goals.size()))]);
+                    if(next && (!run.linked(he,*next) || dice(4)==0))acted=order("room:"+*next);
+                }
+                if(!acted && dice(3))acted=order("hide");
+                if(!acted){
+                    std::vector<std::string> away;
+                    for(const auto& r:run.rooms())if(r.name==here)for(const auto& e:r.edges)if(e.target!="fro" && e.target!=he)away.push_back(e.target);
+                    if(!away.empty() && dice(2))acted=order("room:"+away[dice(unsigned(away.size()))]);
+                }
+                if(!acted)wait=1+dice(patience);
+            }
+            run.s.advanceScene();
+        }
+        const auto* r=s.terminalReport();
+        if(!r)continue;
+        if(r->notice.won){std::cout<<"  won after "<<runs<<" runs\n";return orders;}
+        const bool caught=r->notice.mode==nfh84::rules::Mode::caught;
+        // Progress is what he has done; a run that merely lasted is worth little.
+        const int value=r->notice.quota*60+int(done.size())*100+int(r->notice.frame)/60;
+        Game game{orders,value,unsigned(r->notice.frame),0,!caught};
+        const auto same=std::find_if(kept.begin(),kept.end(),[&](const Game& k){return k.value==value;});
+        if(same!=kept.end())*same=std::move(game);
+        else kept.push_back(std::move(game));
+        std::sort(kept.begin(),kept.end(),[](const Game& a,const Game& b){return a.value>b.value;});
+        if(kept.size()>10)kept.pop_back();
+    }
+    std::cout<<"  no win in "<<runs<<" runs, best value "<<kept[0].value<<" ended "<<kept[0].end<<": ";
+    for(const auto& [f,o]:kept[0].orders)std::cout<<f<<'='<<o<<' ';
+    std::cout<<'\n';
+    return {};
+}
+// Plays a PLAN line from standard input and tells what happens in the house.
+void watch(const fs::path& data,const std::string& id){
+    std::string line;
+    std::getline(std::cin,line);
+    Careful run(data,fs::current_path());
+    if(!run.open(id))return;
+    const auto orders=parsed(line);
+    std::vector<Order> given;
+    std::size_t next=0;
+    std::string last;
+    int points=0;
+    while(!run.over() && run.s.sceneFrame()<9000){
+        // An early frame means "as soon as he is free".
+        if(next<orders.size() && run.s.sceneFrame()>=orders[next].first && (run.free() || (run.hidden() && !run.s.hideCommandPending()))){
+            (void)run.s.inspectRoom(run.here());
+            const bool ok=run.give(orders[next].second);
+            std::cout<<run.s.sceneFrame()<<"   "<<orders[next].second<<(ok?"":" REFUSED")<<'\n';
+            if(ok)given.push_back({unsigned(run.s.sceneFrame()),orders[next].second});
+            ++next;
+        }
+        run.s.advanceScene();
+        const auto seen=run.s.routeStage()->observation();
+        const auto now=run.neighbor()+(run.s.routeStage()->actorFlags()&4u?"(asleep)":"");
+        if(now!=last || seen.points!=points)std::cout<<run.s.sceneFrame()<<" neighbor "<<now<<" points "<<seen.points<<" woody "<<(run.s.actor() && run.s.actor()->actor()?run.here():std::string("door"))<<(run.hidden()?" hidden":"")<<'\n';
+        last=now;points=seen.points;
+    }
+    if(run.over())std::cout<<"mode "<<int(run.s.terminalReport()->notice.mode)<<" frame "<<run.s.sceneFrame()<<'\n';
+    std::cout<<"PLAN "<<id<<' '<<written(given)<<'\n';
+    const auto* route=run.s.routeStage();
+    std::cout<<"played:";
+    for(const auto& t:route->tricksPlayed())std::cout<<' '<<t;
+    std::cout<<"\nwaiting:";
+    for(const auto& r:route->recipes())if(r.trick && route->record(r.product) && route->record(r.product)->active)std::cout<<' '<<r.product;
+    std::cout<<"\nheld:";
+    for(const auto& i:route->itemNames())if(run.s.heldItem(i)>0)std::cout<<' '<<i;
+    std::cout<<'\n';
+}
+bool finish(const fs::path& data,const std::string& id,bool look,unsigned seconds,unsigned seed){
+    using Mode=nfh84::rules::Mode;
+    const auto fresh=[&](const char* what){
+        const auto dir=fs::current_path()/("routes-"+id+"-"+what);
+        fs::remove_all(dir);
+        fs::create_directory(dir);
+        return dir;
+    };
+    bool good=true;
+    const auto say=[&](const char* what,bool ok,const nfh::b84::rebuild::PeepTerminalReport* r){
+        std::cout<<(ok?"ok   ":"FAIL ")<<id<<' '<<what;
+        if(r)std::cout<<" mode="<<int(r->notice.mode)<<" frame="<<r->notice.frame<<" points="<<r->notice.quota<<" tricks="<<r->notice.distinctTricks;
+        std::cout<<'\n';
+        good=good && ok;
+    };
+    std::string plan;
+    for(const auto& [level,orders]:routeWins)if(id==level)plan=orders;
+    if(look){
+        plan=written(search(data,fresh("search"),id,seed,seconds));
+        std::cout<<"PLAN "<<id<<' '<<plan<<'\n';
+    } else {
+        { // He walks up to the neighbor.
+            Careful run(data,fresh("caught"));
+            auto& s=run.s;
+            if(!run.open(id)){say("open",false,nullptr);return false;}
+            while(!run.over() && s.sceneFrame()<4000){
+                if(run.free()){
+                    const auto he=run.neighbor();
+                    if(run.linked(run.here(),he))(void)run.give("room:"+he);
+                    else for(const char* e:{"anc","lir","kit","bed"})if(const auto next=run.toward(e)){(void)run.give("room:"+*next);break;}
+                }
+                s.advanceScene();
+            }
+            const auto* r=s.terminalReport();
+            say("caught",r && r->notice.mode==Mode::caught && !r->notice.won && !r->profileResult,r);
+        }
+        { // In the wardrobe until the clock runs out: never seen, nothing won.
+            Careful run(data,fresh("timeout"));
+            if(!run.open(id))return false;
+            const bool hidden=run.give("hide");
+            run.finish();
+            const auto* r=run.s.terminalReport();
+            say("timeout",hidden && r && r->notice.mode!=Mode::caught && !r->notice.won,r);
+        }
+    }
+    const auto profile=fresh("won");
+    Careful run(data,profile);
+    if(!run.open(id))return false;
+    run.camera=!look;
+    run.play(parsed(plan));
+    run.finish();
+    for(const auto& [what,ticks]:run.longest)std::cout<<"  BLANK "<<what<<" for "<<ticks<<" ticks\n";
+    const auto* r=run.s.terminalReport();
+    nfh::b84::rebuild::UserData reopened(run.s.data().catalog());
+    const bool kept=r && r->notice.won && r->save==nfh::b84::rebuild::StageSaveStatus::written && reopened.load(profile) &&
+                    reopened.findLevel(id)->quota==r->notice.quota && reopened.findLevel(id)->score==r->notice.distinctTricks;
+    say("won-and-saved",kept && run.longest.empty(),r);
+    return good;
+}
+}
+int main(int argc,char** argv){
+    assert(argc>=2);
+    bool good=true;
+    const std::string only=argc>2?argv[2]:"",part=argc>3?argv[3]:"";
+    for(const auto* id:levels)if(only.empty() || only==id){
+        if(part=="watch"){watch(argv[1],id);return 0;}
+        if(part.empty() || part=="patrol")good=patrol(argv[1],id,!only.empty())&&good;
+        if(part.empty() || part=="pranks")good=pranks(argv[1],id,!only.empty())&&good;
+        if(part.empty() || part=="finish" || part=="search")good=finish(argv[1],id,part=="search",argc>4?std::stoul(argv[4]):50,argc>5?std::stoul(argv[5]):7)&&good;
+    }
+    std::cout<<(good?"ROUTES_OK\n":"ROUTES_BAD\n");
+    return good?0:1;
+}

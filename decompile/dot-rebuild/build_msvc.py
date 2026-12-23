@@ -37,7 +37,7 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_start/test_peep_handoff.cpp",
     "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
     "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
-QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path")}
+QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path", "routes")}
 CASES = {**CASES, **UNITS, **QUEUES}
 RUNNABLE += [*UNITS, *QUEUES]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
@@ -63,6 +63,7 @@ def main():
     parser.add_argument("--data", type=Path)
     parser.add_argument("--tests", nargs="+", default=[], choices=["all", *RUNNABLE])
     parser.add_argument("--no-host", action="store_true")
+    parser.add_argument("--no-run", action="store_true", help="build the tests and stop")
     parser.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) // 2))
     args = parser.parse_args()
     if args.tests and not args.data:
@@ -141,6 +142,7 @@ def main():
     def run_case(name):
         exe = out / f"test_{name}.exe"
         link(exe, [built[p] for p in [*shared, *miniz, Path(CASES[name])]], "/SUBSYSTEM:CONSOLE")
+        if args.no_run: return True
         work = out / f"run_{name}"
         shutil.rmtree(work, ignore_errors=True)  # tests insist on a fresh profile directory
         work.mkdir()
@@ -148,21 +150,29 @@ def main():
         if name == "house":
             house_variants(work)
             params.append(str(work))
+        if name == "routes":  # the fourteen-level copy of the same data
+            subprocess.run([sys.executable, str(ROOT / "make_campaign_data.py"), str(data), str(work / "data")], check=True, capture_output=True)
+            params[1] = str(work / "data")
         if name in {"engine_audio", "engine_music"}: runs = [[*params, str(data / n)] for n in ("sfxdata.bnd", "sfxdatahigh.bnd")]
         else: runs = [params]
-        begin, text, code = time.time(), "", 0
-        for command in runs:
+        if name == "routes":  # eleven levels, each on its own
+            runs = [[*params, f"level_{n}"] for n in ("pie", "bath", "piano", "art", "suntan", "pig", "barbecue", "laundry", "fitness", "DIY", "hunter")]
+        begin = time.time()
+        def run(command):
             try:
-                done = subprocess.run(command, cwd=work, capture_output=True, text=True, errors="replace", timeout=300)
-                text, code = text + done.stdout + done.stderr, code or done.returncode
+                done = subprocess.run(command, cwd=work, capture_output=True, text=True, errors="replace", timeout=300, stdin=subprocess.DEVNULL)
+                return done.stdout + done.stderr, done.returncode
             except subprocess.TimeoutExpired:
-                text, code = text + "\nTIMEOUT", 1
+                return "\nTIMEOUT", 1
+        with ThreadPoolExecutor(4 if name == "routes" else 1) as own:
+            ended = list(own.map(run, runs))
+        text, code = "".join(t for t, _ in ended), next((c for _, c in ended if c), 0)
         (out / f"{name}.log").write_text(text, encoding="utf-8")
         print(f"{'PASS' if code == 0 else 'FAIL'} {name} {time.time() - begin:.0f}s" + ("" if code == 0 else f" exit={code}\n" + text[-700:]), flush=True)
         return code == 0
     with ThreadPoolExecutor(args.jobs) as pool:
         results = list(pool.map(run_case, names))
-    print(f"{sum(results)}/{len(results)} replay tests passed")
+    print(f"{sum(results)}/{len(results)} replay tests {'built' if args.no_run else 'passed'}")
     raise SystemExit(0 if all(results) else 1)
 
 

@@ -59,6 +59,21 @@ inline std::optional<std::int32_t> resolve_live_action_duration(
     return longest > 0 ? longest - 1 : 0;
 }
 
+// Art's doors are the only ones timed "auto". Fill in what the Loader would,
+// so every door consumer keeps reading one explicit number.
+// anims() -> {generic, level} is only called when a door needs it.
+template<class Anims> void resolve_door_ticks(asset::ObjectIndex& objects, Anims&& anims) {
+    std::optional<std::pair<asset::AnimationIndex, asset::AnimationIndex>> loaded;
+    for (auto& [name, door] : objects.objects) {
+        if (door.kind != asset::DefKind::door || !door.gfxKey) continue;
+        for (auto& action : door.actions) if (!action.explicitTicks) {
+            if (!loaded) loaded.emplace(anims());
+            action.explicitTicks = resolve_live_action_duration(action, std::nullopt, *door.gfxKey,
+                                                                loaded->first, loaded->second);
+        }
+    }
+}
+
 struct PeepLiveActionTimings {
     WoodyDurations woody;
     std::int32_t ark_open = 0, ark_close = 0, ark_take = 0, woody_surprise = 0;

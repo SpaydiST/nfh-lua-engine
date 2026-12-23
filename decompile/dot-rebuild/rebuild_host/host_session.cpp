@@ -45,6 +45,7 @@ OpenStage HostSession::openResources(const std::string& id) {
     last_error_.clear();
     try {
         auto resources=readLevel(gamedata_,id);
+        if(id=="level_piano")nfh84::config::dropRepeatedPlacements(resources.layout);
         if(resources.layout.rooms.empty()) throw std::runtime_error("level contains no rooms");
         std::size_t first=0;
         for(std::size_t i=0;i<resources.layout.rooms.size();++i) {

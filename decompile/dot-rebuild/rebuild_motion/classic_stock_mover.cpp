@@ -1,5 +1,7 @@
 #include "classic_stock_mover.hpp"
 
+#include "../rebuild_start/live_action_duration.hpp"
+
 #include <array>
 #include <map>
 #include <utility>
@@ -122,6 +124,7 @@ struct ClassicStockMover::State {
     std::optional<routing::Point> target;
     bool pending = false;
     std::weak_ptr<ClassicStockApproachJob> current;
+    bool general = false;
 };
 
 std::optional<ClassicStockMover> ClassicStockMover::bind(
@@ -251,6 +254,106 @@ std::optional<ClassicStockMover> ClassicStockMover::bind(
     }
 }
 
+std::optional<ClassicStockMover> ClassicStockMover::bindGeneral(
+    const nfh::bnd::Archive& archive, std::string_view stage, std::string* why) {
+    const auto refuse = [&](std::string text) {
+        if (why) *why = std::move(text);
+        return std::optional<ClassicStockMover>{};
+    };
+    try {
+        const auto prefix = std::string(stage) + "/";
+        const auto common = assets::parseObjectsXml(read(archive,"generic/objects.xml"));
+        auto definitions = assets::parseObjectsXml(read(archive,prefix+"objects.xml"));
+        rebuild::startup::resolve_door_ticks(definitions,[&] {
+            return std::pair{assets::parseAnimsXml(read(archive,"generic/anims.xml")),
+                             assets::parseAnimsXml(read(archive,prefix+"anims.xml"))};
+        });
+        const auto& episode = definitions;
+        const auto layout = config::parseLayout(read(archive,prefix+"level.xml"));
+        auto s = std::make_shared<State>();
+        s->general = true;
+        for (const auto* index : {&common,&episode}) if (const auto* def = index->object(neighbor))
+            for (const auto& row : def->speeds) if (row.speed && *row.speed > 0)
+                s->speeds.set(row.animation,{*row.speed,row.start.value_or(0),row.noise.value_or(0)});
+        if (!s->speeds.lookup("mg1") || !s->speeds.lookup("mg3")) return refuse("neighbor has no walking speeds");
+        for (const auto* index : {&common,&episode}) for (const auto& [key,def] : index->objects) {
+            if (key == neighbor || (def.kind != assets::DefKind::object && def.kind != assets::DefKind::actor)) continue;
+            // GLObject::getHotspotPosition falls back to the anchor itself.
+            s->targets.insert_or_assign(key,TargetShape{{},std::nullopt,
+                namedOffset(def,neighbor).value_or(routing::Point{0,0}),namedOffset(def,neighborOut),
+                def.uniqueAction("enter",neighbor)!=nullptr,def.uniqueAction("leave",neighbor)!=nullptr,key});
+        }
+        bool actorFound = false;
+        for (const auto& room : layout.rooms) {
+            if (s->graph.findRoom(room.name)) return refuse("room listed twice: "+room.name);
+            const auto roomId = s->graph.addRoom(room.name);
+            s->paths.push_back({{room.path1.x,room.path1.y},{room.path2.x,room.path2.y}});
+            for (const auto& p : room.placements) {
+                if (p.name != neighbor) continue;
+                const auto initial = config::initializeRoomPlacement(p);
+                if (actorFound || !initial.visible) return refuse("neighbor is hidden or placed twice");
+                actorFound = true;
+                s->actor = {{std::string(neighbor),roomId,{initial.position.x,initial.position.y}},
+                            MoveMode::normal,initial.animation,false};
+            }
+        }
+        if (!actorFound) return refuse("neighbor is not placed in level.xml");
+        for (const auto& room : layout.rooms) for (const auto& link : room.edges) {
+            const auto from = s->graph.findRoom(room.name), to = s->graph.findRoom(link.target);
+            const auto edge = room.name+" -> "+link.target;
+            if (!to || *to == *from) return refuse("bad room link "+edge);
+            const auto* open = episode.object(link.doorIn);
+            const auto* close = episode.object(link.doorOut);
+            if (!open) open = common.object(link.doorIn);
+            if (!close) close = common.object(link.doorOut);
+            // A door without neighbor actions is Woody's alone (the front door).
+            if (!open || !close || !open->uniqueAction("enter",neighbor) || !close->uniqueAction("leave",neighbor))
+                continue;
+            const auto geometry = resolveAuthoredDoorGeometry(layout,episode,room.name,link.target,neighbor);
+            if (!geometry.leg || geometry.leg->departure.name != link.doorIn ||
+                geometry.leg->arrival.name != link.doorOut) return refuse("no neighbor hotspots on the doors "+edge);
+            const auto indexDoor = [&](const AuthoredDoorEndpoint& endpoint) {
+                const auto [it,inserted] = s->doorRooms.emplace(endpoint.name,endpoint.room);
+                if (!inserted && it->second != endpoint.room) return std::optional<routing::DoorId>{};
+                auto id = s->graph.findDoor(endpoint.name);
+                if (!id) {
+                    id = s->graph.addDoor(endpoint.name,endpoint.anchor,0);
+                    const auto* def = episode.object(endpoint.name);
+                    s->graph.setHotspot(*id,std::string(neighbor),*namedOffset(*def,neighbor));
+                    s->graph.setHotspot(*id,std::string(neighborOut),*namedOffset(*def,neighborOut));
+                }
+                return id;
+            };
+            const auto a = indexDoor(geometry.leg->departure), b = indexDoor(geometry.leg->arrival);
+            const auto enter = ordinaryDoorAction(*open,"enter"), leave = ordinaryDoorAction(*close,"leave");
+            if (!a || !b || !enter || !leave) return refuse("unsupported door actions "+edge);
+            if (!s->legs.emplace(std::make_pair(from->value,to->value),Leg{*geometry.leg,*enter,*leave}).second)
+                return refuse("room link listed twice "+edge);
+            s->graph.addLink(*from,{*to,*a,*b,nt::signed_bits(link.cost)});
+        }
+        return ClassicStockMover(std::move(s));
+    } catch (const std::exception& e) {
+        return refuse(e.what());
+    }
+}
+
+bool ClassicStockMover::leaveAt(const ClassicStockTarget& used) {
+    auto& s = *state_;
+    const auto subject = s.targets.find(used.name);
+    if (!s.general || s.pending || subject == s.targets.end() || snapshot().room != used.room) return false;
+    if (subject->second.exit) s.actor.location.position = add(used.anchor,*subject->second.exit);
+    return true;
+}
+
+bool ClassicStockMover::relocate(std::string_view room, routing::Point position) {
+    auto& s = *state_;
+    const auto id = s.graph.findRoom(room);
+    if (!s.general || s.pending || !id) return false;
+    s.actor.location.room = *id;
+    s.actor.location.position = position;
+    return true;
+}
+
 StockNeighborSnapshot ClassicStockMover::snapshot() const {
     const auto& s = *state_;
     const auto room = s.actor.location.room;
@@ -273,6 +376,11 @@ bool ClassicStockMover::setNativeMotionMode(std::uint32_t mode) noexcept {
     else if (mode == 3 && s.speeds.lookup("mrwc0")) s.actor.mode = MoveMode::mrwc;
     // Level_Pie::run writes 6 at 0x461af4 and 0 at 0x461f26.
     // Only the two KIT approaches are evidenced in this carrying interval.
+    // An authored route names its own mode, so there the speed row decides.
+    else if (s.general && mode == 1) s.actor.mode = MoveMode::sneak;
+    else if (s.general && mode == 4 && s.speeds.lookup("mgbowling1")) s.actor.mode = MoveMode::bowling;
+    else if (s.general && mode == 5 && s.speeds.lookup("skate1")) s.actor.mode = MoveMode::skate;
+    else if (s.general && mode == 6 && s.speeds.lookup(pieWalk[0])) s.actor.mode = MoveMode::piewalk;
     else if (mode == 6 && s.speeds.lookup(pieWalk[0]) &&
              s.graph.room(s.actor.location.room).name == "kit") s.actor.mode = MoveMode::piewalk;
     else return false;
@@ -285,7 +393,7 @@ std::optional<AnimationSpeed> ClassicStockMover::authoredSpeed(std::string_view 
 
 std::optional<AuthoredApproach> ClassicStockMover::liveContact(const ClassicStockTarget& target) const {
     const auto m = state_->targets.find(target.name);
-    if (m == state_->targets.end() || m->second.room != target.room || !m->second.contact) return std::nullopt;
+    if (m == state_->targets.end() || (!state_->general && m->second.room != target.room) || !m->second.contact) return std::nullopt;
     return AuthoredApproach{target.name,target.room,target.anchor,m->second.contact,
                             add(target.anchor,*m->second.contact)};
 }
@@ -504,7 +612,7 @@ private:
 nt::ActorJobQueue::Job ClassicStockMover::makeApproach(StockNeighborGoal goal, nt::EntityId actor,
     NeighborDoorFlags flags, NeighborDoorLeaseProvider reserve) {
     if (state_->pending || !actor || state_->actor.location.room.value >= state_->graph.roomCount()) return {};
-    if (state_->actor.mode == MoveMode::piewalk && (goal.room != "kit" || !goal.contact)) return {};
+    if (!state_->general && state_->actor.mode == MoveMode::piewalk && (goal.room != "kit" || !goal.contact)) return {};
     auto job = std::make_shared<ClassicStockApproachJob>(state_,std::move(goal),actor,std::move(flags),std::move(reserve));
     state_->current = job;
     state_->pending = true;

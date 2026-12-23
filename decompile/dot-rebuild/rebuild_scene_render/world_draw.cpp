@@ -42,8 +42,9 @@ SceneDrawCatalog::Scope SceneDrawCatalog::parse_scope(DrawScopeSource source) {
     out.animation=AnimationMedia::parse(source.animations);
     out.offsets=asset::parseNativeGfxDataXml(source.graphics);
     md::scan_xml(source.objects,[&](const std::vector<md::Tag>& path){
-        if (path.size()!=1) return;
-        const auto& tag=path[0];
+        // Ten levels wrap the whole list in <objects>.
+        if (path.size()!=(path[0].name=="objects"?2u:1u)) return;
+        const auto& tag=path.back();
         if (tag.name!="object" && tag.name!="actor" && tag.name!="door") return;
         const auto* key=tag.get("name");
         const auto* def=key ? authored.object(*key) : nullptr;

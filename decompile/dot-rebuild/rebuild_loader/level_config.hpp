@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -94,6 +95,14 @@ std::vector<Stage> parseLevelData(std::string_view xml);
 // Native grouped catalog. Preserves source ordering and named empty sets.
 std::vector<StageGroup> parseGroupedLevelData(std::string_view xml);
 Layout parseLayout(std::string_view xml);
+// Piano's level.xml places lir/score twice, identically. The world has one
+// object per name, so only the first row may stay.
+inline void dropRepeatedPlacements(Layout& layout) {
+    std::set<std::string> seen;
+    for (auto& room : layout.rooms)
+        for (auto p = room.placements.begin(); p != room.placements.end();)
+            p = seen.insert(p->name).second ? p + 1 : room.placements.erase(p);
+}
 std::vector<Trick> parseTricks(std::string_view xml);
 struct NearObjectOnce {
     std::string actor, behavior, object;

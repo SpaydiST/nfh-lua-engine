@@ -18,6 +18,12 @@ class ClassicStockMover {
 public:
     [[nodiscard]] static std::optional<ClassicStockMover> bind(
         const nfh::bnd::Archive&, std::string_view stage);
+    // Same walking, door and Use jobs for any classic house, bound to the
+    // level's own files: every neighbor hotspot, door link and speed row.
+    // The room of a target is the one its live record reports. `why` names
+    // the first authored fact that stopped the binding.
+    [[nodiscard]] static std::optional<ClassicStockMover> bindGeneral(
+        const nfh::bnd::Archive&, std::string_view stage, std::string* why = nullptr);
     ClassicStockMover(ClassicStockMover&&) noexcept = default;
     ClassicStockMover& operator=(ClassicStockMover&&) noexcept = default;
     ClassicStockMover(const ClassicStockMover&) = delete;
@@ -55,6 +61,10 @@ public:
     // This writes only neighbor_out of the LeaveJob subject, before timed Use.
     bool applyLeave(const ClassicStockTarget& used);
     bool applyLeave(const ClassicStockTarget& engaged, const ClassicStockTarget& leaveTarget);
+    // General binding only. Steps to neighbor_out where the object has one.
+    bool leaveAt(const ClassicStockTarget& used);
+    // World::setObjectRoomAndNotify + setObjectPositionAndNotify (0x462ca0).
+    bool relocate(std::string_view room, routing::Point position);
 
 private:
     struct State;

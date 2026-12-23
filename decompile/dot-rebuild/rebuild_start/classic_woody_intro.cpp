@@ -48,21 +48,28 @@ struct ClassicWoodyIntro::State {
 
 std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive& archive,std::string_view stage) {
     const bool pie=stage=="level_pie";
-    if(stage!="level_sofa" && stage!="level_mail" && !pie)return {};
+    // The other stages share this entrance; everything below is checked
+    // against their own level files, never assumed from the stage name.
+    const bool classic=stage=="level_sofa" || stage=="level_mail" || pie;
+    if(!classic && (stage.substr(0,6)!="level_" || stage=="level_peep"))return {};
     try {
         const auto prefix=std::string(stage)+"/";
         const auto layout=conf::parseLayout(read(archive,prefix+"level.xml"));
-        if(layout.alias!="level01")return {};
+        if(classic?layout.alias!="level01":layout.alias.substr(0,5)!="level")return {};
         const auto common=starts::parseObjectsXml(read(archive,"generic/objects.xml"));
-        const auto episode=starts::parseObjectsXml(read(archive,prefix+"objects.xml"));
+        auto episode=starts::parseObjectsXml(read(archive,prefix+"objects.xml"));
         const auto* woody=common.object("woody");
-        if(!woody || woody->kind!=starts::DefKind::actor || woody->gfxKey!="woody" || episode.object("woody"))return {};
+        if(!woody || woody->kind!=starts::DefKind::actor || woody->gfxKey!="woody")return {};
+        // Piano adds one Woody action of its own; the entrance must stay generic.
+        if(const auto* extra=episode.object("woody");extra && (classic || !extra->speeds.empty() || extra->uniqueAction("start","woody")))
+            return {};
         const auto* start=woody->uniqueAction("start","woody");
         if(!start || start->actorBegin!="start" || start->actorAfter || start->objectBegin || start->objectAfter ||
            start->explicitTicks || (start->noise && *start->noise!=0) || start->behavior || start->behaviorActor ||
            start->hasAlwaysAttribute)return {};
         const auto defaultAnims=starts::parseAnimsXml(read(archive,"generic/anims.xml"));
         const auto localAnims=starts::parseAnimsXml(read(archive,prefix+"anims.xml"));
+        if(!classic)resolve_door_ticks(episode,[&]{return std::pair{defaultAnims,localAnims};});
         const auto startTicks=resolve_live_action_duration(*start,"woody",std::nullopt,defaultAnims,localAnims);
         if(startTicks!=8)return {};
 

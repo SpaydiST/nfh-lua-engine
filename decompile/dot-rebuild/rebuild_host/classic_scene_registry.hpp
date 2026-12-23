@@ -49,6 +49,9 @@ public:
         }
         return result;
     }
+    // Authored routes also place, remove and swap actor records (Piano's
+    // football) and may put an object back in a different room.
+    void allowAuthoredMoves() noexcept {authoredMoves_=true;}
     const Record* find(std::string_view key) const noexcept {
         const auto i=records_.find(key);return i==records_.end()?nullptr:&i->second;
     }
@@ -70,7 +73,7 @@ public:
     // Rank describes a particular live drawable registration, not that ID.
     bool remove(Id id,std::uint64_t generation) {
         const auto key=ids_.find(id);
-        if(key==ids_.end() || kinds_.at(key->second)!=nfh84::assets::DefKind::object)return false;
+        if(key==ids_.end() || !movable(key->second))return false;
         auto& row=records_.at(key->second);
         if(!row.active || row.incarnation!=generation || !row.room || !row.point)return false;
         row.active=false;
@@ -81,13 +84,14 @@ public:
     bool place(Id id,std::uint64_t generation,std::string_view room,std::int32_t layer,
                std::optional<b84::routing::Point> newAnchor=std::nullopt) {
         const auto key=ids_.find(id);
-        if(key==ids_.end() || kinds_.at(key->second)!=nfh84::assets::DefKind::object)return false;
+        if(key==ids_.end() || !movable(key->second))return false;
         auto& row=records_.at(key->second);
         if(row.active || row.incarnation!=generation || generation==std::numeric_limits<std::uint64_t>::max() ||
-           room.empty() || (row.room && *row.room!=room) ||
+           room.empty() || (!authoredMoves_ && row.room && *row.room!=room) ||
            (!newAnchor && (!row.room || !row.point)) || layer<0 || layer>4)return false;
         auto next=row;
-        if(newAnchor){next.room=room;next.point=newAnchor;}
+        next.room=room;
+        if(newAnchor)next.point=newAnchor;
         next.layer=layer;
         // Native Place (0x4794b0) starts the default ms clip at frame 0.
         next.animation=u"ms";
@@ -107,8 +111,7 @@ public:
         door_timing::Name animation={}) {
         const auto oldKey=ids_.find(oldId), nextKey=ids_.find(newId);
         if(oldKey==ids_.end() || nextKey==ids_.end() || oldKey==nextKey ||
-           kinds_.at(oldKey->second)!=nfh84::assets::DefKind::object ||
-           kinds_.at(nextKey->second)!=nfh84::assets::DefKind::object)return false;
+           !movable(oldKey->second) || !movable(nextKey->second))return false;
         auto& outgoing=records_.at(oldKey->second);auto& incoming=records_.at(nextKey->second);
         if(!outgoing.active || !outgoing.room || incoming.active || oldGeneration!=outgoing.incarnation ||
            newGeneration!=incoming.incarnation || newGeneration==std::numeric_limits<std::uint64_t>::max() ||
@@ -136,6 +139,11 @@ public:
         return true;
     }
 private:
+    bool movable(const std::string& name) const {
+        const auto kind=kinds_.at(name);
+        return kind==nfh84::assets::DefKind::object || (authoredMoves_ && kind==nfh84::assets::DefKind::actor);
+    }
+    bool authoredMoves_=false;
     bool ranked(const Record& record) const {
         return record.layer && *record.layer>=0 && *record.layer<=4 && ordinaryGfx_.count(record.id)!=0;
     }
