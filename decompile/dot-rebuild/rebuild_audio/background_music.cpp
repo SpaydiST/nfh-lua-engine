@@ -27,7 +27,7 @@ struct WaveStream {
     detail::GainWave output;
     explicit WaveStream(MusicBackend::Cue&& input):buffer(std::move(input)) {}
     bool openPaused(unsigned gain) {
-        return output.open({&buffer.cue,&buffer.bridge,buffer.start,true},gain,true);
+        return output.open({&buffer.cue,&buffer.bridge,buffer.start,true},gain,true,true);
     }
     bool setPaused(bool paused) noexcept {return output.setPaused(paused);}
 };

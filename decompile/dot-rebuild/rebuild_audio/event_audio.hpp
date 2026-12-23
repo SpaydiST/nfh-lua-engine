@@ -1,11 +1,14 @@
 #pragma once
 #include "../rebuild_scene_render/scene_media.hpp"
 #include <array>
+#include <atomic>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace nfh::b84::audio {
@@ -38,6 +41,8 @@ struct EventHit {
 // due when appended; this never compares wrapping world frame numbers.
 class EventAudio {
 public:
+    EventAudio()=default;
+    ~EventAudio(){stopWarming();}
     void reset();
     template<class Journal>
     std::vector<EventHit> drain(std::uint64_t scene, const Journal& journal,
@@ -52,6 +57,7 @@ public:
             clearMedia();
             game_=&game;
             sound_=sound;
+            warmJingles();
         }
         std::vector<EventHit> out;
         if (next_>journal.size()) {
@@ -74,6 +80,14 @@ private:
     void clearMedia();
     static std::string choose(std::optional<std::uint32_t> event, std::string_view music, std::uint32_t roll);
     EventHit resolve(const std::string& name);
+    // MP3 jingles take 50-400 ms to decode, too long for the moment a trick
+    // succeeds. The thread gets copies of the bytes, never the archive.
+    void warmJingles();
+    void stopWarming() noexcept;
+    std::thread warmer_;
+    std::atomic<bool> stopWarm_{false};
+    std::mutex warmGuard_;
+    std::map<std::string,std::shared_ptr<const scene_render::PcmCue>> warm_;
     std::optional<std::uint64_t> scene_;
     std::size_t next_=0;
     const bnd::Archive* game_=nullptr;

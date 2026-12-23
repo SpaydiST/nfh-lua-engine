@@ -1,5 +1,7 @@
 #include "actor_lab.hpp"
 #include <algorithm>
+#include <map>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -7,14 +9,25 @@
 namespace nfh::rebuild {
 namespace {
 std::string asText(const bnd::Bytes& data){return {data.begin(),data.end()};}
-std::vector<nfh84::assets::ObjectIndex> readScopes(const bnd::Archive& archive,const std::string& stage) {
+using Scope=std::shared_ptr<const nfh84::assets::ObjectIndex>;
+// Every door a click or a tick considers builds an ActorLab, and parsing these
+// two files each time costs ~3 ms. Equal bytes give the same definitions.
+Scope parsed(const std::string& path,bnd::Bytes bytes) {
+    static thread_local std::map<std::string,std::pair<bnd::Bytes,Scope>> cache;
+    auto& slot=cache[path];
+    if(!slot.second || slot.first!=bytes) {
+        slot.second=std::make_shared<const nfh84::assets::ObjectIndex>(nfh84::assets::parseObjectsXml(asText(bytes)));
+        slot.first=std::move(bytes);
+    }
+    return slot.second;
+}
+std::vector<Scope> readScopes(const bnd::Archive& archive,const std::string& stage) {
     if(stage.empty()||stage.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
         throw std::invalid_argument("invalid scope for native actor definitions");
-    std::vector<nfh84::assets::ObjectIndex> scopes;
+    std::vector<Scope> scopes;
     const auto add=[&](const std::string& path){
         try {
-            auto bytes=archive.read(path);
-            scopes.push_back(nfh84::assets::parseObjectsXml(asText(bytes)));
+            scopes.push_back(parsed(path,archive.read(path)));
         } catch(const std::out_of_range&) {
             // Archive entry missing. A malformed present scope must fail closed.
         }
@@ -59,14 +72,14 @@ ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
     std::optional<b84::motion::BoundActorSpeeds> selected;
     unsigned definitions=0;
     for(const auto& scope:scopes) {
-        const auto* def=scope.object(id);
+        const auto* def=scope->object(id);
         // A level file may only add actions to the generic actor (Piano).
         if(!def || (def->speeds.empty() && std::any_of(scopes.begin(),scopes.end(),[&](const auto& other){
-            const auto* full=other.object(id);
+            const auto* full=other->object(id);
             return full && !full->speeds.empty();
         })))continue;
         if(++definitions>1){status_=ActorBindStatus::ambiguous_definition;return;}
-        selected=b84::motion::bindActorSpeeds(scope,id);
+        selected=b84::motion::bindActorSpeeds(*scope,id);
     }
     if(!selected){status_=ActorBindStatus::no_definition;return;}
     // The verified normal walk patterns cover both axes. Prefer exposing

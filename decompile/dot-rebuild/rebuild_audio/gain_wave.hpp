@@ -3,11 +3,15 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <cstring>
+#include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <utility>
+#include <vector>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -138,20 +142,38 @@ struct DevicePcm {
 };
 
 #if defined(_WIN32) || defined(NFH_AUDIO_TEST_WINMM)
+// waveOutOpen and waveOutClose take tens to hundreds of ms and stall other
+// streams' waveOutWrite meanwhile, so finished devices are kept for reuse.
+struct IdleDevice {
+    std::uint32_t rate; std::uint16_t channels,bits; // source format
+    unsigned deviceRate; bool convert,pollOnly;
+    HWAVEOUT device; HANDLE ready;
+};
+struct IdleDevices {
+    std::mutex guard;
+    std::vector<IdleDevice> list; // the process exit closes what is left
+    static IdleDevices& get(){static IdleDevices idle;return idle;}
+    void drop() noexcept {
+        std::lock_guard<std::mutex> lock(guard);
+        for(const auto& d:list){waveOutClose(d.device);CloseHandle(d.ready);}
+        list.clear();
+    }
+};
+
 // CALLBACK_EVENT wakes our refill thread; no code runs on a WinMM callback.
 // UI controls and refill share one lock. Neither needs a scene or game lock.
 // Destruction joins the worker, resets all submitted buffers, then unprepares
 // the stationary headers before releasing the event or the source owner.
 class GainWave {
     struct Block {WAVEHDR header{}; bnd::Bytes bytes; unsigned gain=fullGain;};
-    std::array<Block,4> blocks_{};
+    std::array<Block,10> blocks_{}; // 150 ms rides out a late refill
     std::size_t prepared_=0,head_=0,queued_=0;
     HWAVEOUT device_{};
     HANDLE ready_{};
     std::thread refill_;
     std::mutex guard_;
     std::atomic<bool> closing_{false},ended_{false};
-    bool paused_=true,refresh_=false,pollOnly_=false;
+    bool paused_=true,refresh_=false,pollOnly_=false,reuse_=false,broken_=false;
     std::uint64_t base_=0,next_=0;
     DevicePcm pcm_;
     unsigned gain_=fullGain;
@@ -178,13 +200,47 @@ class GainWave {
             if(!frames)break;
             block.gain=gain_;
             block.header.dwBufferLength=static_cast<DWORD>(frames*pcm_.stride());
-            if(waveOutWrite(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR)return false;
+            if(waveOutWrite(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR){broken_=true;return false;}
             next_+=frames;
             ++queued_;
         }
         return queued_!=0;
     }
+    bool takeIdle() {
+        const auto& p=pcm_.source.cue->pcm;
+        auto& idle=IdleDevices::get();
+        std::lock_guard<std::mutex> lock(idle.guard);
+        for(auto it=idle.list.begin();it!=idle.list.end();++it) {
+            if(it->rate!=p.frames_per_second || it->channels!=p.channels || it->bits!=p.bits)continue;
+            const auto found=*it;
+            idle.list.erase(it);
+            if(waveOutPause(found.device)!=MMSYSERR_NOERROR){
+                waveOutClose(found.device);CloseHandle(found.ready);return false;
+            }
+            CloseHandle(ready_);
+            device_=found.device;ready_=found.ready;pollOnly_=found.pollOnly;
+            pcm_.rate=found.deviceRate;pcm_.convert=found.convert;
+            return true;
+        }
+        return false;
+    }
+    bool keepIdle() noexcept {
+        if(!reuse_ || broken_)return false;
+        const auto& p=pcm_.source.cue->pcm;
+        auto& idle=IdleDevices::get();
+        std::lock_guard<std::mutex> lock(idle.guard);
+        if(idle.list.size()>=10)return false;
+        try {
+            idle.list.push_back({p.frames_per_second,p.channels,p.bits,pcm_.rate,
+                                 pcm_.convert,pollOnly_,device_,ready_});
+        } catch(const std::exception&) {return false;}
+        device_={};ready_={};
+        return true;
+    }
     void pump() noexcept {
+#ifndef NFH_AUDIO_TEST_WINMM
+        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_HIGHEST);
+#endif
         DWORD waitMs=INFINITE;
         while(!closing_) {
             const auto result=WaitForSingleObject(ready_,waitMs);
@@ -207,26 +263,33 @@ public:
         if(ready_)SetEvent(ready_);
         if(refill_.joinable())refill_.join();
         if(device_) {
-            waveOutReset(device_);
+            if(waveOutReset(device_)!=MMSYSERR_NOERROR)broken_=true;
             while(prepared_)waveOutUnprepareHeader(device_,&blocks_[--prepared_].header,sizeof(WAVEHDR));
-            waveOutClose(device_);
+            if(broken_ && reuse_)IdleDevices::get().drop();
+            if(!keepIdle())waveOutClose(device_);
         }
         if(ready_)CloseHandle(ready_);
     }
-    bool open(GainPcm source,unsigned gain,bool paused) {
+    // reuse: take a kept device of this format and give it back afterwards.
+    bool open(GainPcm source,unsigned gain,bool paused,bool reuse=false) {
         if(ready_ || !source.valid())return false;
         pcm_={source,source.cue->pcm.frames_per_second,false};
         gain_=std::min(gain,fullGain);
         ready_=CreateEventW(nullptr,FALSE,FALSE,nullptr);
         if(!ready_)return false;
+        reuse_=reuse;
+        const bool idle=reuse && takeIdle();
         WAVEFORMATEX fmt{};
         fmt.wFormatTag=WAVE_FORMAT_PCM;
-        const auto openFormat=[&]{
+        const auto describe=[&]{
             fmt.nChannels=pcm_.convert?2u:source.cue->pcm.channels;
             fmt.wBitsPerSample=pcm_.convert?16u:source.cue->pcm.bits;
             fmt.nSamplesPerSec=pcm_.rate;
             fmt.nBlockAlign=static_cast<WORD>(pcm_.stride());
             fmt.nAvgBytesPerSec=fmt.nSamplesPerSec*fmt.nBlockAlign;
+        };
+        const auto openFormat=[&]{
+            describe();
             HWAVEOUT candidate{};
             auto result=waveOutOpen(&candidate,WAVE_MAPPER,&fmt,reinterpret_cast<DWORD_PTR>(ready_),
                                     0,CALLBACK_EVENT);
@@ -239,7 +302,8 @@ public:
             if(result==MMSYSERR_NOERROR)device_=candidate;
             return result;
         };
-        auto result=openFormat();
+        if(idle)describe();
+        auto result=idle?MMSYSERR_NOERROR:openFormat();
         if(result==WAVERR_BADFORMAT) {
             for(const auto rate:{48000u,44100u}) {
                 const auto& p=source.cue->pcm;
@@ -249,13 +313,14 @@ public:
                 if(result!=WAVERR_BADFORMAT)break;
             }
         }
-        if(result!=MMSYSERR_NOERROR || waveOutPause(device_)!=MMSYSERR_NOERROR)return false;
+        if(result!=MMSYSERR_NOERROR)return false;
+        if(waveOutPause(device_)!=MMSYSERR_NOERROR){broken_=true;return false;}
         try {
             for(auto& block:blocks_) {
                 block.bytes.resize((fmt.nSamplesPerSec*15u/1000u)*fmt.nBlockAlign);
                 block.header.lpData=reinterpret_cast<LPSTR>(block.bytes.data());
                 block.header.dwBufferLength=static_cast<DWORD>(block.bytes.size());
-                if(waveOutPrepareHeader(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR)return false;
+                if(waveOutPrepareHeader(device_,&block.header,sizeof(WAVEHDR))!=MMSYSERR_NOERROR){broken_=true;return false;}
                 ++prepared_;
             }
             ResetEvent(ready_);
@@ -304,7 +369,7 @@ public:
             // may consume its event while paused, so resuming must reclaim
             // returned buffers unconditionally, not wait for another WOM_DONE.
             if(!refillLocked()){ended_=true;return false;}
-            if(waveOutRestart(device_)!=MMSYSERR_NOERROR)return false;
+            if(waveOutRestart(device_)!=MMSYSERR_NOERROR){broken_=true;return false;}
         }
         paused_=pause;
         SetEvent(ready_);
@@ -316,21 +381,80 @@ public:
 
 #if defined(_WIN32) || defined(NFH_AUDIO_TEST_WINMM)
 namespace nfh::b84::audio {
-class WaveVoice {
-    std::shared_ptr<const scene_render::PcmCue> cue_;
-    unsigned gain_=detail::fullGain;
-    detail::GainWave device_; // destroyed before cue_
-public:
-    bool play(std::shared_ptr<const scene_render::PcmCue> cue) {
-        if(!cue || cue_)return false;
-        cue_=std::move(cue);
-        return device_.open({cue_.get()},gain_,false);
+// One thread makes every device call for event voices, in posting order, so
+// the UI thread never waits on WinMM.
+class AudioThread {
+    std::mutex guard_;
+    std::condition_variable wake_;
+    std::deque<std::function<void()>> jobs_;
+    bool closing_=false;
+    std::thread worker_;
+    void run() {
+        for(;;) {
+            std::function<void()> job;
+            {
+                std::unique_lock<std::mutex> lock(guard_);
+                wake_.wait(lock,[&]{return closing_ || !jobs_.empty();});
+                if(jobs_.empty())return;
+                job=std::move(jobs_.front());
+                jobs_.pop_front();
+            }
+            job();
+        }
     }
-    bool done() const noexcept {return device_.done();}
-    bool setPaused(bool pause) noexcept {return device_.setPaused(pause);}
-    void setGain(unsigned level) noexcept {
+    AudioThread() {
+        detail::IdleDevices::get(); // constructed first, destroyed after this
+        worker_=std::thread(&AudioThread::run,this);
+    }
+    ~AudioThread() {
+        {std::lock_guard<std::mutex> lock(guard_);closing_=true;}
+        wake_.notify_one();
+        worker_.join();
+    }
+public:
+    static AudioThread& get(){static AudioThread audio;return audio;}
+    void post(std::function<void()> job) {
+        {std::lock_guard<std::mutex> lock(guard_);jobs_.push_back(std::move(job));}
+        wake_.notify_one();
+    }
+};
+
+// play() only queues the voice; a device failure shows up later as done().
+class WaveVoice {
+    struct State {
+        std::shared_ptr<const scene_render::PcmCue> cue;
+        detail::GainWave device; // destroyed before cue
+        std::atomic<bool> failed{false};
+    };
+    std::shared_ptr<State> state_;
+    unsigned gain_=detail::fullGain;
+public:
+    WaveVoice()=default;
+    WaveVoice(const WaveVoice&)=delete;
+    WaveVoice& operator=(const WaveVoice&)=delete;
+    ~WaveVoice() { // closing also happens on the audio thread
+        if(state_)AudioThread::get().post([state=std::move(state_)]{});
+    }
+    bool play(std::shared_ptr<const scene_render::PcmCue> cue) {
+        if(!cue || state_)return false;
+        state_=std::make_shared<State>();
+        state_->cue=std::move(cue);
+        AudioThread::get().post([state=state_,gain=gain_]{
+            if(!state->device.open({state->cue.get()},gain,false,true))state->failed=true;
+        });
+        return true;
+    }
+    bool done() const noexcept {return state_ && (state_->failed || state_->device.done());}
+    bool setPaused(bool pause) {
+        if(!state_ || done())return false;
+        AudioThread::get().post([state=state_,pause]{
+            if(!state->failed && !state->device.setPaused(pause))state->failed=true;
+        });
+        return true;
+    }
+    void setGain(unsigned level) {
         gain_=level;
-        device_.setGain(level);
+        if(state_)AudioThread::get().post([state=state_,level]{state->device.setGain(level);});
     }
 };
 }

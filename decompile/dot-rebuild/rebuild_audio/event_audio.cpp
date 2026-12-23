@@ -195,7 +195,41 @@ std::string event_member(std::uint32_t event,unsigned variant) {
     return std::string("sfx/")+family.stem+(family.count==1?"":std::to_string(variant+1))+".wav";
 }
 
+void EventAudio::stopWarming() noexcept {
+    stopWarm_=true;
+    if(warmer_.joinable())warmer_.join();
+    stopWarm_=false;
+}
+void EventAudio::warmJingles() {
+#ifdef _WIN32
+    if(!sound_)return;
+    std::vector<std::pair<std::string,bnd::Bytes>> packed;
+    for(const auto* stem:{"success_normal","success_perfect","joke","caught","failed"}) {
+        const auto name=std::string("music/jingle_")+stem+".mp3";
+        try {
+            const auto physical=sound_->media_member(name);
+            if(!physical.empty())packed.emplace_back(name,sound_->read(physical));
+        } catch(const std::runtime_error&) {} // resolve() reports it if played
+    }
+    if(packed.empty())return;
+    warmer_=std::thread([this,packed=std::move(packed)]{
+        for(const auto& [name,bytes]:packed) {
+            try {
+                const auto frames=inspect_music(bytes);
+                if(!frames)continue;
+                auto cue=detail::decode_music(bytes,*frames,maxJingle,&stopWarm_);
+                if(!cue)continue;
+                auto pcm=std::make_shared<const scene_render::PcmCue>(std::move(*cue));
+                std::lock_guard<std::mutex> lock(warmGuard_);
+                warm_[name]=std::move(pcm);
+            } catch(const std::exception&) {}
+        }
+    });
+#endif
+}
 void EventAudio::clearMedia() {
+    stopWarming();
+    warm_.clear();
     cache_.clear();
     registrations_.reset();
     badRegistration_=false;
@@ -235,7 +269,12 @@ EventHit EventAudio::resolve(const std::string& name) {
                 hit.music=inspect_music(bytes);
 #ifdef _WIN32
                 if (hit.music) {
-                    if (auto cue=detail::decode_music(bytes,*hit.music,maxJingle,nullptr))
+                    {
+                        std::lock_guard<std::mutex> lock(warmGuard_);
+                        if (const auto i=warm_.find(name); i!=warm_.end()) hit.pcm=i->second;
+                    }
+                    if (hit.pcm) {}
+                    else if (auto cue=detail::decode_music(bytes,*hit.music,maxJingle,nullptr))
                         hit.pcm=std::make_shared<const PcmCue>(std::move(*cue));
                 }
 #endif
