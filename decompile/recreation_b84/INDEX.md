@@ -46,5 +46,6 @@
 [WORLD_MUSIC_B84.md](WORLD_MUSIC_B84.md).
 Отдельные проверки подсистем: [такт мира и отрисовка](RENDER_CADENCE_B84.md),
 [фокус и ручная прокрутка камеры](CAMERA_RELEASE_B84.md),
-[заставка эпизода](EPISODE_INTRO_B84.md) и [поимка](CAUGHT_B84.md).
+[заставка эпизода](EPISODE_INTRO_B84.md), [поимка](CAUGHT_B84.md) и
+[текстовый блок, окно подтверждения, рекорд](TEXT_BLOCK_B84.md).
 Сводные границы для последующего переноса: [ENGINE_SEQUENCE_ACCEPTANCE_B84.md](ENGINE_SEQUENCE_ACCEPTANCE_B84.md).

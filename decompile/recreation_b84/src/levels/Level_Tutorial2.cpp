@@ -330,7 +330,7 @@ uint __thiscall Level_Tutorial2_Neighbor::run(void *this,void *param_1,void *par
   uVar1 = *(uint *)((int)this + 0xc);
   switch(uVar1) {
   case 2:
-    FUN_00437f70(param_1,STR_sign1,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sign1,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar1 = *(uint *)((int)this + 0xc);
     *(undefined4 *)((int)this + 0x14) = 0x60;
@@ -344,7 +344,7 @@ uint __thiscall Level_Tutorial2_Neighbor::run(void *this,void *param_1,void *par
     uVar2 = 4;
     break;
   case 4:
-    FUN_00437f70(param_1,STR_sign2,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sign2,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar1 = *(uint *)((int)this + 0xc);
     uVar2 = 5;

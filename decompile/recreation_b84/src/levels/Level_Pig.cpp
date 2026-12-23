@@ -410,7 +410,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x3:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_teeth,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_teeth,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_00479da0(param_1,param_2);
     iVar12 = *(int *)((int)this + 0xc);
@@ -427,7 +427,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
     }
     else {
       local_1ac = &stack0xfffffe38;
-      FUN_00437f70(param_1,STR_pig_key,(int *)0x0,(int *)0x0);
+      World::postNeighborIcon(param_1,STR_pig_key,(int *)0x0,(int *)0x0);
       local_1ac = &stack0xfffffe34;
       FUN_00479da0(param_1,param_2);
       iVar12 = *(int *)((int)this + 0xc);
@@ -501,7 +501,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x5:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_bed,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_bed,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_00479da0(param_1,param_2);
     iVar12 = *(int *)((int)this + 0xc);
@@ -552,7 +552,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x7:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_sleep,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sleep,(int *)0x0,(int *)0x0);
     piVar9 = makeSequenceJob(&local_15c);
     RefSlot::assignRetaining(&local_1a0,piVar9);
     FUN_0044bb80(&local_15c);
@@ -591,7 +591,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x9:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_alarm_clock,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_alarm_clock,(int *)0x0,(int *)0x0);
     piVar9 = makeSequenceJob(&local_ac);
     RefSlot::assignRetaining(&local_1a0,piVar9);
     FUN_0044bb80(&local_ac);
@@ -684,7 +684,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0xa:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_teeth,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_teeth,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_0047a0b0(&local_8c,param_1,STR_bed_teeth);
     local_1ac = &stack0xfffffe34;
@@ -762,7 +762,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0xc:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_pig_key,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_pig_key,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_00479da0(param_1,param_2);
     iVar12 = *(int *)((int)this + 0xc);
@@ -826,7 +826,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0xe:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_0047a0b0(&local_170,param_1,STR_kit_babybottle);
     local_1ac = &stack0xfffffe34;
@@ -871,7 +871,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x10:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_pig,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_pig,(int *)0x0,(int *)0x0);
     cVar13 = '\0';
     local_1ac = &stack0xfffffe3c;
     local_1a8 = (int *)&stack0xfffffe38;
@@ -886,7 +886,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x11:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_pig,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_pig,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe38;
     uVar3 = FUN_0047a130(param_1,STR_anc_pig,STR_anc_pigout);
     if ((char)uVar3 == '\0') {
@@ -1008,7 +1008,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x15:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_00479da0(param_1,param_2);
     iVar12 = *(int *)((int)this + 0xc);
@@ -1048,7 +1048,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x17:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_cookies,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_cookies,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe34;
     FUN_0047a0b0(&local_b8,param_1,STR_kit_cookiebox);
     local_1ac = &stack0xfffffe34;
@@ -1105,7 +1105,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x19:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_parrot,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_parrot,(int *)0x0,(int *)0x0);
     cVar13 = '\0';
     local_1ac = &stack0xfffffe3c;
     local_1a8 = (int *)&stack0xfffffe38;
@@ -1120,7 +1120,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x1a:
     local_198 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_parrot,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_parrot,(int *)0x0,(int *)0x0);
     local_1ac = &stack0xfffffe40;
     local_1a8 = (int *)&stack0xfffffe3c;
     local_1a4 = &stack0xfffffe38;
@@ -1218,7 +1218,7 @@ uint __thiscall Level_Pig::run(void *this,int *param_1,void *param_2)
   case (int *)0x1d:
     local_1a4 = &stack0xfffffe38;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_1a4 = &stack0xfffffe3c;
     (**(code **)(*param_1 + 0x20))();
     cVar13 = '\0';

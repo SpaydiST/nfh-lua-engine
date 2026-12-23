@@ -29,6 +29,7 @@ MINIZ = ROOT.parents[1] / "source/mod/vendor/miniz"
 RUNNABLE = [name for name in CASES if name != "pie_open"]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
 IMPORTER_NEEDS = [Path(p) for p in ("rebuild_app/UserData.cpp", "rebuild_bnd/bnd.cpp", "rebuild_integration/campaign_catalog.cpp", "rebuild_loader/level_config.cpp")]
+METER = Path("rebuild_audio/win_peak.cpp")
 LIBS = "gdi32 user32 comdlg32 shell32 winmm ole32 mfuuid shlwapi advapi32".split()
 
 
@@ -98,7 +99,7 @@ def main():
     miniz = [MINIZ / f"{n}.c" for n in ("miniz", "miniz_tinfl", "miniz_tdef", "miniz_zip")]
     names = RUNNABLE if "all" in args.tests else args.tests
     host = [] if args.no_host else [Path(p) for p in build_dev_host.src]
-    importer = [IMPORTER, *IMPORTER_NEEDS] if host else []
+    importer = [IMPORTER, *IMPORTER_NEEDS, METER] if host else []
     shared = [Path(p) for p in fixtures.CASES[7][1] if p != "rebuild_host/test_real_host_media.cpp"] if names else []
     units = list(dict.fromkeys([*miniz, *host, *importer, *shared, *(Path(CASES[n]) for n in names)]))
     started = time.time()
@@ -117,6 +118,7 @@ def main():
         print("HOST", exe, hashlib.sha256(exe.read_bytes()).hexdigest(), flush=True)
         tool = out / "NFH84-ImportProfile.exe"
         link(tool, [built[p] for p in [IMPORTER, *IMPORTER_NEEDS, *miniz]], "/SUBSYSTEM:CONSOLE")
+        link(out / "NFH84-AudioPeak.exe", [built[METER]], "/SUBSYSTEM:CONSOLE")
     if not names: return
     data = args.data.resolve()
     if hashlib.sha256((data / "gamedata.bnd").read_bytes()).hexdigest() != fixtures.EXPECTED:

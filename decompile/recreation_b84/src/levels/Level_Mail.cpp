@@ -97,7 +97,7 @@ uint __thiscall Level_Mail::run(void *this,void *param_1,void *param_2)
   case (void *)0x0:
   case (void *)0x1:
     local_8c = &stack0xffffff48;
-    FUN_00437f70(param_1,STR_candle,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_candle,(int *)0x0,(int *)0x0);
     local_94 = (int *)&stack0xffffff44;
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0x10);
@@ -139,7 +139,7 @@ uint __thiscall Level_Mail::run(void *this,void *param_1,void *param_2)
     goto switchD_0045e7bc_default;
   case (void *)0x3:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_cake,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_cake,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0x10);
     uVar8 = 4;
@@ -213,7 +213,7 @@ LAB_0045eefd:
     break;
   case (void *)0x5:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_mail,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_mail,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0x10);
     uVar8 = 6;
@@ -272,7 +272,7 @@ LAB_0045eefd:
     goto switchD_0045e7bc_default;
   case (void *)0x7:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_first_aid,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_first_aid,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 2;
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0x10);

@@ -710,7 +710,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_fc = &stack0xfffffed8;
-    FUN_00437f70(param_1,STR_toothbrush,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_toothbrush,(int *)0x0,(int *)0x0);
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_0047a0b0(&local_8c,param_1,STR_toi_toothbrushset);
     local_10c = (undefined4 *)&stack0xfffffed4;
@@ -830,7 +830,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x3:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_coffee,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_coffee,(int *)0x0,(int *)0x0);
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_0047a0b0(&local_5c,param_1,STR_kit_coffeebox);
     local_10c = (undefined4 *)&stack0xfffffed4;
@@ -934,7 +934,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x6:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_toothbrush,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_toothbrush,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 3;
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_0047a0b0(&local_f0,param_1,STR_toi_toothbrushset);
@@ -948,7 +948,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x7:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_foldingchair,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_foldingchair,(int *)0x0,(int *)0x0);
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -967,7 +967,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x9:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_foldingchair,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_foldingchair,(int *)0x0,(int *)0x0);
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -1098,7 +1098,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0xd:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ewer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ewer,(int *)0x0,(int *)0x0);
     local_10c = (undefined4 *)&stack0xfffffed4;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -1108,7 +1108,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0xe:
     local_fc = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ewer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ewer,(int *)0x0,(int *)0x0);
     local_108 = &stack0xfffffed8;
     FUN_0047a0b0((int *)&local_10c,param_1,STR_bal_ewer);
     local_108 = &stack0xfffffedc;
@@ -1140,7 +1140,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0xf:
     local_108 = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_flower,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_flower,(int *)0x0,(int *)0x0);
     local_108 = &stack0xfffffed4;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -1198,7 +1198,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x11:
     local_108 = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ewer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ewer,(int *)0x0,(int *)0x0);
     local_108 = &stack0xfffffed4;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -1216,7 +1216,7 @@ uint __thiscall Level_Suntan::run(void *this,int *param_1,void *param_2)
   case (int *)0x13:
     local_108 = &stack0xfffffed8;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_108 = &stack0xfffffedc;
     (**(code **)(*param_1 + 0x20))();
     cVar8 = '\0';

@@ -49,10 +49,15 @@ resources. No font files are included in this change.
   maps 0…4 to 0/63/127/191/255 at `0x1009f4a0`.
 
 The last three observations describe the original raster, **not** a
-claim that the reconstruction's Win32 label painter already uses this
-1-bit supersampling, or that its layout/glyphs match pixel-for-pixel. The
-existing painter is still used after the fonts load. No Windows GUI run
-or actual private registration with the missing original fonts was done.
+claim that the reconstruction's Win32 label painter uses this 1-bit
+supersampling or matches glyphs pixel-for-pixel. Line breaks, stacking and
+alignment do follow the native block (`text_layout.hpp`).
+
+On Windows 11 the pages were drawn with the authored faces and, in
+`verify_windows_gui.py --cases fonts`, with families that do not exist. GDI
+then substitutes a system face and the painter shrinks it until it fits. The
+faces were also installed for the test user, so this run does not single out
+private registration as their source.
 
 ## Gameplay HUD fields
 

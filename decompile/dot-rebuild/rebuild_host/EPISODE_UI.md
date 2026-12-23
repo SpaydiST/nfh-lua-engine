@@ -61,8 +61,7 @@ launch of the original executable.
   at dispatch the selection or active episode, scene generation and
   playability are checked again. Windows supplies double-click timing;
   both clicks must identify the same enabled tile. This is not a full
-  reproduction of the native message list, frame cadence or confirmation
-  dialogs.
+  reproduction of the native message list or frame cadence.
 * The picker reads enabled catalog rows, set state and the actual
   `dialogs/newgameleft.xml` slot order. Briefings use `newgameright`,
   `dialogs/briefing/<stage>.xml` and the matching `gui/main/<stage>.tga`.
@@ -98,6 +97,13 @@ launch of the original executable.
   field. Time Limit has only 17 pixels of height. Shortcut hints use the
   status row. Windows may substitute an unavailable font; neither the
   exact rasterization nor the host contrast outline is native parity.
+* Other text follows the native block (`text_layout.hpp`, see
+  [the static notes](../../recreation_b84/TEXT_BLOCK_B84.md)): authored
+  face, size, colour and alignment, a shared line height and half-height
+  empty lines. Only briefings and confirmations wrap softly. The
+  confirmation box takes its height from the text in whole middle bands.
+* The episode page shows the saved record as the original does: ten dot
+  slots, red up to the score, pale up to the reachable count, then rating.
 * HUD and result composition: GFXEngine 0x1000f230 attaches six panels;
   0x1000e48d adds gameover via the same GUI slot +0x34 (0x10009d10),
   distinct from removal via +0x38. The list walk at 0x10009e40 uses
@@ -106,8 +112,7 @@ launch of the original executable.
   is intentional, not extra text over a black background.
 * Host decisions, not verified original parity: font fallback, key bindings,
   hints, button hit boxes, static portrait, no simulated thoughts, rage or
-  bonus meter, no volume sliders, trick camera option, profile reset,
-  medals or previous-best display. The
+  bonus meter, no profile reset or medals. The
   pause button presents the mission and menu together. No new episode
   behavior or saved-game conversion is implied.
 

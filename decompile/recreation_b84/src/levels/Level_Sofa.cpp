@@ -228,7 +228,7 @@ uint __thiscall Level_Sofa::run(void *this,void *param_1,void *param_2)
   case (void *)0x6:
 switchD_0046f6a1_caseD_0:
     uStack_3 = uVar2;
-    FUN_00437f70(param_1,STR_sofa,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sofa,(int *)0x0,(int *)0x0);
     FUN_00479f10(param_1,param_2);
     uVar6 = FUN_0047a130(param_1,STR_lir_sofa,STR_lir_sofa_broken);
     if ((char)uVar6 == '\0') {
@@ -257,7 +257,7 @@ switchD_0046f6a1_caseD_0:
     break;
   case (void *)0x2:
     local_94 = &stack0xffffff3c;
-    FUN_00437f70(param_1,STR_beer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_beer,(int *)0x0,(int *)0x0);
     local_a0 = (int *)&stack0xffffff38;
     FUN_00479da0(param_1,param_2);
     uVar6 = *(undefined4 *)((int)this + 0xc);
@@ -281,7 +281,7 @@ switchD_0046f6a1_caseD_0:
     goto switchD_0046f6a1_caseD_f;
   case (void *)0x4:
     uStack_3 = uVar2;
-    FUN_00437f70(param_1,STR_sofa,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sofa,(int *)0x0,(int *)0x0);
     cVar11 = '\0';
     local_a0 = (int *)&stack0xffffff3c;
     piVar4 = makeWalkToRoomJob(&local_18);
@@ -333,7 +333,7 @@ switchD_0046f6a1_caseD_0:
     break;
   case (void *)0x8:
     uStack_3 = uVar2;
-    FUN_00437f70(param_1,STR_shout,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_shout,(int *)0x0,(int *)0x0);
     piVar9 = makeSequenceJob(&local_64);
     RefSlot::assignRetaining(&local_9c,piVar9);
     FUN_0044bb80(&local_64);
@@ -367,7 +367,7 @@ switchD_0046f6a1_caseD_0:
     break;
   case (void *)0xa:
     uStack_3 = uVar2;
-    FUN_00437f70(param_1,STR_toilet,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_toilet,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 3;
     FUN_00479f10(param_1,param_2);
     uVar6 = *(undefined4 *)((int)this + 0xc);

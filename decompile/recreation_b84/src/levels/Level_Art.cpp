@@ -416,7 +416,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
   case 0:
   case 0xe:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_painting,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_painting,(int *)0x0,(int *)0x0);
     FUN_00479d10(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0xe;
@@ -424,7 +424,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
     break;
   case 1:
     local_dc = &stack0xfffffef4;
-    FUN_00437f70(param_1,STR_camera,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_camera,(int *)0x0,(int *)0x0);
     local_ec = (int *)&stack0xfffffef0;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -490,7 +490,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
   case 3:
     local_dc = &stack0xfffffef4;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_magnesium,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_magnesium,(int *)0x0,(int *)0x0);
     local_ec = (int *)&stack0xfffffef0;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -509,7 +509,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
   case 5:
     local_dc = &stack0xfffffef4;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_camera,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_camera,(int *)0x0,(int *)0x0);
     local_ec = (int *)&stack0xfffffef0;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -528,7 +528,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
   case 7:
     local_dc = &stack0xfffffef4;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_potterswheel,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_potterswheel,(int *)0x0,(int *)0x0);
     local_ec = (int *)&stack0xfffffef0;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -614,7 +614,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
     break;
   case 10:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_statue,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_statue,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 10;
@@ -637,7 +637,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
     break;
   case 0xc:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_statue,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_statue,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0xc;
@@ -724,7 +724,7 @@ uint __thiscall Level_Art::run(void *this,int *param_1,void *param_2)
     break;
   case 0x11:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_painting,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_painting,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0x11;
@@ -824,7 +824,7 @@ LAB_00458cc6:
     break;
   case 0x13:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     (**(code **)(*param_1 + 0x20))();
     cVar10 = '\0';
     *(undefined4 *)((int)param_2 + 0x38) = 2;

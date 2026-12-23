@@ -1503,8 +1503,8 @@ void __fastcall World::notifyMode(int param_1)
   return;
 }
 
-// ===== 0x437f70  FUN_00437f70  (256 байт)
-void __thiscall FUN_00437f70(void *this,undefined4 *param_1,int *param_2,int *param_3)
+// ===== 0x437f70  World::postNeighborIcon  (256 байт)  [high: третий аргумент — срок значка в тактах, +0x6c; сообщение 0x4e09e0]
+void __thiscall World::postNeighborIcon(void *this,undefined4 *param_1,int *param_2,int *param_3)
 
 {
   int *piVar1;
@@ -1990,7 +1990,7 @@ uint __fastcall World::tickTimers(void *param_1)
     *(int *)((int)param_1 + 0x6c) = iVar3;
     if (iVar3 == 0) {
       local_14 = (int *)&stack0xffffffd4;
-      FUN_00437f70(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
+      World::postNeighborIcon(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
     }
   }
   if ((*(int *)((int)param_1 + 0x70) != 0) || (uVar4 = 0, *(int *)((int)param_1 + 0x78) != 0)) {

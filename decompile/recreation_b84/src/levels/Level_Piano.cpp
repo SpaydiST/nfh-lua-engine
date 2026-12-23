@@ -63,7 +63,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
   case (void *)0x0:
   case (void *)0x1:
     local_90 = &stack0xffffff48;
-    FUN_00437f70(param_1,STR_photo_album,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_photo_album,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar4 = *(undefined4 *)((int)this + 0xc);
     uVar8 = 2;
@@ -74,7 +74,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
     uVar8 = 3;
     break;
   case (void *)0x3:
-    FUN_00437f70(param_1,STR_candy,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_candy,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar4 = *(undefined4 *)((int)this + 0xc);
     uVar8 = 4;
@@ -89,7 +89,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
     uVar8 = 0x10;
     break;
   case (void *)0x5:
-    FUN_00437f70(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_milk_bottle,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar4 = *(undefined4 *)((int)this + 0xc);
     uVar8 = 6;
@@ -100,7 +100,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
     uVar8 = 7;
     break;
   case (void *)0x7:
-    FUN_00437f70(param_1,STR_bath,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_bath,(int *)0x0,(int *)0x0);
     cVar2 = Level_Bath::isBathFilled(param_1);
     if (cVar2 == '\0') {
       FUN_00479da0(param_1,param_2);
@@ -154,7 +154,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
     break;
   case (void *)0xf:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_towel,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_towel,(int *)0x0,(int *)0x0);
     piVar7 = makeSequenceJob(&local_74);
     RefSlot::assignRetaining(&local_94,piVar7);
     FUN_0044bb80(&local_74);
@@ -234,7 +234,7 @@ uint __thiscall Level_Bath::run(void *this,void *param_1,void *param_2)
     break;
   case (void *)0x10:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_toilet,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_toilet,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 3;
     FUN_00479da0(param_1,param_2);
     uVar4 = *(undefined4 *)((int)this + 0xc);
@@ -535,7 +535,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_104 = &stack0xfffffec4;
-    FUN_00437f70(param_1,STR_piano,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_piano,(int *)0x0,(int *)0x0);
     local_11c = (int *)&stack0xfffffebc;
     FUN_00479f10(param_1,param_2);
     piVar8 = (int *)ScriptState::setStateResumeAndAux(this,2,*(undefined4 *)((int)this + 0xc),1);
@@ -701,7 +701,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x6:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_football,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_football,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     piVar8 = (int *)ScriptState::setStateResumeAndAux(this,7,*(undefined4 *)((int)this + 0xc),6);
     uVar1 = uStack_3;
@@ -714,7 +714,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x8:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_football,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_football,(int *)0x0,(int *)0x0);
     FUN_0047a0b0(&local_24,param_1,STR_kit_football);
     FUN_00479da0(param_1,param_2);
     FUN_0044bb80(&local_24);
@@ -764,7 +764,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xa:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_football,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_football,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     piVar8 = (int *)ScriptState::setStateResumeAndAux(this,0xb,*(undefined4 *)((int)this + 0xc),10);
     uVar1 = uStack_3;
@@ -810,7 +810,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xc:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_flower,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_flower,(int *)0x0,(int *)0x0);
     FUN_0047a0b0(&local_c0,param_1,STR_anc_flower);
     FUN_00479da0(param_1,param_2);
     FUN_0044bb80(&local_c0);
@@ -852,7 +852,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xe:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_toilet,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_toilet,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 3;
     FUN_00479da0(param_1,param_2);
     piVar8 = (int *)ScriptState::setStateResumeAndAux(this,0xf,*(undefined4 *)((int)this + 0xc),0xe);
@@ -891,7 +891,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
   case (int *)0x11:
     *(undefined4 *)((int)param_2 + 0x38) = 0;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_phone,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_phone,(int *)0x0,(int *)0x0);
     (**(code **)(*param_1 + 0x20))();
     FUN_00479da0(param_1,param_2);
     piVar8 = (int *)ScriptState::setStateResumeAndAux(this,0x12,*(undefined4 *)((int)this + 0xc),
@@ -900,7 +900,7 @@ uint __thiscall Level_Piano::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x12:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
     (**(code **)(*param_1 + 0x20))();
     piVar9 = makeSequenceJob(&iStack_68);
     RefSlot::assignRetaining(&local_114,piVar9);

@@ -16,6 +16,11 @@ The graphic draws into the existing passive HUD slot and never changes
 mouse dispatch, the world clock or the neighbor's behavior. Diagnostic
 Pie and unconfirmed mod-specific icon timers are not simulated here.
 
+The last topic is not cleared by a capture: 0x440d40 and the end jobs
+0x478500/0x478870 post no icon, and only 0x438a9b (a nonzero timer running
+out) posts an empty one. `traces` follows each episode from the first topic
+through capture, jingle, applause and result to a clean restart.
+
 Portable `engine_neighbor_icons` walks all three supplied stock episodes
 through a real script topic. It checks the resulting composited pixels
 and proves that the icon does not add a hit target.

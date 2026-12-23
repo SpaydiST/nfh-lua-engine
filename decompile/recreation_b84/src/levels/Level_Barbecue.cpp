@@ -272,7 +272,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_11c = &stack0xfffffebc;
-    FUN_00437f70(param_1,STR_meatbowl,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_meatbowl,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -297,7 +297,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x3:
     local_11c = &stack0xfffffebc;
-    FUN_00437f70(param_1,STR_bbq,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_bbq,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -314,7 +314,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x5:
     local_11c = &stack0xfffffebc;
-    FUN_00437f70(param_1,STR_beer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_beer,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -364,7 +364,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0x7:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_bbq,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_bbq,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -586,7 +586,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0xb:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_plant,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_plant,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -648,7 +648,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0xd:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_bbq,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_bbq,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -684,7 +684,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0xf:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_table,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_table,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -763,7 +763,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0x13:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_wine,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_wine,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffeb8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -813,7 +813,7 @@ uint __thiscall Level_Barbecue::run(void *this,int *param_1,void *param_2)
   case (int *)0x15:
     local_11c = &stack0xfffffebc;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_128 = &stack0xfffffec0;
     (**(code **)(*param_1 + 0x20))();
     cVar9 = '\0';

@@ -5,7 +5,7 @@ The screen uses the existing 800×600 presentation and the mounted
 assets. It does not import, replace or write the original game's
 `gameoptions.xml` or saved games. OK accepts the supported draft;
 Cancel/Esc discards it. If the user passes a separate rebuilt profile
-directory on the command line, OK saves those six accepted values to
+directory on the command line, OK saves the seven accepted values to
 `gameoptions.rebuild.xml` in that directory. The host loads it before
 opening the first screen. Without an explicit rebuilt profile the values
 remain process-local. A malformed or non-regular settings file is not
@@ -18,7 +18,7 @@ overwritten; defaults remain available for the session.
 | Reset saved games | 262/335 | Authored disabled sprite; no reset command. |
 | High Sound Quality | 296/367 | Stock checked state and speaker art; sound mount is not changed. |
 | Time Limit | 296/388 | Initial checked. Applies to a new start/restart, not an already running timer. |
-| Trick Camera | 296/409 | Stock unchecked state. No setting change. |
+| Trick Camera | 296/409 | Initially unchecked, as in the original. When on, the camera follows the neighbour's reaction (native autoscroll flag +4). Saved with the other values. |
 | Coloured Mouse Pointers | 296/430 | Checked initially. Live preview of both [cursor banks](CURSOR_B84.md) if all 12 pairs installed from gfxdata and the pinned adjacent game.exe. Otherwise checked, noninteractive. |
 | Cancel / OK | 262/455, 402/455 | Revert / accept. |
 
@@ -71,8 +71,9 @@ portable `engine_ui` case asserts live hit regions, accurate decoded
 art pixels, font box and hover text, paired mute, endpoints and
 draft/commit/cancel. It also checks the separate settings-file round trip,
 atomic replacement, malformed-file preservation, and that no original
-settings or scores are changed. This does not substitute for a relaunch
-of the rebuilt Win32 host, Win32 GDI or real audio hardware verification.
+settings or scores are changed. On Windows, `verify_windows_gui.py` runs the
+built host: `options` toggles and saves Trick Camera and relaunches, `sound`
+measures mute, volume and Cancel on the default output device.
 
 ## Sound quality: source data and output format are different
 

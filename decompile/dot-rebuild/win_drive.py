@@ -68,13 +68,15 @@ class Game:
         name = f"nfh-rebuild-{kernel.GetCurrentProcessId()}"
         self.desktop = user.CreateDesktopW(name, None, None, 0, 0x10000000, None)
         if not self.desktop or not user.SetThreadDesktop(self.desktop): raise C.WinError(C.get_last_error())
-        self.borderless = borderless
-        self.command = f'"{exe}" {"--borderless " if borderless else ""}"{data}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
+        self.borderless, self.exe = borderless, exe
+        self.line = lambda folder: f'"{exe}" {"--borderless " if borderless else ""}"{folder}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
+        self.command = self.line(data)
         self.name = name
         self.again()
 
-    def again(self):
-        """Launch the same command line on the same desktop once more."""
+    def again(self, data=None):
+        """Launch the same command line on the same desktop once more, or with another data folder."""
+        if data: self.command = self.line(data)
         self.process = Process(self.command, self.name)
         self.hwnd = self._find(20)
         return self

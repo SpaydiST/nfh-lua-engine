@@ -20,6 +20,9 @@ it still shows the bare door. At 104 the ordinary Woody actor is visible
 in the committed room. Portable composed frames were inspected under the
 actual media paths rather than inferred from the single actor record.
 
+`traces` turns the same Mail crossing back after every elapsed tick 0–22 and
+checks both clips, their WAV cues and the length on each tick.
+
 The original 0x4776b8 sends the same requested offset to both quiet
 door animations, then subtracts the offset from each action duration.
 GFX 0x10029fe0 / 0x100298ec resets an out-of-range one-shot cursor to its

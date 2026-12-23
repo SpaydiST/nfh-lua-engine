@@ -430,7 +430,7 @@ uint __thiscall Level_Tutorial3_Neighbor::run(void *this,int *param_1,void *para
       (**(code **)(*param_1 + 0x40))();
     }
     local_18 = &stack0xffffffc4;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_18 = &stack0xffffffc8;
     (**(code **)(*param_1 + 0x20))();
     cVar6 = '\0';
@@ -465,7 +465,7 @@ uint __thiscall Level_Tutorial3_Neighbor::run(void *this,int *param_1,void *para
     break;
   case 3:
     local_14 = &stack0xffffffc4;
-    FUN_00437f70(param_1,STR_sign1,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sign1,(int *)0x0,(int *)0x0);
     local_14 = &stack0xffffffc0;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);
@@ -491,7 +491,7 @@ uint __thiscall Level_Tutorial3_Neighbor::run(void *this,int *param_1,void *para
     break;
   case 5:
     local_10 = &stack0xffffffc4;
-    FUN_00437f70(param_1,STR_sign2,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sign2,(int *)0x0,(int *)0x0);
     local_10 = &stack0xffffffc0;
     FUN_00479da0(param_1,param_2);
     uVar7 = *(undefined4 *)((int)this + 0xc);

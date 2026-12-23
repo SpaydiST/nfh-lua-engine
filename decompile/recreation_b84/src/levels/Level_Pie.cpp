@@ -123,7 +123,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
   case (void *)0x0:
   case (void *)0x1:
     local_bc = &stack0xffffff18;
-    FUN_00437f70(param_1,STR_applepie,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_applepie,(int *)0x0,(int *)0x0);
     local_c8 = (int *)&stack0xffffff14;
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0xc);
@@ -147,7 +147,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
   case (void *)0x3:
     local_bc = &stack0xffffff18;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_microwave,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_microwave,(int *)0x0,(int *)0x0);
     cVar9 = '\0';
     local_c8 = (int *)&stack0xffffff1c;
     *(undefined4 *)((int)param_2 + 0x38) = 6;
@@ -194,7 +194,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
     break;
   case (void *)0x5:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_whippedcream,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_whippedcream,(int *)0x0,(int *)0x0);
     cVar9 = '\0';
     local_c8 = (int *)&stack0xffffff14;
     piVar5 = create_ApproachJob(&local_14);
@@ -247,7 +247,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
     goto switchD_0046198c_default;
   case (void *)0x7:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_basin,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_basin,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0xc);
     iVar8 = 8;
@@ -291,7 +291,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
     goto switchD_0046198c_default;
   case (void *)0x9:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_basin,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_basin,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0xc);
     iVar8 = 10;
@@ -345,7 +345,7 @@ uint __thiscall Level_Pie::run(void *this,void *param_1,void *param_2)
     break;
   case (void *)0xb:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_basin,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_basin,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     uVar3 = *(undefined4 *)((int)this + 0xc);
     iVar8 = 0xc;

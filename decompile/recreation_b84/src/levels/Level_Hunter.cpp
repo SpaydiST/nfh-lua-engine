@@ -413,7 +413,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_1a4 = &stack0xfffffe2c;
-    FUN_00437f70(param_1,STR_polish,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_polish,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -455,7 +455,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x3:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_cups,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_cups,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -513,7 +513,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x5:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_polish,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_polish,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -549,7 +549,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x7:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_smoke,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_smoke,(int *)0x0,(int *)0x0);
     cVar11 = '\0';
     local_1b8 = (int *)&stack0xfffffe30;
     local_1ac = (int *)&stack0xfffffe20;
@@ -590,7 +590,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x9:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -626,7 +626,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0xb:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_records,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_records,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -645,7 +645,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0xd:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -729,7 +729,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0xf:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_smoke,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_smoke,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -819,7 +819,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x11:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_phonograph,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -855,7 +855,7 @@ uint __thiscall Level_Hunter::run(void *this,int *param_1,void *param_2)
   case (int *)0x13:
     local_1a4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_gun,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_gun,(int *)0x0,(int *)0x0);
     local_1b8 = (int *)&stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -1000,7 +1000,7 @@ LAB_00467499:
   case (int *)0x15:
     local_1b4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_hat,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_hat,(int *)0x0,(int *)0x0);
     local_1b4 = &stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -1125,7 +1125,7 @@ LAB_00467499:
   case (int *)0x19:
     local_1b4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_horn,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_horn,(int *)0x0,(int *)0x0);
     local_1b4 = &stack0xfffffe28;
     FUN_00479da0(param_1,param_2);
     iVar10 = *(int *)((int)this + 0xc);
@@ -1223,7 +1223,7 @@ LAB_004682e3:
   case (int *)0x1b:
     local_1b4 = &stack0xfffffe2c;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_1b4 = &stack0xfffffe30;
     (**(code **)(*param_1 + 0x20))();
     cVar11 = '\0';

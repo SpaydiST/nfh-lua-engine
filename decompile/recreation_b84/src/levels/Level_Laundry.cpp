@@ -512,7 +512,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_138 = &stack0xfffffe9c;
-    FUN_00437f70(param_1,STR_detergent,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_detergent,(int *)0x0,(int *)0x0);
     local_140 = (int *)&stack0xfffffe98;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -529,7 +529,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x3:
     local_138 = &stack0xfffffe9c;
-    FUN_00437f70(param_1,STR_washing_machine,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_washing_machine,(int *)0x0,(int *)0x0);
     local_140 = (int *)&stack0xfffffe98;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -582,7 +582,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     goto switchD_00454e9c_default;
   case (int *)0x5:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_tumble_drier,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_tumble_drier,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 5;
@@ -632,7 +632,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     goto switchD_00454e9c_default;
   case (int *)0x7:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ironing,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ironing,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 7;
@@ -660,7 +660,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x9:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_laundry_rack,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_laundry_rack,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 9;
@@ -688,7 +688,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xb:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_aquarium,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_aquarium,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0xb;
@@ -749,7 +749,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xd:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_laundry_rack,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_laundry_rack,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0xd;
@@ -794,7 +794,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xf:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ironing,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ironing,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
     iVar11 = 0xf;
@@ -825,7 +825,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x11:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     (**(code **)(*param_1 + 0x20))();
     cVar10 = '\0';
     *(undefined4 *)((int)param_2 + 0x38) = 2;
@@ -863,7 +863,7 @@ uint __thiscall Level_Laundry::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x15:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_vacuum,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_vacuum,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar11 = *(int *)((int)this + 0x14);
     iVar9 = *(int *)((int)this + 0xc);

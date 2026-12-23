@@ -112,7 +112,7 @@ uint __thiscall Level_Peep::run(void *this,void *param_1,void *param_2)
   case (void *)0x0:
   case (void *)0x1:
     local_14 = (int *)&stack0xffffff74;
-    FUN_00437f70(param_1,STR_sofa,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sofa,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)this + 0x14) = 0;
     local_68 = &stack0xffffff6c;
     FUN_00479f10(param_1,param_2);
@@ -171,7 +171,7 @@ uint __thiscall Level_Peep::run(void *this,void *param_1,void *param_2)
   case (void *)0x3:
     local_10 = &stack0xffffff74;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_binoculars,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_binoculars,(int *)0x0,(int *)0x0);
     local_10 = &stack0xffffff78;
     bVar2 = isObjectPresent(param_1,STR_kit_binoculars);
     if (!bVar2) {
@@ -254,7 +254,7 @@ uint __thiscall Level_Peep::run(void *this,void *param_1,void *param_2)
   case (void *)0x5:
     local_10 = &stack0xffffff74;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_sofa,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_sofa,(int *)0x0,(int *)0x0);
     cVar8 = '\0';
     local_10 = &stack0xffffff78;
     local_68 = &stack0xffffff74;
@@ -285,7 +285,7 @@ LAB_00470b91:
   case (void *)0x7:
     local_10 = &stack0xffffff74;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_shout,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_shout,(int *)0x0,(int *)0x0);
     piVar7 = makeSequenceJob((int *)&local_64);
     RefSlot::assignRetaining(&local_6c,piVar7);
     if (local_64 != (int *)0x0) {

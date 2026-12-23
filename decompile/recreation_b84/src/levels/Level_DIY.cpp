@@ -720,7 +720,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x12:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_chairkit,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_chairkit,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -729,7 +729,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x1:
     local_15c = &stack0xfffffe78;
-    FUN_00437f70(param_1,STR_valve,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_valve,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -778,7 +778,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x3:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_basin,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_basin,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -835,7 +835,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x5:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_valve,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_valve,(int *)0x0,(int *)0x0);
     if (*(char *)((int)this + 0x1c) != '\0') {
       *(undefined4 *)((int)param_2 + 0x38) = 2;
     }
@@ -934,7 +934,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x7:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_heater,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_heater,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -980,7 +980,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x9:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_heat_valve,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_heat_valve,(int *)0x0,(int *)0x0);
     *(undefined4 *)((int)param_2 + 0x38) = 2;
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
@@ -1045,7 +1045,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0xb:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_fuse,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_fuse,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -1095,7 +1095,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0xd:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_ladder,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_ladder,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe70;
     FUN_00479f10(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -1216,7 +1216,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x10:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_fuse,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_fuse,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -1316,7 +1316,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x14:
     local_15c = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_powertool,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_powertool,(int *)0x0,(int *)0x0);
     local_16c = (int *)&stack0xfffffe74;
     FUN_00479da0(param_1,param_2);
     iVar9 = *(int *)((int)this + 0xc);
@@ -1418,7 +1418,7 @@ uint __thiscall Level_DIY::run(void *this,int *param_1,void *param_2)
   case (int *)0x16:
     local_168 = &stack0xfffffe78;
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     local_168 = &stack0xfffffe7c;
     (**(code **)(*param_1 + 0x20))();
     cVar10 = '\0';

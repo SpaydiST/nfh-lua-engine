@@ -464,7 +464,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
   case (int *)0x0:
   case (int *)0x1:
     local_f8 = &stack0xfffffedc;
-    FUN_00437f70(param_1,STR_book,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_book,(int *)0x0,(int *)0x0);
     local_fc = (int *)&stack0xfffffed8;
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
@@ -496,7 +496,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     goto switchD_004636bc_default;
   case (int *)0x3:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_aquarium,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_aquarium,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 3;
@@ -554,7 +554,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x5:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_yoga_mat,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_yoga_mat,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 5;
@@ -593,7 +593,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x7:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_book,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_book,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 7;
@@ -621,7 +621,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x9:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_expander,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_expander,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 9;
@@ -659,7 +659,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xb:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_home_trainer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_home_trainer,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xb;
@@ -697,7 +697,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xd:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_mixer,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_mixer,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xd;
@@ -722,7 +722,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0xf:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_skipping_rope,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_skipping_rope,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0xf;
@@ -780,7 +780,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     goto switchD_004636bc_default;
   case (int *)0x11:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_barbell,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_barbell,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0x11;
@@ -818,7 +818,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x13:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_trampoline,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_trampoline,(int *)0x0,(int *)0x0);
     FUN_00479da0(param_1,param_2);
     iVar8 = *(int *)((int)this + 0xc);
     iVar10 = 0x13;
@@ -856,7 +856,7 @@ uint __thiscall Level_Fitness::run(void *this,int *param_1,void *param_2)
     break;
   case (int *)0x15:
     uStack_3 = uVar1;
-    FUN_00437f70(param_1,STR_noise,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,STR_noise,(int *)0x0,(int *)0x0);
     (**(code **)(*param_1 + 0x20))();
     cVar9 = '\0';
     *(undefined4 *)((int)param_2 + 0x38) = 2;

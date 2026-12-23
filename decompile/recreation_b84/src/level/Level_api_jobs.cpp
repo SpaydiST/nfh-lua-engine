@@ -5557,7 +5557,7 @@ void __thiscall FUN_00479610(void *this,void *param_1)
 
 {
   
-  FUN_00437f70(param_1,*(undefined4 **)((int)this + 4),(int *)(uint)*(byte *)((int)this + 8),
+  World::postNeighborIcon(param_1,*(undefined4 **)((int)this + 4),(int *)(uint)*(byte *)((int)this + 8),
                *(int **)((int)this + 0xc));
   return;
 }
@@ -6216,7 +6216,7 @@ void __cdecl FUN_0047a690(int *param_1,void *param_2)
   pvStack_c._0_1_ = 5;
   if (unaff_EBP == (int *)0x0) {
     puStack_18 = &stack0xffffffbc;
-    FUN_00437f70(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,(undefined4 *)0x0,(int *)0x0,(int *)0x0);
     puStack_18 = &stack0xffffffb8;
     puVar2 = makeUseJob(&piStack_24,STR_neighbor,STR_shout2);
     pvStack_c._0_1_ = 0xd;
@@ -6243,7 +6243,7 @@ void __cdecl FUN_0047a690(int *param_1,void *param_2)
       puVar2 = &STR_chili_shout;
     }
     puStack_18 = &stack0xffffffbc;
-    FUN_00437f70(param_1,(undefined4 *)*puVar2,(int *)0x0,(int *)0x0);
+    World::postNeighborIcon(param_1,(undefined4 *)*puVar2,(int *)0x0,(int *)0x0);
     puStack_18 = &stack0xffffffc0;
     piVar4 = create_ApproachJob((int *)&piStack_24);
     puStack_18 = &stack0xffffffc4;

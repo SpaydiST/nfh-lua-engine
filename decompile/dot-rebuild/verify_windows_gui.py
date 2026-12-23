@@ -5,7 +5,8 @@
 
 PROFILE is a rebuilt profile with a finished Birthday surprises (the `mail` replay test leaves one
 in run_mail/mail-win-profile). It is copied, never written. Frames are kept in OUT as PNG files.
-Posted messages cannot show the pointer shape, and nothing here listens to the sound card.
+Posted messages cannot show the pointer shape. The sound cases read the level that Windows reports for
+the process, so they need a working output device; they do not judge what the sound is.
 """
 import argparse
 from pathlib import Path
@@ -13,7 +14,9 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import zipfile
 
 ENTER, ESC, SPACE, RIGHT = 0x0D, 0x1B, 0x20, 0x27
 PORTRAIT = (32, 572)
@@ -36,13 +39,37 @@ WORLD, SCENE = (0, 0, 800, 460), (0, 0, 800, 510)
 
 class Run:
     def __init__(self, args, name):
-        from win_drive import Game
         self.args, self.name, self.shots = args, name, 0
         self.profile = args.out / f"profile_{name}"
         shutil.rmtree(self.profile, ignore_errors=True)
         self.profile.mkdir(parents=True)
         if name == "record": shutil.copy(args.won / "userdata.rebuild.xml", self.profile)
-        self.game = Game(args.exe, args.data, self.profile, borderless=name == "borderless")
+        self.game = None
+        if name == "fonts": self.bare = self.without_fonts()
+        else: self.launch(args.data)
+
+    def launch(self, data):
+        from win_drive import Game
+        if self.game: self.game = self.game.again(data)
+        else: self.game = Game(self.args.exe, data, self.profile, borderless=self.name == "borderless",
+                              sound=str(data / "sfxdatahigh.bnd") if self.name == "sound_high" else "")
+
+    def without_fonts(self):
+        """The same data without its loose TTFs. The faces may also be installed in Windows, so the
+        copied manifest asks for families that exist nowhere: GDI then has to substitute."""
+        bare = self.args.out / "data_without_fonts"
+        shutil.rmtree(bare, ignore_errors=True)
+        shutil.copytree(self.args.data, bare, ignore=lambda _, names: [n for n in names if n.lower().endswith((".ttf", ".fot", "modloader.bnd", "gamedata.bnd"))])
+        with zipfile.ZipFile(self.args.data / "gamedata.bnd") as old, zipfile.ZipFile(bare / "gamedata.bnd", "w", zipfile.ZIP_DEFLATED) as new:
+            for item in old.infolist():
+                raw = old.read(item)
+                if item.filename == "fonts.xml":
+                    text = raw.decode("utf-16")
+                    renamed = re.sub(r"A\.C\.M\.E\. Secret Agent|Blue Highway", "NFH Absent Face", text)
+                    assert renamed.count("NFH Absent Face") > 20
+                    raw = renamed.encode("utf-16")
+                new.writestr(item, raw)
+        return bare
 
     def shot(self, label):
         self.shots += 1
@@ -193,7 +220,89 @@ def borderless(r):
     return f"{cw}x{ch}, scale {s}"
 
 
-CASES = {f.__name__: f for f in (record, options, restart, focus, sizes, borderless)}
+def fonts(r):
+    """V05: every text page once with the authored TTFs and once from a data folder without them."""
+    pages = []
+    for data in (r.args.data, r.bare):
+        r.launch(data); shots = []
+        r.menu(); shots.append(r.shot("episode"))
+        r.game.key(ord("O")); time.sleep(.6); shots.append(r.shot("options"))
+        r.game.key(ESC); time.sleep(.4)
+        r.play(1); r.game.key(ESC); time.sleep(.6); shots.append(r.shot("pause"))
+        r.game.key(ord("R")); time.sleep(.5); shots.append(r.shot("confirm"))
+        r.end(); pages.append(shots)
+    # The picker, options and pause text sits on still pages; the faces must differ, the art must not.
+    changed = [differ(a, b, (0, 0, 800, 600), 1) for a, b in zip(*pages)]
+    assert all(.001 < c < .12 for c in changed[:3]), f"changed share per page {changed}"
+    return "fallback pages drawn, changed share " + " ".join(f"{c:.3f}" for c in changed)
+
+
+class Ear:
+    """What the process really sends to the default sound device (NFH84-AudioPeak, beside the engine)."""
+    def __init__(self, game, seconds=75):
+        self.rows = []
+        self.tool = subprocess.Popen([str(Path(game.exe).with_name("NFH84-AudioPeak.exe")), str(game.process.pid), str(seconds)], stdout=subprocess.PIPE, text=True)
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.tool.stdout: self.rows.append((time.time(), line.split()[-1]))
+
+    def peak(self, seconds, settle=.5):
+        """Loudest sample in the next `seconds`, after buffered sound has had `settle` to run out."""
+        start = time.time() + settle
+        time.sleep(settle + seconds)
+        got = [float(v) for t, v in self.rows if t >= start and v[0].isdigit()]
+        assert len(got) > 5 * seconds, f"no sound session to measure: {self.rows[-3:]}"
+        return max(got)
+
+
+def sound(r, archive="sfxdata.bnd"):
+    """A03/A04/A05: mute, volume, Cancel, focus loss and return, measured on the real device."""
+    ear = Ear(r.game)
+    r.menu(); r.game.key(ord("O")); time.sleep(.6)
+    out = [("menu", ear.peak(2), True)]
+    for name, x, y in (("master mute", 258, 255), ("music mute", 258, 297)):
+        r.game.click(x, y); out.append((name, ear.peak(1.5), False))
+        r.game.click(x, y); out.append((name + " off", ear.peak(1.5), True))
+    r.game.click(305, 258); low = ear.peak(2); out.append(("volume 9%", low, True))
+    r.game.key(ESC); full = ear.peak(2); out.append(("Cancel", full, True))
+    assert low < .4 * full, f"the volume bar did nothing: {low} / {full}"
+    r.play(1); out.append(("episode", ear.peak(3), True))
+    r.game.post(0x1C, 0, 0); out.append(("focus lost", ear.peak(2), False))
+    r.game.post(0x1C, 1, 0); r.game.key(ESC); out.append(("resumed", ear.peak(8), True))
+    ear.tool.kill(); r.end()
+    wrong = [(n, v) for n, v, loud in out if (v > .005) != loud]
+    assert not wrong, f"{wrong} in {out}"
+    return archive + ": " + ", ".join(f"{n} {v:.2f}" for n, v, _ in out)
+
+
+def sound_high(r):
+    """A04: the same with the 44.1 kHz archive."""
+    return sound(r, "sfxdatahigh.bnd")
+
+
+def ending(r):
+    """A06: the capture ends in silence, a restart plays again, leaving for the menu does not repeat a jingle."""
+    ear = Ear(r.game)
+    r.menu(); r.play(2)
+    r.game.click(60, 400)
+    end = time.time() + 40
+    while True:
+        a = r.game.frame(); time.sleep(.4); b = r.game.frame()
+        if differ(a, b, (0, 0, 800, 600)) == 0: break
+        assert time.time() < end, "Woody was not caught"
+    r.shot("result")
+    fade = [ear.peak(.7, .3) for _ in range(14)]
+    tail = max(fade[-3:])
+    r.game.key(ord("R")); r.live(); again = ear.peak(3)
+    r.shot("again")
+    r.game.key(ESC); quiet = ear.peak(2)
+    ear.tool.kill(); r.end()
+    assert tail < .005 and again > .02 and quiet < .005, (fade, again, quiet)
+    return f"result {max(fade[:4]):.2f}, then {tail:.3f}, restarted {again:.2f}, paused {quiet:.3f}"
+
+
+CASES = {f.__name__: f for f in (record, options, restart, focus, sizes, borderless, fonts, sound, sound_high, ending)}
 
 
 def main():
@@ -210,7 +319,7 @@ def main():
         run = Run(args, args.one)
         try: print(CASES[args.one](run), flush=True)
         finally:
-            if run.game.alive(): run.game.process.kill()
+            if run.game and run.game.alive(): run.game.process.kill()
         return 0
     base = [sys.executable, "-X", "utf8", __file__, str(args.exe), str(args.data), str(args.out), "--won", str(args.won), "--panel", str(args.panel)]
     jobs = {n: subprocess.Popen([*base, "--one", n], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8") for n in args.cases}

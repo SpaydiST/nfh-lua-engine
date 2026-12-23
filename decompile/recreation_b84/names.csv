@@ -206,6 +206,7 @@ address,name,confidence,evidence
 0x437970,World::setObjectRoomAndNotify,high,"Level_data_loading.cpp:1198. 0x448d70 ищет комнату, 0x444b30 записывает объекту +0x1c, сообщение 0x4e09bc передаёт имена объекта и комнаты."
 0x437ac0,World::applyInventoryDelta,high,Level_data_loading.cpp:1264. Знак количества выбирает 0x445f40 или 0x447a00; 0x4e09c8 несёт картинки down/hover и дельту. Парные вызовы −1/+1 в 0x4796e0 и соседних обработчиках.
 0x437de0,World::notifyMode,high,Level_data_loading.cpp:1407. Событие 0x4e09d4 с won = (режим == 5); победа не хуже рекорда обновляет лучший результат и ранг. См. score-endconditions.md §4.
+0x437f70,World::postNeighborIcon,high,"Level_data_loading.cpp:1506. Третий аргумент (срок в тактах) пишется в +0x6c, затем создаётся сообщение 0x4e09e0. 0x438a80 при обнулении +0x6c вызывает её с пустым значком; обычные темы уровней передают срок 0 и сами не гаснут."
 0x438070,World::addScore,high,"Level_data_loading.cpp:1538. Ограничивает сумму 0..100, при бонусе увеличивает счётчик +0x64, отправляет 0x4e09f8. Три аргумента по score-endconditions.md §2, не два как в псевдокоде."
 0x4381c0,World::postComboState,high,"Level_data_loading.cpp:1609. Сообщение 0x4e0a04 копирует +0x74/+0x70 и признаки +0x78 != 0, +0x7c; общий выход 0x438a80 и 0x438b90."
 0x438280,World::postMusicStateIfDue,high,"Unsigned deadline check, priority slot, outgoing queue +0x08 and native 500ms field. WORLD_MUSIC_B84.md."
