@@ -250,6 +250,7 @@ int main(int argc,char** argv){
     assert(!s.terminalReport()); // wait for the real result-dirty callback
     until(1079);
     const auto* report=s.terminalReport();
+    assert(s.reactionPreludes()==4); // one 47b350 per trick: the camera moves once each
     assert(report && report->notice.won && report->notice.mode==Mode::won && report->notice.frame==1079);
     assert(report->notice.distinctTricks==4 && report->notice.quota==71 && report->notice.elapsed<3600);
     assert(report->profileResult==ApplyWorldResult::applied && report->save==StageSaveStatus::written);

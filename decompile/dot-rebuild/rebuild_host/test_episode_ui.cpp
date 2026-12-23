@@ -1,3 +1,4 @@
+#include "text_layout.hpp"
 #include "display_options.hpp"
 #include "settings_file.hpp"
 #include "native_cursor.hpp"
@@ -715,21 +716,21 @@ void confirmations(ui::Screen& screen,const ui::Catalog& catalog){
     assert(modal.modal && modal.controls.size()==2 && modal.belowModal>0);
     assert(has(modal,"Do you really want to restart the current episode?"));
     assert(modal.hit({70,180}).command==Command::none && modal.hit({729,543}).command==Command::none);
-    assert(modal.hit({196,400}).command==Command::confirmYes);
-    assert(modal.hit({560,400}).command==Command::confirmNo);
+    assert(modal.hit({215,375}).command==Command::confirmYes);
+    assert(modal.hit({575,375}).command==Command::confirmNo);
     assert(!u.requestOpen({Command::restart},catalog,run.stage,7));
     assert(!u.resume() && !u.optionsCommand(Command::options));
     assert(click({75,300}).command==Command::none && u.confirmation);
     const auto normal=paint().pixels;
     u.mouse.hot={Command::confirmYes};
     const auto hover=paint().pixels;assert(hover!=normal);
-    u.mouse.press(paint().hit({196,400}));assert(hover!=paint().pixels);
-    assert(u.gate(u.mouse.release(paint().hit({560,400})),run.stage,7).command==Command::none);
-    assert(u.confirmation && click({560,400}).command==Command::none && !u.confirmation);
+    u.mouse.press(paint().hit({215,375}));assert(hover!=paint().pixels);
+    assert(u.gate(u.mouse.release(paint().hit({575,375})),run.stage,7).command==Command::none);
+    assert(u.confirmation && click({575,375}).command==Command::none && !u.confirmation);
     assert(!paint().modal && u.page==Page::pause && u.wasRunning && u.selectedItem=="marker");
     assert(click({75,300}).command==Command::none && u.confirmation);
     assert(has(paint(),"Do you really want to end the current episode?"));
-    assert(click({196,400}).command==Command::episodes && !u.confirmation);
+    assert(click({215,375}).command==Command::episodes && !u.confirmation);
     assert(u.gate({Command::confirmYes},run.stage,7).command==Command::none);
     for(const auto stale:{0,1,2,3}){
         assert(click({69,240}).command==Command::none && u.confirmation);
@@ -739,7 +740,7 @@ void confirmations(ui::Screen& screen,const ui::Catalog& catalog){
                       stale==3?8:7).command==Command::none && !u.confirmation);
     }
     assert(click({69,240}).command==Command::none && u.confirmation);
-    const auto restart=click({196,400});
+    const auto restart=click({215,375});
     assert(restart.command==Command::restart && !u.confirmation);
     assert(u.requestOpen(restart,catalog,run.stage,7));
     assert(u.takeOpen(catalog,run.stage,7)==run.stage && !u.takeOpen(catalog,run.stage,7));
@@ -1213,7 +1214,24 @@ void live(const std::filesystem::path& data,const std::filesystem::path& graphic
     std::cout<<"UI_LIVE_OK three starts, pause/resume, actual 800x512 scene, HUD pickup/use, Mail 71% x4, restart\n";
 }
 }
+void textBlocks(){
+    namespace t=nfh::rebuild::text;
+    // Ten pixels a glyph, twelve a line.
+    const auto measure=[](std::wstring_view s){return t::Size{static_cast<int>(s.size())*10,12};};
+    const auto rows=[&](std::wstring_view s,int w,bool wrap){return t::layout(s,w,wrap,measure);};
+    assert(rows(L"one two three",60,false).lines.size()==1); // no soft break unless asked for
+    const auto soft=rows(L"one two three",90,true);
+    assert(soft.lines.size()==2 && soft.lines[0].text==L"one two" && soft.lines[1].text==L"three" && soft.h==24);
+    // Two blanks stay free, so the seven glyphs need 90 pixels, not 70.
+    assert(rows(L"one two three",89,true).lines[0].text==L"one");
+    const auto gap=rows(L"a\n\nb",200,true);
+    assert(gap.lines.size()==3 && gap.lines[1].text.empty() && gap.lines[2].y==18 && gap.h==30);
+    assert(rows(L"abcdefgh",60,true).lines[0].text==L"abcde"); // a word longer than the box is cut
+    assert(rows(L"",60,true).h==6);
+    std::cout<<"TEXT_BLOCK_OK soft breaks, half-height gaps\n";
+}
 int main(int argc,char** argv){
+    textBlocks();
     if(argc!=2 && argc!=3)return 2;
     dialogDiagnostics();
     persistentSettings();

@@ -42,8 +42,7 @@ class Run:
         shutil.rmtree(self.profile, ignore_errors=True)
         self.profile.mkdir(parents=True)
         if name == "record": shutil.copy(args.won / "userdata.rebuild.xml", self.profile)
-        self.launch = lambda: Game(args.exe, args.data, self.profile)
-        self.game = self.launch()
+        self.game = Game(args.exe, args.data, self.profile, borderless=name == "borderless")
 
     def shot(self, label):
         self.shots += 1
@@ -115,15 +114,16 @@ def options(r):
 
 def restart(r):
     """P01: a held neighbour focus and a selected scene do not survive a restart."""
-    r.menu(); r.play(0)
+    r.menu(); r.play(0); time.sleep(3)  # the opening pan to Woody
     first = r.shot("first")
     r.game.click(*PORTRAIT); time.sleep(2.5)
     held = r.shot("held")
     moved = differ(first, held, WORLD)
     assert moved > .3, f"holding the portrait moved only {moved:.2f} of the view"
     r.game.key(ESC); time.sleep(.6); r.shot("pause")
-    r.game.key(ord("R"))
-    r.live()
+    r.game.key(ord("R")); time.sleep(.5); r.shot("confirm")
+    r.game.click(215, 375)  # the authored "yes"
+    r.live(); time.sleep(3)
     after = r.shot("restarted")
     same = differ(first, after, WORLD)
     assert same < .25, f"{same:.2f} of the restarted view differs"
@@ -139,8 +139,8 @@ def focus(r):
     r.menu(); r.play(1)
     r.game.click(300, 380); time.sleep(.3)
     r.game.post(0x1C, 0, 0)  # WM_ACTIVATEAPP, FALSE
-    for x in (200, 350, 500): r.game.click(x, 380, hold=.02)
-    time.sleep(.5)
+    for x in (420, 500, 580): r.game.click(x, 420, hold=.02)  # floor pixels; empty paper on the pause page
+    time.sleep(.5); r.game.move(395, 590); time.sleep(.3)
     a = r.shot("paused"); time.sleep(2); b = r.shot("still_paused")
     assert differ(a, b, (0, 0, 800, 600)) < .002, "the paused frame changed"
     r.game.post(0x1C, 1, 0); r.game.key(ESC); time.sleep(.3)
@@ -156,11 +156,11 @@ def sizes(r):
     import win_drive as w
     r.menu()
     done = []
-    for width, height in ((1280, 720), (700, 900), (1600, 1200)):
+    for width, height in ((1280, 720), (700, 900), (1700, 1280)):
         w.user.SetWindowPos(r.game.hwnd, None, 0, 0, width, height, 0x16)
         time.sleep(.5)
         cw, ch, p = r.shot(f"{width}x{height}")
-        s = min(cw / 800, ch / 600)
+        s = r.game.scale()
         left, top = round((cw - 800 * s) / 2), round((ch - 600 * s) / 2)
         lit = lambda x, y: sum(p[4 * (cw * y + x):4 * (cw * y + x) + 3])
         if left > 8:
@@ -174,7 +174,26 @@ def sizes(r):
     return " ".join(done)
 
 
-CASES = {f.__name__: f for f in (record, options, restart, focus, sizes)}
+def borderless(r):
+    """V01: --borderless fills the monitor, keeps 4:3 and maps clicks through the scaling."""
+    import win_drive as w
+    r.menu()
+    cw, ch, p = r.shot("menu")
+    assert (cw, ch) == (w.user.GetSystemMetrics(0), w.user.GetSystemMetrics(1)), f"client {cw}x{ch}"
+    s = r.game.scale()
+    left = (cw - round(800 * s)) // 2
+    lit = lambda x, y: sum(p[4 * (cw * y + x):4 * (cw * y + x) + 3])
+    if left > 8: assert all(lit(x, y) < 40 for y in range(0, ch, 37) for x in (2, left - 4, cw - 3)), "side bars are not empty"
+    assert sum(lit(left + 6, y) > 40 for y in range(0, ch, 11)) > 5, "the frame does not reach its left edge"
+    r.game.click(52, 555); time.sleep(.8)  # "Return to main menu"
+    _, _, q = r.shot("title")
+    changed = sum(p[i] != q[i] for i in range(0, len(p), 9973)) / len(range(0, len(p), 9973))
+    assert changed > .3, f"the scaled click did nothing ({changed:.2f})"
+    r.end()
+    return f"{cw}x{ch}, scale {s}"
+
+
+CASES = {f.__name__: f for f in (record, options, restart, focus, sizes, borderless)}
 
 
 def main():

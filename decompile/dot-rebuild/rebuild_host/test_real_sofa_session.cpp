@@ -382,6 +382,7 @@ void winAndSave(const fs::path& data,const fs::path& profile){
     assert(s.sofaNeighbor()->points==59 && s.sofaNeighbor()->count==4 && !s.terminalReport());
     run.until(1312);
     const auto* report=s.terminalReport();
+    assert(s.reactionPreludes()==4); // one 47b350 per trick: the camera moves once each
     assert(report && report->notice.won && report->notice.mode==Mode::won &&
            report->notice.frame==1312 && report->notice.elapsed<3600 &&
            report->notice.quota==59 && report->notice.distinctTricks==4);

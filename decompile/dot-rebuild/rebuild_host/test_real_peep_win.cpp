@@ -114,6 +114,7 @@ int main(int argc,char** argv){
     assert(s.heldItem("egg")==0 && s.heldItem("fartbag")==0 && s.heldItem("superglue")==0);
     for(unsigned i=0;i<1200 && !s.terminalReport();++i)tick();
     const auto* report=s.terminalReport();
+    assert(s.reactionPreludes()==4); // one 47b350 per trick: the camera moves once each
     assert(report && report->notice.mode==Mode::won && report->notice.won);
     // Both generic alternate wins (quota100 or time expiry) are excluded.
     assert(report->notice.frame==1697 && report->notice.elapsed<3600 && report->notice.quota==97 && report->notice.distinctTricks==4);

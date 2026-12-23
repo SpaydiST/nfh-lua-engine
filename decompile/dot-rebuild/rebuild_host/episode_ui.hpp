@@ -67,13 +67,16 @@ struct Label {
     std::string text;
     int size;
     unsigned rgb;
-    enum Align {left,center,right,wrap,wrapCenter,bottomLeft,topLeft,topCenter,topRight,bottomRight} align;
+    enum Align {left,center,right,wrap,wrapCenter,bottomLeft,topLeft,topCenter,topRight,bottomRight,bottomCenter} align;
     std::string family{};
     bool italic=false;
     bool bold=false;
     // A short, fixed-height CRT caption. Its font height is a complete
     // cell, not a negative Win32 em-height. Keep space for ink on each edge.
     bool fitCell=false;
+    // An authored <text> box: native line stacking, never clipped to the
+    // box and never shrunk while the authored face is available.
+    enum class Flow {none,line,wrap} flow=Flow::none;
     bool hudBubble=false; // This label is clipped to the presentation, not the world.
     std::optional<Point> cellOrigin(int advance,int lineHeight,int leftInk,int rightInk) const noexcept {
         const auto w=bounds.w-2,h=bounds.h-2;
@@ -380,6 +383,16 @@ inline int number(std::string_view field) {
         throw std::runtime_error("Dialog offset outside supported range");
     return v;
 }
+// G:100068ab: a <text> without a color is white.
+inline unsigned color(const Node& n,unsigned fallback=0xffffff) {
+    const auto v=attr(n,"color");
+    if(v.empty())return fallback;
+    const auto a=v.find('/'),b=a==std::string::npos?a:v.find('/',a+1);
+    if(b==std::string::npos)throw std::runtime_error("Invalid dialog color");
+    const auto r=number(v.substr(0,a)),g=number(v.substr(a+1,b-a-1)),blue=number(v.substr(b+1));
+    if(r>255||g>255||blue>255)throw std::runtime_error("Invalid dialog color");
+    return static_cast<unsigned>((r<<16)|(g<<8)|blue);
+}
 inline Point position(const Node& n,std::string_view key="offset") {
     const auto field=attr(n,key);
     const auto slash=field.find('/');
@@ -478,22 +491,33 @@ class Screen {
     void label(Box b,std::string value,int size,unsigned rgb,Label::Align align=Label::center){
         if(!value.empty())frame_.labels.push_back({b,std::move(value),size,rgb,align});
     }
-    void field(const Node& p,std::string_view name,std::string value,int size,unsigned rgb=0x20201b,
-               std::optional<Label::Align> overrideAlign={}) {
+    // Face, size, color and both alignments come from the dialog. An absent
+    // alignment is left/top (G:10002ba0 clears both; 10006a7b..10006b6b).
+    // Only level briefing strings turn soft breaks on (G:1001f436->1001d510).
+    void field(const Node& p,std::string_view name,const std::string& value,Label::Flow flow=Label::Flow::line) {
         const auto& n=child(p,"text",name);
         const auto at=origin(p,n),extent=position(n,"size");
-        const auto align=attr(n,"halign");
-        label({at.x,at.y,extent.x,extent.y},std::move(value),size,rgb,overrideAlign.value_or(
-            align=="left"?Label::left:align=="right"?Label::right:Label::center));
+        if(value.empty())return;
+        authoredLabel({at.x,at.y,extent.x,extent.y},value,attr(child(n,"font"),"name").c_str(),color(n));
+        auto& line=frame_.labels.back();
+        line.align=placement(attr(n,"halign"),attr(n,"valign"));
+        line.flow=flow;
+    }
+    static Label::Align placement(std::string_view h,std::string_view v) {
+        const int column=h=="center"?1:h=="right"?2:0,row=v=="center"?1:v=="bottom"?2:0;
+        constexpr Label::Align all[3][3]={{Label::topLeft,Label::topCenter,Label::topRight},
+            {Label::left,Label::center,Label::right},{Label::bottomLeft,Label::bottomCenter,Label::bottomRight}};
+        return all[row][column];
     }
     void button(const Node& p,const State& s,std::string_view name,Target target,
-                const std::string& caption={},unsigned rgb=0xffffff) {
+                const std::string& caption={}) {
         const auto& b=child(p,"button",name);
         const bool hot=s.mouse.hot==target;
         const auto& img=child(b,"image",hot?(s.mouse.pressed==target?"down":"hover"):"std");
         const auto bounds=stamp(attr(img,"gfx"),origin(p,b));
         zone(bounds,std::move(target));
-        if(!caption.empty())label(bounds,caption,bounds.h>35?20:16,hot?0xffef92:rgb);
+        if(caption.empty())return;
+        authoredLabel(bounds,caption,attr(child(b,"font"),"name").c_str(),color(img));
     }
     static std::string briefingPath(const std::string& id) {
         if(id.empty()||id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
@@ -506,6 +530,7 @@ class Screen {
         if(size<10 || size>96)throw std::runtime_error("Unsupported intro font size");
         frame_.labels.push_back({box,value,size,color,Label::center,attr(font,"file"),
             attr(font,"slanted")=="true",attr(font,"bold")=="true"});
+        frame_.labels.back().flow=Label::Flow::line;
     }
     void loading(const State& s){
         stamp("loading.tga",{0,0});
@@ -750,8 +775,8 @@ class Screen {
     }
     void picker(const State& s,const Catalog& catalog) {
         const auto& left=background("newgameleft");
-        field(left,"newgamecaption",text("newgamecaption"),23,0xffffff);
-        for(const auto* key:{"tutseason","season1","season2","season3"})field(left,key,text(key),17);
+        field(left,"newgamecaption",text("newgamecaption"));
+        for(const auto* key:{"tutseason","season1","season2","season3"})field(left,key,text(key));
         std::map<std::string,std::size_t> keys;
         for(std::size_t i=0;i<catalog.levels.size();++i)keys.emplace(slotKey(catalog,i),i);
         // Missing XML slots must not turn into a different playable stage.
@@ -773,55 +798,62 @@ class Screen {
             if(k!=keys.end())keys.erase(k);
         }
         if(!keys.empty())throw std::runtime_error("Catalog missing a dialog slot");
-        field(left,"canceltext",text("canceltext"),19);
+        field(left,"canceltext",text("canceltext"));
         button(left,s,"cancel",{Command::home});
     }
     // GFX 1001c8a0: the best result of the level from the player's profile.
     // Record +10/+14/+18 are reachable/score/quota; ten dot slots exist.
     void record(const Node& p,const Level& level) {
         for(const auto* key:{"lastscoretitle","lasttrickscap","lastquotacap","lastquotaperc"})
-            field(p,key,text(key),std::string_view(key)=="lastscoretitle"?15:std::string_view(key)=="lastquotaperc"?13:14);
+            field(p,key,text(key));
         const auto at=position(p);
         for(int i=0;i<std::min(level.reachable,10);++i)
             stamp(i<level.score?"gui/main/punkt_rot.tga":"gui/main/punkt_hell.tga",{at.x+35+9*i,at.y+529});
-        field(p,"lasttricknum",std::to_string(level.score)+"/"+std::to_string(level.reachable),19);
-        field(p,"lastquotanum",std::to_string(level.quota),19);
+        field(p,"lasttricknum",std::to_string(level.score)+"/"+std::to_string(level.reachable));
+        field(p,"lastquotanum",std::to_string(level.quota));
     }
     void briefing(const State& s,const Level& level,bool playable,bool paused,const std::string& problem) {
         const auto& p=background(paused?"mmwhilegameright":"newgameright");
         const auto path=briefingPath(level.name);
         const auto brief=[&](const std::string& id) {return text(id,path,"briefing");};
         stamp("gui/main/"+level.name+".tga",origin(p,child(p,"frame","levelimage")));
-        field(p,"newgamerightcaption",text("newgamerightcaption"),23,0xffffff);
-        field(p,"title",brief("title"),24);
-        field(p,"hinttitle",text("hinttitle"),18,0x0057b8);
-        field(p,"hinttext",brief("hinttext"),13,0x222222,Label::wrap);
-        field(p,"pictext",brief("pictext"),11);
-        field(p,"briefing",brief("briefing"),14,0x222222,Label::wrap);
-        field(p,"minquotanum",std::to_string(level.minquota),22,0xffffff);
-        field(p,"minquotaperc","%",16,0xffffff);
-        field(p,"minquotacap",text("minquotacap"),11,0xffffff);
+        field(p,"newgamerightcaption",text("newgamerightcaption"));
+        field(p,"title",brief("title"),Label::Flow::wrap);
+        field(p,"hinttitle",text("hinttitle"));
+        field(p,"hinttext",brief("hinttext"),Label::Flow::wrap);
+        field(p,"pictext",brief("pictext"),Label::Flow::wrap);
+        field(p,"briefing",brief("briefing"),Label::Flow::wrap);
+        field(p,"minquotanum",std::to_string(level.minquota));
+        field(p,"minquotaperc","%");
+        field(p,"minquotacap",text("minquotacap"));
         const bool timed=paused?s.startedWithLimit:s.settings.committed().timeLimit;
-        field(p,"timenum",timed && level.time>0?timer(0,static_cast<std::uint32_t>(level.time)):"--:--",19,0xffffff);
-        field(p,"timecap",text("timecap"),11,0xffffff);
+        field(p,"timenum",timed && level.time>0?timer(0,static_cast<std::uint32_t>(level.time)):"--:--");
+        field(p,"timecap",text("timecap"));
         if(problem.empty())record(p,level);
         else label({469,475,185,69},problem,14,0x212121,Label::wrap);
         if(playable){
             const auto* key=paused?"continuetext":"play";
-            field(p,key,text(key),15,0x222222,Label::wrap);
+            field(p,key,text(key));
             button(p,s,paused?"continue":"start",{paused?Command::resume:Command::start,level.name});
         }
     }
     void pause(const State& s){
         const auto& panel=background("mainmenuwhilegame");
-        field(panel,"title",text("mainmenuwhilegame_title"),24);
+        field(panel,"title",text("mainmenuwhilegame_title"));
         button(panel,s,"backtogame",{Command::resume},text("mainmenu_back2game"));
         button(panel,s,"restart",{Command::restart},text("mainmenu_restart"));
         button(panel,s,"startother",{Command::episodes},text("mainmenu_startnew"));
         button(panel,s,"optionswhilegame",{Command::options},text("mainmenu_options"));
         button(panel,s,"backtomain",{Command::home},text("mainmenu_backtomain"));
     }
-    void confirm(const State& s) {
+    void confirm(const State& s,const SpeechText& speech) {
+        const auto& measure=speech.measure;
+        // The panel's own text lies under the box, whose rim is transparent.
+        if(speech.bakeHud){
+            flushSprites();
+            speech.bakeHud(frame_.pixels,frame_.labels);
+            frame_.labels.clear();
+        }
         const auto& dialog=xml("dialogs/yesnomessagebox.xml","resizedialog");
         const auto& top=child(dialog,"top");
         const auto& mid=child(dialog,"mid");
@@ -831,9 +863,21 @@ class Screen {
         const auto& upper=picture(attr(top,"gfx"));
         const auto& band=picture(attr(mid,"gfx"));
         const auto& lower=picture(attr(bottom,"gfx"));
-        // Size the text section in whole authored bands. The stock strings
-        // fit in three; exact dynamic sizing and portrait timing are pending.
-        constexpr int bands=3;
+        const auto offset=position(field),size=position(field,"size");
+        const auto message=text(s.confirmation->action==Command::quit?"reallyquit":
+            s.confirmation->action==Command::restart?"mm_restartlevel":"mm_exitlevel");
+        if(message.empty())throw std::runtime_error("Missing confirmation text");
+        // G:1000d5e0 repeats the middle strip until it holds the wrapped
+        // text and centers the text in it; 1000d790 centers the whole box.
+        authoredLabel({0,0,size.x,size.y},message,attr(child(field,"font"),"name").c_str(),color(field));
+        auto caption=std::move(frame_.labels.back());
+        frame_.labels.pop_back();
+        caption.align=placement(attr(field,"halign"),attr(field,"valign"));
+        caption.flow=Label::Flow::wrap;
+        const int measured=measure?measure(caption):0;
+        const int tall=measured>0?measured:2*caption.size;
+        const int bands=(tall+offset.y+band.height-1)/band.height;
+        const int slack=(bands*band.height-tall-offset.y)/2;
         const int h=upper.height+bands*band.height+lower.height;
         const int w=upper.width;
         if(w!=band.width || w!=lower.width || h>height || head.children.empty())
@@ -848,11 +892,8 @@ class Screen {
         const int midY=y+upper.height,bottomY=midY+bands*band.height;
         for(int i=0;i<bands;++i)stamp(attr(mid,"gfx"),{x,midY+i*band.height});
         stamp(attr(bottom,"gfx"),{x,bottomY});
-        const auto offset=position(field),size=position(field,"size");
-        const auto message=text(s.confirmation->action==Command::quit?"reallyquit":
-            s.confirmation->action==Command::restart?"mm_restartlevel":"mm_exitlevel");
-        if(message.empty())throw std::runtime_error("Missing confirmation text");
-        label({x+offset.x,midY+offset.y,size.x,bands*band.height},message,18,0x20201b,Label::wrapCenter);
+        caption.bounds={x+offset.x,midY+offset.y+slack,size.x,tall};
+        frame_.labels.push_back(std::move(caption));
         const auto answer=[&](const char* name,Command command){
             const auto& b=child(bottom,"button",name);
             const auto at=position(b);
@@ -878,21 +919,13 @@ class Screen {
         const auto optionTarget=[](std::string_view id,Command action) {
             return Target{action,action==Command::none?std::string{id}:std::string{}};
         };
-        const auto color=[](const Node& n) {
-            const auto v=attr(n,"color");
-            const auto a=v.find('/'),b=a==std::string::npos?a:v.find('/',a+1);
-            if(a==std::string::npos || b==std::string::npos)
-                throw std::runtime_error("Invalid options color");
-            const auto r=number(v.substr(0,a)),g=number(v.substr(a+1,b-a-1)),blue=number(v.substr(b+1));
-            if(r<0||r>255||g<0||g>255||blue<0||blue>255)throw std::runtime_error("Invalid options color");
-            return static_cast<unsigned>((r<<16)|(g<<8)|blue);
-        };
         const auto caption=[&](const Node& n,Box box,const std::string& value,unsigned rgb){
             if(value.empty())return;
             authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),rgb);
             auto& line=frame_.labels.back();
             line.align=attr(n,"halign")=="left"?Label::left:Label::center;
             line.fitCell=true;
+            line.flow=Label::Flow::none;
         };
         const auto fieldText=[&](std::string_view id,std::optional<std::string> value={}){
             const auto& n=child(p,"text",id);
@@ -984,15 +1017,14 @@ class Screen {
     void result(const State& s,const Snapshot& run) {
         const auto& p=background("gameover");
         const std::string path="generic/strings.xml";
-        constexpr auto green=0x4bff00;
-        field(p,"rating",text(run.outcome,path,"gameover"),28,green);
-        field(p,"quotatext",text("quota",path,"gameover"),17,green);
-        field(p,"trickstext",text("tricks",path,"gameover"),17,green);
-        field(p,"quota",std::to_string(run.points),33,green);
-        field(p,"percent","%",26,green);
-        field(p,"tricks",std::to_string(run.tricks),33,green);
-        button(p,s,"restart",{Command::restart},text("gameover_restart",path),green);
-        button(p,s,"ok",{Command::episodes},text("gameover_continue",path),green);
+        field(p,"rating",text(run.outcome,path,"gameover"));
+        field(p,"quotatext",text("quota",path,"gameover"));
+        field(p,"trickstext",text("tricks",path,"gameover"));
+        field(p,"quota",std::to_string(run.points));
+        field(p,"percent","%");
+        field(p,"tricks",std::to_string(run.tricks));
+        button(p,s,"restart",{Command::restart},text("gameover_restart",path));
+        button(p,s,"ok",{Command::episodes},text("gameover_continue",path));
     }
     std::string hudCaption(const State& s,const Snapshot& run){
         // E:407240 -> HUD +1c. G:1000f550 retains verb/target, then
@@ -1213,7 +1245,7 @@ public:
                 if(const auto* slot=s.inventoryHint.visible(frame_,s.first))
                     descriptionBubble(run,speech,slot->target.name,{slot->bounds.x-60,slot->bounds.y},true);
         }
-        if(s.confirmation && s.page==s.confirmation->owner)confirm(s);
+        if(s.confirmation && s.page==s.confirmation->owner)confirm(s,speech);
         flushSprites();
         return frame_;
     }

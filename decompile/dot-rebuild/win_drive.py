@@ -64,11 +64,12 @@ class Process:
 
 class Game:
     """One engine per Python process: the calling thread joins the private desktop."""
-    def __init__(self, exe, data, profile=None, graphics="", sound=""):
+    def __init__(self, exe, data, profile=None, graphics="", sound="", borderless=False):
         name = f"nfh-rebuild-{kernel.GetCurrentProcessId()}"
         self.desktop = user.CreateDesktopW(name, None, None, 0, 0x10000000, None)
         if not self.desktop or not user.SetThreadDesktop(self.desktop): raise C.WinError(C.get_last_error())
-        self.command = f'"{exe}" "{data}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
+        self.borderless = borderless
+        self.command = f'"{exe}" {"--borderless " if borderless else ""}"{data}" "{graphics}" "{sound}"' + (f' "{profile}"' if profile else "")
         self.name = name
         self.again()
 
@@ -106,9 +107,14 @@ class Game:
     def size(self):
         r = W.RECT(); user.GetClientRect(self.hwnd, C.byref(r)); return r.right, r.bottom
 
+    def scale(self):
+        """ui::fit: whole 4x3 units; an ordinary window never enlarges the frame."""
+        w, h = self.size(); units = min(w // 4, h // 3)
+        return (units if self.borderless else min(200, units)) / 200
+
     def point(self, x, y):
         """Logical 800x600 pixel to a client LPARAM (the frame is centred with bars)."""
-        w, h = self.size(); s = min(w / 800, h / 600)
+        w, h = self.size(); s = self.scale()
         px, py = int((w - 800 * s) / 2 + (x + .5) * s), int((h - 600 * s) / 2 + (y + .5) * s)
         return (py & 0xffff) << 16 | (px & 0xffff)
 

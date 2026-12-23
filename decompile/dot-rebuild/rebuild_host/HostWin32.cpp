@@ -17,6 +17,7 @@
 #include "display_options.hpp"
 #include "settings_file.hpp"
 #include "episode_ui.hpp"
+#include "text_layout.hpp"
 #include "episode_snapshot.hpp"
 #include <cstring>
 #include "world_pointer.hpp"
@@ -634,7 +635,49 @@ std::string narrow(const std::wstring& s) {
     WideCharToMultiByte(CP_UTF8,0,s.data(),size,out.data(),n,nullptr,nullptr);
     return out;
 }
+// Text blocks of the authored dialogs, stacked as in GFXEngine 1002d0f0.
+// Returns the block height; the box only aligns it, it does not clip it.
+// Without the authored face the substitute may be wider: then, and only
+// then, reduce the size until the block fits.
+int textBlock(HDC dc,const ui::Label& l,BYTE charset,bool paint) {
+    const auto text=wide(l.text),family=wide(l.family);
+    const auto& b=l.bounds;
+    for(int size=l.size;;--size){
+        const auto font=CreateFontW(-size,0,0,0,l.bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
+            charset,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,family.c_str());
+        if(!font)return 0;
+        const auto old=SelectObject(dc,font);
+        if(!old || old==HGDI_ERROR){DeleteObject(font);return 0;}
+        wchar_t face[LF_FACESIZE]{};
+        GetTextFaceW(dc,LF_FACESIZE,face);
+        const auto extent=[&](std::wstring_view s){
+            SIZE out{};
+            GetTextExtentPoint32W(dc,s.empty()?L" ":s.data(),s.empty()?1:static_cast<int>(s.size()),&out);
+            return nfh::rebuild::text::Size{s.empty()?0:static_cast<int>(out.cx),static_cast<int>(out.cy)};
+        };
+        const auto block=nfh::rebuild::text::layout(text,b.w,l.flow==ui::Label::Flow::wrap,extent);
+        const bool fit=size<=10 || CompareStringOrdinal(face,-1,family.c_str(),-1,TRUE)==CSTR_EQUAL ||
+            (block.w<=b.w && (block.lines.size()==1 || block.h<=b.h || !paint));
+        if(fit && paint){
+            using A=ui::Label;
+            const auto a=l.align;
+            const bool right=a==A::right||a==A::topRight||a==A::bottomRight;
+            const bool center=a==A::center||a==A::topCenter||a==A::bottomCenter;
+            const bool top=a==A::topLeft||a==A::topCenter||a==A::topRight;
+            const bool bottom=a==A::bottomLeft||a==A::bottomCenter||a==A::bottomRight;
+            const int y=b.y+(top?0:bottom?b.h-block.h:(b.h-block.h)/2);
+            SetTextColor(dc,RGB((l.rgb>>16)&255,(l.rgb>>8)&255,l.rgb&255));
+            for(const auto& row:block.lines)if(!row.text.empty())
+                TextOutW(dc,b.x+(right?b.w-row.w:center?(b.w-row.w)/2:0),y+row.y,
+                         row.text.c_str(),static_cast<int>(row.text.size()));
+        }
+        SelectObject(dc,old);
+        DeleteObject(font);
+        if(fit)return block.h;
+    }
+}
 void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) {
+    if(l.flow!=ui::Label::Flow::none){(void)textBlock(dc,l,fonts.charset(),true);return;}
     const auto& b=l.bounds;
     RECT rect{b.x,b.y,b.x+b.w,b.y+b.h};
     const auto text=wide(l.text);
@@ -762,23 +805,26 @@ void paintScreen(HWND hwnd,HDC dc,RECT client,View& v){
         } catch(const std::exception&) { /* A hover lookup cannot break drawing. */ }
     }
     ui::SpeechText speech;
+    speech.measure=[&](const ui::Label& l){
+        return l.flow==ui::Label::Flow::none?worldSpeechGlyphs(dc,l,v.fonts.charset(),true):
+                                             textBlock(dc,l,v.fonts.charset(),false);
+    };
+    speech.bakeHud=[&](auto& pixels,const auto& labels){
+        const auto canvas=v.presentation.copyFrom(dc,pixels);
+        SetBkMode(canvas,TRANSPARENT);
+        for(const auto& l:labels)label(canvas,l,v.fonts);
+        v.presentation.copyTo(pixels);
+    };
     if(v.ui.page==ui::Page::play) {
         if(v.scenePixels && v.media && !model.lookTarget.empty()){
             if(const auto p=v.media->worldTextOrigin("woody",v.camera.adjustment()))
                 model.lookAnchor=ui::Point{p->x,p->y};
         }
         // The HUD owns its own bubble even if no Woody sprite was emitted.
-        speech.measure=[&](const ui::Label& l){return worldSpeechGlyphs(dc,l,v.fonts.charset(),true);};
         speech.paint=[&](auto& world,const ui::Label& l) {
             const auto canvas=v.presentation.copyFrom(dc,world);
             (void)worldSpeechGlyphs(canvas,l,v.fonts.charset(),false);
             v.presentation.copyTo(world);
-        };
-        speech.bakeHud=[&](auto& pixels,const auto& labels){
-            const auto canvas=v.presentation.copyFrom(dc,pixels);
-            SetBkMode(canvas,TRANSPARENT);
-            for(const auto& l:labels)label(canvas,l,v.fonts);
-            v.presentation.copyTo(pixels);
         };
     }
     const auto& frame=v.screen->render(v.ui,*v.progress,model,v.bgra,speech);
