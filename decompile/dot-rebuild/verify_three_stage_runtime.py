@@ -23,6 +23,8 @@ CASES = {
     "mail": "rebuild_host/test_real_mail_behaviors.cpp",
     "mail_queue": "rebuild_host/test_real_mail_queue.cpp",
     "mail_hazards": "rebuild_host/test_real_mail_hazards.cpp",
+    "combinations": "rebuild_host/test_real_combinations.cpp",
+    "traces": "rebuild_host/test_real_traces.cpp",
     "sofa": "rebuild_host/test_real_sofa_session.cpp",
     "sofa_queue": "rebuild_host/test_real_sofa_queue.cpp",
     "actions": "rebuild_host/test_real_diagnostic_actions.cpp",
