@@ -41,6 +41,7 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
     "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
 QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path", "routes")}
+QUEUES["menu_pages"] = "rebuild_host/test_menu_pages.cpp"
 QUEUES["touch"] = "rebuild_host/test_touch.cpp"
 CASES = {**CASES, **UNITS, **QUEUES}
 RUNNABLE += [*UNITS, *QUEUES]

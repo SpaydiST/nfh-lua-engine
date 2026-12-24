@@ -4,14 +4,11 @@
 #include "../rebuild_integration/campaign_catalog.hpp"
 
 #include <algorithm>
-#include <array>
 #include <vector>
 #include <utility>
 
 namespace nfh::b84::rebuild {
 namespace {
-constexpr std::array<std::string_view,3> showcaseKeys{"level_peep","level_sofa","level_mail"};
-
 std::string member(const nfh::bnd::Archive& archive,const std::string& path) {
     const auto bytes=archive.read(path);
     return {bytes.begin(),bytes.end()};
@@ -27,13 +24,12 @@ ShowcaseCampaign ShowcaseCampaign::fromArchive(const nfh::bnd::Archive& archive,
     UserData profile(nfh::rebuild::readCampaignCatalog(member(archive,"leveldata.xml")));
     AuthoredMap authored;
     const auto catalog=nfh::rebuild::readCampaignCatalog(member(archive,"leveldata.xml"));
-    std::vector<std::string> keys(showcaseKeys.begin(),showcaseKeys.end());
-    // leveldata.xml decides whether the remaining classic levels exist.
+    std::vector<std::string> keys;
+    // leveldata.xml decides which levels exist; a mod may keep only some.
     for (const auto& level : catalog.levels)
         if (level.name.rfind("level_",0)==0 && archive.contains(level.name + "/tricks.xml") &&
             std::find(keys.begin(),keys.end(),level.name)==keys.end()) keys.push_back(level.name);
     for (const auto& id : keys) {
-        if (!profile.findLevel(id)) throw UserDataError("Missing Showcase catalog key: " + id);
         auto layout=nfh84::config::parseLayout(member(archive,id + "/level.xml"));
         auto tricks=nfh84::config::parseTricks(member(archive,id + "/tricks.xml"));
         // Construct once to reject duplicate trick keys before opening a run.

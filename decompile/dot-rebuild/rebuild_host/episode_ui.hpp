@@ -15,6 +15,9 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <numeric>
+#include <set>
+#include <array>
 #include <optional>
 #include <string>
 #include <utility>
@@ -191,6 +194,7 @@ inline bool allowed(const Catalog& c,const Level& l);
 struct State {
     Page page=Page::selection;
     std::uint32_t menuMs=0;
+    std::uint32_t panelMs=0; // since the page opened: authored <animation>s
     std::size_t selected=0,first=0;
     std::string selectedItem;
     bool wasRunning=false;
@@ -367,37 +371,42 @@ inline std::string attr(const Node& n,std::string_view key) {
     const auto it=n.attrs.find(key);
     return it==n.attrs.end()?std::string{}:it->second;
 }
-inline const Node& child(const Node& node,std::string_view tag,std::string_view name={}) {
-    const Node* found=nullptr;
-    for(const auto& row:node.children)if(row.tag==tag && (name.empty()||attr(row,"name")==name)){
-        if(found)throw std::runtime_error("Ambiguous dialog element");
-        found=&row;
-    }
-    if(!found)throw std::runtime_error("Missing dialog element: "+std::string(tag)+"/"+std::string(name));
-    return *found;
+// GFXEngine looks every element up by name and leaves out what a dialog does
+// not have. An absent one reads as an element without attributes.
+inline const Node* find(const Node& node,std::string_view tag,std::string_view name={}) {
+    for(const auto& row:node.children)
+        if(row.tag==tag && (name.empty()||attr(row,"name")==name))return &row;
+    return nullptr;
 }
+inline const Node& child(const Node& node,std::string_view tag,std::string_view name={}) {
+    static const Node absent{};
+    const auto* found=find(node,tag,name);
+    return found?*found:absent;
+}
+// G:10031210 reads as many digits as there are; no digits are zero.
 inline int number(std::string_view field) {
-    int v=0;
+    while(!field.empty() && (field.front()==' '||field.front()=='+'))field.remove_prefix(1);
+    long long v=0;
     const auto result=std::from_chars(field.data(),field.data()+field.size(),v);
-    if(result.ec!=std::errc{}||result.ptr!=field.data()+field.size()||v<0||v>1024)
-        throw std::runtime_error("Dialog offset outside supported range");
-    return v;
+    if(result.ec==std::errc::result_out_of_range)return field.front()=='-'?-100000:100000;
+    return static_cast<int>(std::clamp(v,-100000LL,100000LL));
 }
 // G:100068ab: a <text> without a color is white.
 inline unsigned color(const Node& n,unsigned fallback=0xffffff) {
     const auto v=attr(n,"color");
     if(v.empty())return fallback;
     const auto a=v.find('/'),b=a==std::string::npos?a:v.find('/',a+1);
-    if(b==std::string::npos)throw std::runtime_error("Invalid dialog color");
-    const auto r=number(v.substr(0,a)),g=number(v.substr(a+1,b-a-1)),blue=number(v.substr(b+1));
-    if(r>255||g>255||blue>255)throw std::runtime_error("Invalid dialog color");
-    return static_cast<unsigned>((r<<16)|(g<<8)|blue);
+    if(b==std::string::npos)return fallback;
+    const auto part=[&](std::size_t from,std::size_t to){
+        return static_cast<unsigned>(std::clamp(number(std::string_view(v).substr(from,to-from)),0,255));
+    };
+    return part(0,a)<<16|part(a+1,b)<<8|part(b+1,v.size());
 }
 inline Point position(const Node& n,std::string_view key="offset") {
     const auto field=attr(n,key);
     const auto slash=field.find('/');
-    if(slash==std::string::npos)throw std::runtime_error("Missing dialog coordinate");
-    return {number(field.substr(0,slash)),number(field.substr(slash+1))};
+    if(slash==std::string::npos)return {number(field),0};
+    return {number(std::string_view(field).substr(0,slash)),number(std::string_view(field).substr(slash+1))};
 }
 inline Point origin(const Node& panel,const Node& element) {
     const auto a=position(panel),b=position(element);
@@ -409,14 +418,28 @@ inline bool allowed(const Catalog& c,const Level& l) {
             return group.name==l.set && group.state>=b84::rebuild::SetState::playable;
         });
 }
+// G:1001d970 asks for a level by the place of its set and its place in the
+// set, whatever their names are. A level without a button has no slot.
 inline std::string slotKey(const Catalog& c,std::size_t index) {
     const auto& l=c.levels.at(index);
+    const auto set=std::find_if(c.sets.begin(),c.sets.end(),[&](const auto& g){return g.name==l.set;})-c.sets.begin();
     const auto n=1+std::count_if(c.levels.begin(),c.levels.begin()+static_cast<std::ptrdiff_t>(index),
         [&](const auto& other){return other.set==l.set;});
-    if(l.set=="tutorial")return "tutorial_"+std::to_string(n);
-    if(l.set=="set01"||l.set=="set02"||l.set=="set03")
-        return "level_"+l.set.substr(4)+"_"+std::to_string(n);
-    throw std::runtime_error("No native picker slot for this set");
+    return (set?"level_"+std::to_string(set):std::string("tutorial"))+"_"+std::to_string(n);
+}
+// G:10005b20 is told of one tag after another and hangs every element on the
+// dialog, inside its tag, after it or in another element alike.
+inline void collectElements(const Node& from,Node& dialog) {
+    constexpr std::array<std::string_view,9> elements{"button","levelbutton","frame","text","animation",
+        "progressbar","slider","editcontrol","listbox"};
+    if(from.tag=="dialog")for(const auto& [key,value]:from.attrs)dialog.attrs[key]=value;
+    if(std::find(elements.begin(),elements.end(),from.tag)!=elements.end()){
+        dialog.children.push_back(from);
+        auto& own=dialog.children.back().children;
+        own.erase(std::remove_if(own.begin(),own.end(),[&](const Node& n){
+            return std::find(elements.begin(),elements.end(),n.tag)!=elements.end();}),own.end());
+    }
+    for(const auto& inner:from.children)collectElements(inner,dialog);
 }
 // Keep the failing archive member visible when the Windows host falls
 // back to its inspection screen. Do not guess substitutes for unknown XML.
@@ -428,10 +451,14 @@ inline Node requireDialogRoot(std::string_view path,std::string_view expected,st
         throw std::runtime_error(std::string(path)+": invalid XML: "+e.what());
     }
     const auto prefix=std::string(path)+": expected <"+std::string(expected)+">, found ";
-    if(nodes.size()!=1)throw std::runtime_error(prefix+std::to_string(nodes.size())+" root elements");
-    if(nodes.front().tag!=expected)
-        throw std::runtime_error(prefix+"<"+nodes.front().tag.substr(0,64)+">");
-    return std::move(nodes.front());
+    const auto root=std::find_if(nodes.begin(),nodes.end(),[&](const Node& n){return n.tag==expected;});
+    if(root==nodes.end())
+        throw std::runtime_error(prefix+(nodes.empty()?"nothing":"<"+nodes.front().tag.substr(0,64)+">"));
+    if(expected!="dialog")return std::move(*root);
+    Node dialog;
+    dialog.tag="dialog";
+    for(const auto& n:nodes)collectElements(n,dialog);
+    return dialog;
 }
 class Screen {
     const bnd::Archive& game_;
@@ -442,10 +469,19 @@ class Screen {
     Frame frame_;
     std::vector<draw::Sprite> sprites_;
     std::vector<draw::Draw> draws_;
+    // A panel is drawn whole before the next one, its elements in their
+    // authored order: one number per entry of draws_.
+    std::vector<int> depths_;
+    std::map<const Node*,int> panels_;
+    int depth_=0;
+    std::uint32_t now_=0;
+    bool animated_=false;
+    static constexpr int panelDepth=1<<16;
+    static constexpr std::size_t imageBudget=96u*1024u*1024u;
     const Node& xml(const std::string& path,std::string_view expected) {
         const auto existing=xml_.find(path);
         if(existing!=xml_.end())return existing->second;
-        if(xml_.size()>=40)throw std::runtime_error("Dialog cache limit");
+        if(xml_.size()>=400)throw std::runtime_error("Dialog cache limit");
         bnd::Bytes bytes;
         try { bytes=game_.read(path); }
         catch(const std::exception& e){throw std::runtime_error(path+": "+e.what());}
@@ -458,6 +494,7 @@ class Screen {
     }
     std::string text(const std::string& id,const std::string& path="mainmenu/strings.xml",
                      std::string_view category="string") {
+        if(!game_.contains(path))return {};
         for(const auto& n:xml(path,"strings").children)
             if(n.tag=="string" && attr(n,"category")==category && attr(n,"name")==id)
                 return attr(n,"text");
@@ -466,16 +503,19 @@ class Screen {
     const Image& picture(const std::string& path) {
         const auto it=images_.find(path);
         if(it!=images_.end())return it->second;
-        if(path!="loading.tga" && path.rfind("gui/",0)!=0)throw std::runtime_error("Unexpected GUI image path");
-        auto result=art_.sprite(path);
-        if(!result || result.image.width>width || result.image.height>height ||
-           cacheBytes_+result.image.rgba.size()>24u*1024u*1024u)
-            throw std::runtime_error("Unsupported GUI image");
-        cacheBytes_+=result.image.rgba.size();
-        return images_.emplace(path,std::move(result.image)).first->second;
+        Image image;
+        try {
+            auto result=art_.sprite(path);
+            if(result && result.image.width<=2048 && result.image.height<=2048)image=std::move(result.image);
+        } catch(const std::exception&) {} // no such picture: nothing is drawn
+        cacheBytes_+=image.rgba.size();
+        return images_.emplace(path,std::move(image)).first->second;
     }
     Box stamp(const std::string& path,Point at,std::optional<draw::RectI> clip={}) {
+        if(path.empty())return {at.x,at.y,0,0};
         const auto& image=picture(path);
+        if(image.rgba.empty())return {at.x,at.y,0,0};
+        depths_.push_back(depth_);
         draws_.push_back({sprites_.size(),draw::Bucket::zero,{at.x,at.y},clip});
         sprites_.push_back({{image.width,image.height},image.rgba.data(),image.rgba.size(),draw::Alpha::straight});
         return {at.x,at.y,image.width,image.height};
@@ -483,10 +523,56 @@ class Screen {
     void zone(Box b,Target target){
         frame_.controls.push_back({b,std::move(target)});
     }
+    Box stamp(const std::string& path,const Node& p,const Node& element) {
+        const auto base=panels_.find(&p);
+        const auto before=depth_;
+        if(base!=panels_.end() && !p.children.empty() && &element>=p.children.data() &&
+           &element<p.children.data()+p.children.size())
+            depth_=base->second+1+static_cast<int>(&element-p.children.data());
+        const auto box=stamp(path,origin(p,element));
+        depth_=before;
+        return box;
+    }
     const Node& background(const std::string& key) {
         const auto& p=panel(key);
+        const int base=(static_cast<int>(panels_.size())+1)*panelDepth;
+        panels_[&p]=base;
+        depth_=base;
         zone(stamp(attr(p,"gfx"),position(p)),{});
+        depth_=base+panelDepth-1;
+        ornaments(p);
         return p;
+    }
+    // What needs no state of the game: flip-books, still pictures, and the
+    // buttons and captions that only a mod knows.
+    void ornaments(const Node& p) {
+        static const std::set<std::string,std::less<>> own{
+            "start","credits","options","quit","version","cancel","canceltext","continue","continuetext","play",
+            "backtogame","restart","startother","optionswhilegame","backtomain","title","newgamecaption","tutseason",
+            "season1","season2","season3","newgamerightcaption","hinttitle","hinttext","pictext","briefing",
+            "minquotanum","minquotaperc","minquotacap","timenum","timecap","timeunit","lastscoretitle","lasttrickscap",
+            "lasttricknum","lastquotacap","lastquotaperc","lastquotanum","mute_master","mute_music","reset_userdata",
+            "soundquality1","soundquality1text","timelimit","timelimit_text","autoscroll","autoscroll_text",
+            "coloredcursors","coloredcursors_text","mastervolume_text","musicvolume_text","statusbar","ok","rating",
+            "quotatext","trickstext","quota","percent","tricks","head_01","head_02","head_03","head_04","left","right",
+            "inv00","inv01","inv02","inv03","inv04","info","time","bonus","bonuspercent","changepercent","quotachange",
+            "bonuscount","trickcount","text"};
+        for(const auto& n:p.children){
+            const auto name=attr(n,"name");
+            if(n.tag=="animation"){
+                // G:100016c0: the next picture after 83 ms, round and round.
+                std::vector<const Node*> frames;
+                for(const auto& i:n.children)if(i.tag=="image")frames.push_back(&i);
+                if(frames.empty())continue;
+                animated_|=frames.size()>1;
+                stamp(attr(*frames[now_/83u%frames.size()],"gfx"),p,n);
+            }else if(n.tag=="frame"){
+                if(name!="levelimage" && name!="icon")stamp(attr(child(n,"image"),"gfx"),p,n);
+            }else if(!own.count(name)){
+                if(n.tag=="button")stamp(attr(child(n,"image","std"),"gfx"),p,n);
+                else if(n.tag=="text")field(p,name,text(attr(child(n,"caption"),"text")));
+            }
+        }
     }
     void label(Box b,std::string value,int size,unsigned rgb,Label::Align align=Label::center){
         if(!value.empty())frame_.labels.push_back({b,std::move(value),size,rgb,align});
@@ -495,9 +581,10 @@ class Screen {
     // alignment is left/top (G:10002ba0 clears both; 10006a7b..10006b6b).
     // Only level briefing strings turn soft breaks on (G:1001f436->1001d510).
     void field(const Node& p,std::string_view name,const std::string& value,Label::Flow flow=Label::Flow::line) {
-        const auto& n=child(p,"text",name);
+        const auto* found=find(p,"text",name);
+        if(!found || value.empty())return;
+        const auto& n=*found;
         const auto at=origin(p,n),extent=position(n,"size");
-        if(value.empty())return;
         authoredLabel({at.x,at.y,extent.x,extent.y},value,attr(child(n,"font"),"name").c_str(),color(n));
         auto& line=frame_.labels.back();
         line.align=placement(attr(n,"halign"),attr(n,"valign"));
@@ -509,12 +596,25 @@ class Screen {
             {Label::left,Label::center,Label::right},{Label::bottomLeft,Label::bottomCenter,Label::bottomRight}};
         return all[row][column];
     }
+    // G:10003200: a button keeps its picture when it has none for the state.
+    static const Node& pose(const Node& b,std::string_view state,std::string_view usual="std") {
+        const auto* image=find(b,"image",state);
+        return image?*image:child(b,"image",usual);
+    }
+    // G:100033b0: an authored size is what the pointer meets.
+    static Box sized(const Node& b,Box box) {
+        if(!b.attrs.count("size"))return box;
+        const auto size=position(b,"size");
+        return {box.x,box.y,std::max(size.x,0),std::max(size.y,0)};
+    }
     void button(const Node& p,const State& s,std::string_view name,Target target,
                 const std::string& caption={}) {
-        const auto& b=child(p,"button",name);
+        const auto* found=find(p,"button",name);
+        if(!found)return;
+        const auto& b=*found;
         const bool hot=s.mouse.hot==target;
-        const auto& img=child(b,"image",hot?(s.mouse.pressed==target?"down":"hover"):"std");
-        const auto bounds=stamp(attr(img,"gfx"),origin(p,b));
+        const auto& img=pose(b,hot?(s.mouse.pressed==target?"down":"hover"):"std");
+        const auto bounds=sized(b,stamp(attr(img,"gfx"),p,b));
         zone(bounds,std::move(target));
         if(caption.empty())return;
         authoredLabel(bounds,caption,attr(child(b,"font"),"name").c_str(),color(img));
@@ -525,9 +625,10 @@ class Screen {
         return "dialogs/briefing/"+id+".xml";
     }
     void authoredLabel(Box box,const std::string& value,const char* key,unsigned color){
-        const auto& font=child(xml("fonts.xml","fonts"),"font",key);
-        const auto size=number(attr(font,"size"));
-        if(size<10 || size>96)throw std::runtime_error("Unsupported intro font size");
+        const auto* found=*key?find(xml("fonts.xml","fonts"),"font",key):nullptr;
+        const auto size=found?number(attr(*found,"size")):0;
+        if(size<=0 || size>200 || value.empty())return label(box,value,14,color);
+        const auto& font=*found;
         frame_.labels.push_back({box,value,size,color,Label::center,attr(font,"file"),
             attr(font,"slanted")=="true",attr(font,"bold")=="true"});
         frame_.labels.back().flow=Label::Flow::line;
@@ -546,11 +647,18 @@ class Screen {
         authoredLabel({0,530,800,70},caption,"loadingscreen",0xffffff);
     }
     void flushSprites(){
-        const auto err=draw::compose(sprites_,draws_,{width,height},
+        std::vector<std::size_t> order(draws_.size());
+        std::iota(order.begin(),order.end(),std::size_t{});
+        std::stable_sort(order.begin(),order.end(),[&](auto a,auto b){return depths_[a]<depths_[b];});
+        std::vector<draw::Draw> sorted;
+        sorted.reserve(order.size());
+        for(const auto i:order)sorted.push_back(draws_[i]);
+        const auto err=draw::compose(sprites_,sorted,{width,height},
             {frame_.pixels.data(),frame_.pixels.size(),0,width*4},{0,0,width,height});
         if(err!=draw::Error::none)throw std::runtime_error("Could not compose GUI");
         sprites_.clear();
         draws_.clear();
+        depths_.clear();
     }
     void descriptionBubble(const Snapshot& run,const SpeechText& speech,
                            const std::string& target,Point anchor,bool hudBubble) {
@@ -658,7 +766,9 @@ class Screen {
     // stores its last two words low first. G:10022137 uses +4 while the
     // ordinary main menu (G:10019787) reads +6; this difference is real.
     void version(const Node& p,bool first){
-        const auto& v=child(p,"text","version");
+        const auto* found=find(p,"text","version");
+        if(!found)return;
+        const auto& v=*found;
         const auto at=origin(p,v),size=position(v,"size");
         authoredLabel({at.x,at.y,size.x,size.y},first?"Version 1.00 (Build #0084) ":"Version 1.00 (Build #0000) ",
                       attr(child(v,"font"),"name").c_str(),0xffffff);
@@ -673,6 +783,7 @@ class Screen {
     }
     void theaterSprite(const std::string& path,Point at){
         stamp(path,at);
+        if(picture(path).rgba.empty())return;
         draws_.back().clip=draw::RectI{theater.x,theater.y,theater.x+theater.w,theater.y+theater.h};
     }
     void splash(const State& s){
@@ -705,16 +816,16 @@ class Screen {
     }
     void title(const State& s){
         const auto& p=background("mainmenu");
-        const auto& logo=child(p,"frame","logo");
-        stamp(attr(child(logo,"image"),"gfx"),origin(p,logo));
         version(p,false);
         const auto action=[&](const char* id,Command command){
-            const auto& b=child(p,"button",id);
+            const auto* found=find(p,"button",id);
+            if(!found)return;
+            const auto& b=*found;
             const bool hot=s.mouse.hot.command==command;
-            const auto& img=child(b,"image",hot?(s.mouse.pressed.command==command?"down":"hover"):"std");
-            const auto bounds=stamp(attr(img,"gfx"),origin(p,b));
+            const auto& img=pose(b,hot?(s.mouse.pressed.command==command?"down":"hover"):"std");
+            const auto bounds=sized(b,stamp(attr(img,"gfx"),p,b));
             zone(bounds,{command});
-            authoredLabel(bounds,text(attr(img,"text")),attr(child(b,"font"),"name").c_str(),hot?0xffffff:0xc8c8c8);
+            authoredLabel(bounds,text(attr(img,"text")),attr(child(b,"font"),"name").c_str(),color(img));
         };
         action("start",Command::episodes);
         action("credits",Command::credits);
@@ -726,12 +837,7 @@ class Screen {
         beginTheater();
         const auto& roll=xml("dialogs/credits.xml","credits");
         const int speed=number(attr(roll,"speed"));
-        if(!speed || roll.children.size()>4096)throw std::runtime_error("Invalid credits");
-        const auto duration=attr(child(roll,"pause"),"time");
-        unsigned lead=0;
-        const auto parsed=std::from_chars(duration.data(),duration.data()+duration.size(),lead);
-        if(parsed.ec!=std::errc{} || parsed.ptr!=duration.data()+duration.size() || lead>60000)
-            throw std::runtime_error("Invalid credits pause");
+        const auto lead=static_cast<unsigned>(std::clamp(number(attr(child(roll,"pause"),"time")),0,60000));
         const auto layout=[&](int dy,bool paint){
             int cursor=0;
             for(const auto& row:roll.children){
@@ -744,8 +850,7 @@ class Screen {
                 cursor=cursor?cursor+number(attr(format,"space")):150;
                 const int y=cursor-dy;
                 if(!paint || y<=-200 || y>=theater.y+theater.h)continue;
-                auto pad=attr(format,"indent");
-                const int indent=pad.size() && pad[0]=='-'?-number(pad.substr(1)):number(pad);
+                const int indent=number(attr(format,"indent"));
                 const auto align=attr(format,"align");
                 if(row.tag=="image"){
                     const auto path=attr(row,"file");
@@ -768,7 +873,7 @@ class Screen {
         // One lead pause in the mounted credits.xml. G:10016e49..10016e92
         // rewinds when travel exceeds last.y, not when the panel goes blank.
         const int end=layout(0,false);
-        if(!end)throw std::runtime_error("Empty credits");
+        if(speed<=0 || end<=0){layout(0,true);return;} // a still page
         const auto period=lead+((std::uint64_t(end)+1u)*1000u+speed-1u)/speed;
         const auto t=s.menuMs%period;
         layout(t<=lead?0:static_cast<int>((t-lead)*speed/1000),true);
@@ -782,7 +887,6 @@ class Screen {
         // Missing XML slots must not turn into a different playable stage.
         for(const auto& b:left.children)if(b.tag=="levelbutton"){
             const auto k=keys.find(attr(b,"name"));
-            const auto at=origin(left,b);
             if(k!=keys.end() && allowed(catalog,catalog.levels[k->second])){
                 const auto& l=catalog.levels[k->second];
                 const Target target{Command::stage,l.name};
@@ -790,14 +894,11 @@ class Screen {
                     l.state==b84::rebuild::LevelState::finished?"finished_":"playable_";
                 const auto suffix=s.mouse.hot==target && s.mouse.pressed==target?"pressed":
                     (s.mouse.hot==target||s.selected==k->second)?"hover":"std";
-                const auto bounds=stamp(attr(child(b,"image",prefix+suffix),"gfx"),at);
-                zone(bounds,target);
+                zone(sized(b,stamp(attr(pose(b,prefix+suffix,"playable_std"),"gfx"),left,b)),target);
             } else {
-                zone(stamp(attr(child(b,"image","disabled"),"gfx"),at),{});
+                stamp(attr(child(b,"image","disabled"),"gfx"),left,b);
             }
-            if(k!=keys.end())keys.erase(k);
         }
-        if(!keys.empty())throw std::runtime_error("Catalog missing a dialog slot");
         field(left,"canceltext",text("canceltext"));
         button(left,s,"cancel",{Command::home});
     }
@@ -816,7 +917,7 @@ class Screen {
         const auto& p=background(paused?"mmwhilegameright":"newgameright");
         const auto path=briefingPath(level.name);
         const auto brief=[&](const std::string& id) {return text(id,path,"briefing");};
-        stamp("gui/main/"+level.name+".tga",origin(p,child(p,"frame","levelimage")));
+        if(const auto* frame=find(p,"frame","levelimage"))stamp("gui/main/"+level.name+".tga",p,*frame);
         field(p,"newgamerightcaption",text("newgamerightcaption"));
         field(p,"title",brief("title"),Label::Flow::wrap);
         field(p,"hinttitle",text("hinttitle"));
@@ -909,10 +1010,8 @@ class Screen {
         // E:401907 carries GameOptions+14 (sound quality) into the menu
         // seed; G:1002105d passes it to 10021a90. Quality=1 adds these
         // pictures to otherwise empty authored frames. No fake asset path.
-        stamp("gui/main/box_links.tga",origin(p,child(p,"frame","speakers_left")));
-        stamp("gui/main/box_rechts.tga",origin(p,child(p,"frame","speakers_right")));
-        const auto& logo=child(p,"frame","logo");
-        stamp(attr(child(logo,"image"),"gfx"),origin(p,logo));
+        if(const auto* frame=find(p,"frame","speakers_left"))stamp("gui/main/box_links.tga",p,*frame);
+        if(const auto* frame=find(p,"frame","speakers_right"))stamp("gui/main/box_rechts.tga",p,*frame);
         const auto preview=s.settings.preview();
         // Noninteractive entries still expose their authored hover help.
         // They are never emitted as a setting change by the input handler.
@@ -928,52 +1027,52 @@ class Screen {
             line.flow=Label::Flow::none;
         };
         const auto fieldText=[&](std::string_view id,std::optional<std::string> value={}){
-            const auto& n=child(p,"text",id);
+            const auto* found=find(p,"text",id);
+            if(!found)return;
+            const auto& n=*found;
             if(!value)value=text(attr(child(n,"caption"),"text"));
             const auto at=origin(p,n),size=position(n,"size");
             caption(n,{at.x,at.y,size.x,size.y},*value,color(n));
         };
         const auto toggle=[&](std::string_view id,Command action,bool checked){
-            const auto& n=child(p,"button",id);
-            const auto at=origin(p,n);
+            const auto* found=find(p,"button",id);
+            if(!found)return;
             const auto target=optionTarget(id,action);
             const bool hot=action!=Command::none && s.mouse.hot==target;
             const auto key=checked?(hot?"hover_down":"down"):(hot?"hover":"std");
-            auto box=stamp(attr(child(n,"image",key),"gfx"),at);
-            if(n.attrs.count("size")){
-                const auto dimensions=position(n,"size");
-                box={at.x,at.y,dimensions.x,dimensions.y};
-            }
-            zone(box,target);
+            zone(sized(*found,stamp(attr(pose(*found,key),"gfx"),p,*found)),target);
         };
         const auto choice=[&](std::string_view id,Command action){
-            const auto& n=child(p,"button",id);
+            const auto* found=find(p,"button",id);
+            if(!found)return;
+            const auto& n=*found;
             const auto target=optionTarget(id,action);
             const auto key=action==Command::none?"disabled":!(s.mouse.hot==target)?"std":
                 s.mouse.pressed==target?"down":"hover";
-            const auto& image=child(n,"image",key);
-            const auto box=stamp(attr(image,"gfx"),origin(p,n));
+            const auto& image=pose(n,key);
+            const auto box=sized(n,stamp(attr(image,"gfx"),p,n));
             zone(box,target);
             caption(n,box,text(attr(image,"text")),color(image));
         };
         const auto meter=[&](std::string_view id,Command action,int value){
-            const auto& n=child(p,"progressbar",id);
+            const auto* found=find(p,"progressbar",id);
+            if(!found)return;
+            const auto& n=*found;
             const auto& range=child(n,"range");
             const auto low=number(attr(range,"min")),high=number(attr(range,"max"));
-            const auto steps=number(attr(range,"steps"));
-            if(low!=0 || high!=100 || steps!=15)throw std::runtime_error("Unsupported stock volume range");
+            if(high<=low)return;
             const auto at=origin(p,n);
-            const auto box=stamp(attr(child(n,"image","back"),"gfx"),at);
+            const auto box=stamp(attr(child(n,"image","back"),"gfx"),p,n);
             zone({box.x,box.y,box.w+1,box.h+1},{action});
-            const int filled=std::clamp(value,low,high)*box.w/high;
+            const int filled=(std::clamp(value,low,high)-low)*box.w/(high-low);
+            if(!box.w)return;
             // G:1000be29..be5f: the back is the unfilled remainder, not
             // an extra layer under the semitransparent filled portion.
             draws_.back().clip=draw::RectI{at.x+filled,at.y,at.x+box.w,at.y+box.h};
             if(filled){
                 const bool engaged=s.mouse.hot.command==action || s.mouse.pressed.command==action;
-                const auto front=stamp(attr(child(n,"image",engaged?"hover":"front"),"gfx"),at);
-                if(front.w!=box.w || front.h!=box.h)throw std::runtime_error("Mismatched volume art");
-                draws_.back().clip=draw::RectI{at.x,at.y,at.x+filled,at.y+box.h};
+                const auto front=stamp(attr(pose(n,engaged?"hover":"front","front"),"gfx"),p,n);
+                if(front.w)draws_.back().clip=draw::RectI{at.x,at.y,at.x+filled,at.y+box.h};
             }
         };
         // E:40a8d6..40a90e constructor defaults (96,64, high=1,
@@ -1098,26 +1197,23 @@ class Screen {
             if(const auto* def=run.bindings->cursorObject(run.neighborTopic);
                def && def->kind==nfh84::assets::DefKind::icon && def->gfxKey &&
                def->gfxKey->rfind("gui/bubbles/",0)==0) {
-                try {stamp(*def->gfxKey,origin(bubble,child(bubble,"frame","icon")));}
-                catch(const std::exception&) { /* Optional icon, keep the HUD if a mod omits it. */ }
+                stamp(*def->gfxKey,bubble,child(bubble,"frame","icon"));
             }
         background("menuleft_bar");
         const auto& right=background("menuright");
         const auto& main=background("menu");
         // G:10006a3f/10006cc6 bind the font to the text field; the live
         // counter updates look it up by name, not as a new system label.
-        const auto rightText=[&](const char* name,std::string value,unsigned color,int fallback){
-            const auto& n=child(right,"text",name);
+        const auto rightText=[&](const char* name,std::string value,std::optional<unsigned> shade,int fallback){
+            const auto* found=find(right,"text",name);
+            if(!found)return;
+            const auto& n=*found;
             const auto at=origin(right,n),size=position(n,"size");
             const Box box{at.x,at.y,size.x,size.y};
             if(value.empty())value=text(attr(child(n,"caption"),"text"),"generic/strings.xml");
             if(value.empty())return;
-            try {
-                authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),color);
-            } catch(const std::runtime_error&) {
-                // A stripped mod can omit fonts.xml or this role.
-                label(box,value,fallback,color);
-            }
+            authoredLabel(box,value,attr(child(n,"font"),"name").c_str(),shade?*shade:ui::color(n));
+            if(frame_.labels.back().family.empty())frame_.labels.back().size=fallback; // no such font
             const auto h=attr(n,"halign");
             frame_.labels.back().align=h=="right"?
                 (attr(n,"valign")=="bottom"?Label::bottomRight:Label::right):
@@ -1130,7 +1226,7 @@ class Screen {
             button(right,s,"info",{Command::pause});
             const auto stage=std::find_if(intro->levels.begin(),intro->levels.end(),
                 [&](const auto& level){return level.name==run.stage;});
-            rightText("time",{},0x7ab6b6,21);
+            rightText("time",{},{},21);
             const auto quota=s.intro.score.phase==IntroScore::Phase::visible;
             // G:10014e26..48 chooses a muted green below the goal; the
             // literal % is already present in XML before the score visit.
@@ -1138,8 +1234,8 @@ class Screen {
             if(quota)rightText("quota","0",color,26);
             rightText("percent",{},color,16);
             if(s.intro.score.showTricks && stage!=intro->levels.end())
-                rightText("trickcount","0/"+std::to_string(stage->reachable),0xf0f000,19); // G:10015a20
-            rightText("bonuscount","0",0xffa000,19); // G:1000f7be -> 10015c20
+                rightText("trickcount","0/"+std::to_string(stage->reachable),{},19); // G:10015a20
+            rightText("bonuscount","0",{},19); // G:1000f7be -> 10015c20
             frame_.controls.clear();
             return;
         }
@@ -1161,17 +1257,15 @@ class Screen {
             }
         }
         button(right,s,"info",{Command::pause});
-        rightText("time",run.time,0x7ab6b6,21);
+        rightText("time",run.time,{},21);
         rightText("quota",std::to_string(run.points),0xffffff,26);
         rightText("percent","%",0xffffff,16);
-        rightText("trickcount",std::to_string(run.tricks),0xf0f000,19);
+        rightText("trickcount",std::to_string(run.tricks),{},19);
         if(s.page==Page::play && run.outcome.empty()){
             const auto caption=hudCaption(s,run);
             if(!caption.empty()){
-                const auto& n=child(main,"text","text");
-                const auto at=origin(main,n),sz=position(n,"size");
-                authoredLabel({at.x,at.y,sz.x,sz.y},caption,attr(child(n,"font"),"name").c_str(),0xffffff);
-                frame_.labels.back().align=Label::left;
+                field(main,"text",caption);
+                if(find(main,"text","text"))frame_.labels.back().align=Label::left;
             }
         }
     }
@@ -1182,7 +1276,7 @@ public:
     bool prepareEpisodeIntro(const std::string& id) {
         try {
             for(const auto* path:{"loading.tga","gui/progress_back.tga","gui/progress_front.tga",
-                                  "gui/logo/JWD_vienna.tga","gui/logo/logo_main.tga"})picture(path);
+                                  "gui/logo/JWD_vienna.tga","gui/logo/logo_main.tga"})if(picture(path).rgba.empty())return false;
             for(const auto* key:{"intro_medium","intro_verybig","intro_big","loadingscreen"}){
                 const auto& n=child(xml("fonts.xml","fonts"),"font",key);
                 const auto size=number(attr(n,"size"));
@@ -1195,7 +1289,10 @@ public:
     }
     const Frame& render(const State& s,const Catalog& catalog,const Snapshot& run,
                         const std::vector<std::uint8_t>& world,const SpeechText& speech={}) {
-        sprites_.clear();draws_.clear();frame_.labels.clear();frame_.controls.clear();
+        sprites_.clear();draws_.clear();depths_.clear();panels_.clear();depth_=0;
+        frame_.labels.clear();frame_.controls.clear();
+        now_=s.panelMs;animated_=false;
+        if(cacheBytes_>imageBudget){images_.clear();cacheBytes_=0;}
         frame_.modal.reset();frame_.belowModal=0;
         frame_.theater.reset();frame_.theaterFrom=0;
         frame_.pixels.resize(width*height*4);
@@ -1250,5 +1347,7 @@ public:
         return frame_;
     }
     const Frame& frame() const noexcept {return frame_;}
+    // The last page has a flip-book to turn.
+    bool animated() const noexcept {return animated_;}
 };
 } // namespace nfh::rebuild::ui

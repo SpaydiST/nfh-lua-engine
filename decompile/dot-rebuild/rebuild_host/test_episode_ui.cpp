@@ -30,7 +30,12 @@ void dialogDiagnostics(){
         return std::string{};
     };
     assert(error("<layout/>")=="dialogs/levelintro.xml: expected <dialog>, found <layout>");
-    assert(error("<dialog/><dialog/>")=="dialogs/levelintro.xml: expected <dialog>, found 2 root elements");
+    // GFXEngine hangs every element on the dialog, wherever its tag stands.
+    const auto loose=ui::requireDialogRoot(path,"dialog",
+        "<animation name='a'/><dialog gfx='x.tga'><text name='t'><button name='b'/></text></dialog><frame name='f'/>");
+    assert(loose.children.size()==4 && ui::attr(loose,"gfx")=="x.tga" && ui::find(loose,"button","b") &&
+           ui::find(loose,"frame","f") && !ui::find(loose,"text","none") && ui::child(loose,"text","t").children.empty());
+    assert(ui::number("")==0 && ui::number("-12x")==-12 && ui::position(ui::child(loose,"text","none")).x==0);
     assert(error("<dialog>").find("dialogs/levelintro.xml: invalid XML:")==0);
     std::cout<<"UI_DIALOG_ERROR_OK archive member, expected/actual root, malformed XML\n";
 }

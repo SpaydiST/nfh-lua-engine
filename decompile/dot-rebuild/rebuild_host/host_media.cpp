@@ -107,11 +107,22 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     orderRankedDrawRecords(records);
     std::vector<scene_media::PlaybackSubject> subjects;
     subjects.reserve(records.size()+scenery_.size());
+    // A placement outside the rooms is one object with its record: it stays
+    // global while the record has no room, and the record says if it is there.
+    std::set<std::string,std::less<>> global;
     for(const auto& item:scenery_){
+        const auto own=std::find_if(records.begin(),records.end(),[&](const auto& r){return r.name==item.instance;});
+        if(own!=records.end() && own->room)continue;
+        global.insert(item.instance);
         subjects.push_back(item);
         subjects.back().alpha=alpha;
+        if(own!=records.end()){
+            subjects.back().active=own->active;
+            subjects.back().incarnation=own->incarnation;
+        }
     }
     for(const auto& record:records){
+        if(global.count(record.name))continue;
         const auto p=record.point;
         subjects.push_back({record.name,record.name,record.active,
             record.room?scene_media::Residence::room:scene_media::Residence::roomless,

@@ -430,7 +430,17 @@ struct Core {
             (ui.page==ui::Page::credits || ui.page==ui::Page::splash ||
              (ui.introducing() && shell->active()));
     }
+    // The flip-books of a panel turn every 83 ms while nothing else repaints.
+    static constexpr std::uint32_t panelStep=83;
+    std::uint32_t panelStart{},panelPaint{};
+    bool panelsTurn() const noexcept {
+        return screen && screen->animated() && shell->visible() && inPresentation();
+    }
     void pumpUiAnimation(){
+        if(panelsTurn() && presentationClockMs()-panelPaint>=panelStep){
+            panelPaint=presentationClockMs();
+            shell->invalidate();
+        }
         if(!uiClockRunning())return;
         const auto now=presentationClockMs();
         if(!uiCadence->poll(now))return;
@@ -531,6 +541,11 @@ struct Core {
             const auto next=static_cast<std::uint32_t>(uiCadence->pending_ms(now));
             delay=delay?std::min(*delay,next):next;
         }
+        if(panelsTurn()){
+            const auto since=now-panelPaint;
+            const auto next=since<panelStep?panelStep-since:0u;
+            delay=delay?std::min(*delay,next):next;
+        }
         return delay;
     }
     // Compose the presented page. `pointer` is the logical pixel under the
@@ -568,6 +583,8 @@ struct Core {
             // The HUD owns its own bubble even if no Woody sprite was emitted.
             speech.paint=[&](auto& world,const ui::Label& l){canvas.speech(world,l);};
         }
+        if(ui.page!=paintedPage)panelStart=presentationClockMs();
+        ui.panelMs=presentationClockMs()-panelStart;
         const auto& frame=screen->render(ui,*progress,model,bgra,speech);
         paintedPage=ui.page;
         canvas.begin(frame.pixels);
