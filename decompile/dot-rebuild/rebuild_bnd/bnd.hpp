@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -30,11 +31,22 @@ public:
     [[nodiscard]] std::string media_member(const std::string& logical) const;
     [[nodiscard]] Bytes read(const std::string& path) const;
 private:
+    // The archive's bytes, in memory or mapped from its file.
+    struct View {
+        std::shared_ptr<const void> owner;
+        const std::uint8_t* at = nullptr;
+        std::size_t length = 0;
+        [[nodiscard]] std::size_t size() const noexcept { return length; }
+        [[nodiscard]] const std::uint8_t* data() const noexcept { return at; }
+        std::uint8_t operator[](std::size_t i) const noexcept { return at[i]; }
+        [[nodiscard]] const std::uint8_t* begin() const noexcept { return at; }
+    };
+    explicit Archive(View view);
     struct Entry {
         std::uint32_t crc, compressed, length, local;
         std::uint16_t method, flags;
     };
-    Bytes bytes_;
+    View bytes_;
     std::map<std::string, Entry> entries_;
     std::map<std::string, std::string> media_keys_;
     std::size_t directory_start_ = 0;

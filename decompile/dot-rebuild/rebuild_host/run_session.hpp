@@ -67,6 +67,8 @@ public:
     const SceneBindings* bindings() const noexcept { return bindings_?&*bindings_:nullptr; }
     const std::vector<TraceRow>& trace() const noexcept { return trace_; }
     const std::vector<SceneActivation>& activations() const noexcept {return activations_;}
+    // Older entries already gone from the front of activations().
+    std::size_t activationsDropped() const noexcept {return activationsDropped_;}
     const std::vector<SceneSoundRequest>& soundRequests() const noexcept {return audioRequests_;}
     // Unique to the native nocombine input context, not a generic action failure.
     void recordPointerRejection() { captureAudio(std::nullopt,"sfx/illegal.wav"); }
@@ -316,6 +318,7 @@ private:
         : host_(live.host_),enforceTerminal_(live.enforceTerminal_),
           rebuiltProfileDirectory_(live.rebuiltProfileDirectory_) {}
     std::set<std::string> verifiedStages_;
+    bool editedPeep(const std::string& id) const;
     OpenStage openStageImpl(const std::string& id,std::optional<ClassicSceneRegistry> pieRecords,
                             std::shared_ptr<PieKitchenPrelude> pieStock={},
                             std::optional<b84::rebuild::UserData> peepProfile={},bool timeLimitEnabled=true,
@@ -347,6 +350,7 @@ private:
     std::optional<SceneBindings> bindings_;
     std::vector<TraceRow> trace_;
     std::vector<SceneActivation> activations_;
+    std::size_t activationsDropped_=0;
     std::vector<SceneSoundRequest> audioRequests_;
     std::uint64_t updates_=0;
     std::uint64_t sceneSerial_=0;

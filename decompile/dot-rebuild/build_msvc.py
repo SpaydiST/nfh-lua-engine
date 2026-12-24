@@ -38,6 +38,7 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_start/test_peep_startup.cpp", "rebuild_tga/test_tga.cpp", "rebuild_tick/test_world_tick.cpp",
     "rebuild_timing/test_animation_timing.cpp", "rebuild_video/test_alpha_native.cpp", "rebuild_video/test_video_pixels.cpp")}
 QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path", "routes")}
+QUEUES["touch"] = "rebuild_host/test_touch.cpp"
 CASES = {**CASES, **UNITS, **QUEUES}
 RUNNABLE += [*UNITS, *QUEUES]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
@@ -150,7 +151,7 @@ def main():
         if name == "house":
             house_variants(work)
             params.append(str(work))
-        if name == "routes":  # the fourteen-level copy of the same data
+        if name in ("routes", "touch"):  # the fourteen-level copy of the same data
             subprocess.run([sys.executable, str(ROOT / "make_campaign_data.py"), str(data), str(work / "data")], check=True, capture_output=True)
             params[1] = str(work / "data")
         if name in {"engine_audio", "engine_music"}: runs = [[*params, str(data / n)] for n in ("sfxdata.bnd", "sfxdatahigh.bnd")]

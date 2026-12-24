@@ -38,6 +38,8 @@ struct Shell {
     virtual bool active() const=0;
     virtual void preview(){}           // developer thumbnail
     virtual void clearPreview(){}
+    // A developer host shows an incomplete stage as an inspection screen.
+    virtual bool inspects() const {return true;}
     virtual std::uint32_t tickMs() const=0;
     virtual std::uint32_t doubleClickMs() const=0;
 };
@@ -282,6 +284,10 @@ struct Core {
                 bindLiveMedia();
                 if(!scenePixels || !media || !media->hasHouseBackground()){
                     if(session->episodeIntroPending())disarmEpisodeGate();
+                    if(!shell->inspects()){
+                        problem=L"This episode cannot be played yet.";
+                        break;
+                    }
                     diagnostics=true;
                     if(!scenePixels)shell->preview();
                     return;

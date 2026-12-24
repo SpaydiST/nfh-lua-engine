@@ -201,7 +201,7 @@ void EventAudio::stopWarming() noexcept {
     stopWarm_=false;
 }
 void EventAudio::warmJingles() {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
     if(!sound_)return;
     std::vector<std::pair<std::string,bnd::Bytes>> packed;
     for(const auto* stem:{"success_normal","success_perfect","joke","caught","failed"}) {
@@ -267,7 +267,7 @@ EventHit EventAudio::resolve(const std::string& name) {
             else {
                 const auto bytes=sound_->read(physical);
                 hit.music=inspect_music(bytes);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
                 if (hit.music) {
                     {
                         std::lock_guard<std::mutex> lock(warmGuard_);

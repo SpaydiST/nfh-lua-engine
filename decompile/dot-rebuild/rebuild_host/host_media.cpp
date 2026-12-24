@@ -78,7 +78,9 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     if(run_.sceneSerial()!=scene_)return std::nullopt;
     auto records=run_.drawRecords();
     const auto& journal=run_.activations();
-    if(records.empty() || next_>journal.size())return std::nullopt;
+    const auto dropped=run_.activationsDropped();
+    if(records.empty() || next_>dropped+journal.size())return std::nullopt;
+    const auto unread=next_>dropped?next_-dropped:0;
     orderRankedDrawRecords(records);
     std::vector<scene_media::PlaybackSubject> subjects;
     subjects.reserve(records.size());
@@ -90,8 +92,8 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
             record.layer,std::nullopt,alpha,record.incarnation});
     }
     std::vector<scene_media::PlaybackActivation> input;
-    input.reserve(journal.size()-next_);
-    for(std::size_t i=next_;i<journal.size();++i){
+    input.reserve(journal.size()-unread);
+    for(std::size_t i=unread;i<journal.size();++i){
         const auto& packet=journal[i].packet;
         if(!packet.object)return std::nullopt;
         const auto name=ascii(*packet.object);
@@ -102,7 +104,7 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     }
     auto applied=playback_.update(std::move(subjects),input);
     if(applied){
-        next_=journal.size();
+        next_=dropped+journal.size();
         houseAlpha_=alpha;
     }
     return applied;

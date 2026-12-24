@@ -203,7 +203,7 @@ bool pranks(const fs::path& data,const std::string& id,bool verbose){
     }
     const auto now=route->observation();
     // In these two the dog wakes up while Woody stands next to it.
-    if((std::string_view(id)=="level_laundry" || std::string_view(id)=="level_hunter") && !p.scares)bad+=" no-scare";
+    if((id=="level_laundry" || id=="level_hunter") && !p.scares)bad+=" no-scare";
     std::cout<<(bad.empty()?"ok   ":"FAIL ")<<id<<" scares="<<p.scares<<" tricks="<<now.count<<" of "<<s.data().active()->tricks.size()
              <<" points="<<now.points<<" frames="<<s.sceneFrame()<<" path="<<now.path<<"\n";
     if(!missed.empty())std::cout<<"  not met:"<<missed<<'\n';
@@ -230,7 +230,7 @@ struct Careful {
     RunSession s;
     fs::path files;
     std::unique_ptr<HostMedia> media; // only a floor click needs the picture
-    explicit Careful(const fs::path& data,const fs::path& profile):s(data,true,profile),files(data){}
+    explicit Careful(const fs::path& data,const fs::path& profile,bool enforce=true):s(data,enforce,profile),files(data){}
     bool open(const std::string& id){
         if(s.openStage(id)!=OpenStage::opened || !s.routeStage())return false;
         while(s.startupPending())s.advanceScene();
@@ -637,6 +637,106 @@ bool direct(const fs::path& data,const std::string& id){
     std::cout<<(good?"ok   ":"FAIL ")<<id<<" direct\n";
     return good;
 }
+// Hours into one level the pictures, and with them the dog's voice, still have
+// to follow the house: a clip the renderer never hears about loops for ever.
+bool longSession(const fs::path& data){
+    Careful run(data,fs::current_path(),false);
+    if(!run.open("level_hunter"))return false;
+    auto& s=run.s;
+    const auto* route=s.routeStage();
+    const auto tick=[&](unsigned n){for(unsigned i=0;i<n;++i)s.advanceScene();};
+    for(const auto& r:route->drawRecords())if(s.heldItem("dogwhistle")<=0 && r.active && r.room && route->isContainer(r.name)){
+        const auto all=route->contents(r.name);
+        if(std::none_of(all.begin(),all.end(),[](const auto& x){return x.first=="dogwhistle" && x.second>0;}))continue;
+        for(unsigned i=0;i<3000 && s.heldItem("dogwhistle")<=0;++i){
+            if(!s.inDoorPair() && s.actor() && run.free()){
+                (void)s.inspectRoom(run.here());
+                if(run.here()==*r.room)(void)run.give("act:"+r.name);
+                else if(const auto next=run.toward(*r.room))(void)run.give("room:"+*next);
+            }
+            tick(1);
+        }
+    }
+    const auto shown=[&]{
+        const auto& journal=s.activations();
+        for(auto it=journal.rbegin();it!=journal.rend();++it)
+            if(it->packet.object==u"dog" && it->packet.animation)
+                return std::string(it->packet.animation->begin(),it->packet.animation->end());
+        return std::string{};
+    };
+    // The renderer reads the journal as it goes, also across the point where the
+    // oldest entries are dropped.
+    auto media=HostMedia::bind(s,data);
+    std::size_t fed=0;
+    bool follows=bool(media);
+    const auto feed=[&]{
+        const auto synced=follows?media->synchronize(nfh::b84::scene_render::Alpha::straight):std::nullopt;
+        follows=synced && *synced;
+        if(follows)fed+=synced->journal.size();
+    };
+    for(unsigned n=0;n<2000;++n){tick(100);feed();}
+    (void)s.inspectRoom(run.here());
+    bool good=s.useItem("dogwhistle"),barked=false;
+    for(unsigned i=0;i<60;++i){tick(1);barked=barked || shown().rfind("bark",0)==0;}
+    tick(100);
+    feed();
+    good=good && barked && shown().rfind("bark",0)!=0;
+    good=good && follows && s.activationsDropped()>0 && fed==s.activationsDropped()+s.activations().size();
+    std::cout<<(good?"ok   ":"FAIL ")<<"level_hunter long session, dog shows "<<shown()<<'\n';
+    return good;
+}
+// 0x45bfa0 reads Woody's hide bit: in the wardrobe beside the dog he is gone,
+// and a whistle from there gets one answer, not barking for as long as he stays.
+bool hiddenFromDog(const fs::path& data){
+    Careful run(data,fs::current_path(),false);
+    if(!run.open("level_hunter"))return false;
+    auto& s=run.s;
+    const auto* route=s.routeStage();
+    const auto home=route->record("dog")->room.value_or("");
+    const auto tick=[&](unsigned n){for(unsigned i=0;i<n;++i)s.advanceScene();};
+    const auto barking=[&]{
+        for(const auto& r:s.drawRecords())if(r.name=="dog" && r.animation)return r.animation->rfind(u"bark",0)==0;
+        return false;
+    };
+    const auto go=[&](const std::string& room){
+        for(unsigned i=0;i<3000;++i){
+            if(!s.inDoorPair() && s.actor() && run.free()){
+                if(run.here()==room)return true;
+                (void)s.inspectRoom(run.here());
+                if(const auto next=run.toward(room))(void)run.give("room:"+*next);
+            }
+            tick(1);
+        }
+        return false;
+    };
+    for(const auto& r:route->drawRecords())if(s.heldItem("dogwhistle")<=0 && r.active && r.room && route->isContainer(r.name)){
+        const auto all=route->contents(r.name);
+        if(std::none_of(all.begin(),all.end(),[](const auto& x){return x.first=="dogwhistle" && x.second>0;}))continue;
+        if(go(*r.room))(void)run.give("act:"+r.name);
+        for(unsigned i=0;i<600 && s.heldItem("dogwhistle")<=0;++i)tick(1);
+    }
+    const auto whistle=[&]{(void)s.inspectRoom(run.here());return s.useItem("dogwhistle");};
+    bool good=go(home) && whistle();
+    for(unsigned i=0;i<60 && !barking();++i)tick(1);
+    good=good && barking();
+    (void)s.inspectRoom(run.here());
+    for(unsigned i=0;i<600 && (s.combineCommandPending() || !run.free());++i)tick(1);
+    good=good && run.give("hide");
+    for(unsigned i=0;i<600 && !run.hidden();++i)tick(1);
+    good=good && run.hidden() && run.here()==home;
+    const auto quiet=[&]{
+        tick(60);
+        for(unsigned i=0;i<100;++i){tick(1);if(barking())return false;}
+        return run.hidden();
+    };
+    good=good && quiet();
+    bool answered=false;
+    good=good && whistle();
+    for(unsigned i=0;i<60;++i){tick(1);answered=answered || barking();}
+    good=good && answered && quiet();
+    std::cout<<(good?"ok   ":"FAIL ")<<"level_hunter hidden from the dog\n";
+    return good;
+}
 bool finish(const fs::path& data,const std::string& id,bool look,unsigned seconds,unsigned seed){
     using Mode=nfh84::rules::Mode;
     const auto fresh=[&](const char* what){
@@ -712,17 +812,163 @@ bool finish(const fs::path& data,const std::string& id,bool look,unsigned second
     return good;
 }
 }
+// Diagnostic: what the pet shows and sounds like, tick by tick.
+void petbark(const fs::path& data,const std::string& id){
+    namespace render=nfh::b84::scene_render;
+    std::cout<<std::unitbuf;
+    for(const std::string how:{"leave","hide","whistle_asleep","whistle_barking","whistle_walk","neighbor","caught0","caught1","caught2","caught3","caught4","soak"}){
+        const bool catching=how.rfind("caught",0)==0;
+        Careful run(data,fs::current_path(),catching);
+        if(!run.open(id))return;
+        auto& s=run.s;
+        const auto* route=s.routeStage();
+        const std::string pet=route->record("chili") && route->record("chili")->active?"chili":"dog";
+        const auto home=route->record(pet)->room.value_or("");
+        const auto raw=s.data().levelData().read("generic/anims.xml");
+        const auto media=render::AnimationMedia::parse(std::string(raw.begin(),raw.end()));
+        render::AnimationClock clock;
+        std::size_t next=0;
+        std::string shown,last,lastClip;
+        unsigned away=0,worst=0,mismatch=0,whistled=1000,heard=0;
+        const auto pose=[&]{
+            for(const auto& r:s.drawRecords())if(r.name==pet && r.animation)return std::string(r.animation->begin(),r.animation->end());
+            return std::string{};
+        };
+        const auto tick=[&]{
+            s.advanceScene();
+            const auto& journal=s.activations();
+            for(;next<journal.size();++next){
+                const auto& p=journal[next].packet;
+                if(!p.object || std::string(p.object->begin(),p.object->end())!=pet || !p.animation)continue;
+                shown.assign(p.animation->begin(),p.animation->end());
+                (void)clock.activate(media,pet,shown,p.frame);
+            }
+            const auto sample=clock.render_pass(true);
+            const std::string cue=sample.cue?std::string(*sample.cue):std::string{};
+            const auto now=pose();
+            mismatch+=now!=shown;
+            const bool with=!s.inDoorPair() && s.actor() && s.actor()->actor() && run.here()==home;
+            ++whistled;
+            away=with || whistled<60?0:away+1;
+            const bool barks=shown.rfind("bark",0)==0 || cue.find("bark")!=std::string::npos;
+            if(barks)worst=std::max(worst,away);
+            heard+=cue.find("bark")!=std::string::npos;
+            const auto line=now+(now!=shown?" SHOWN="+shown:"")+(with?" woody-here":" woody-away")+
+                (run.neighbor()==home?" neighbor-here":"")+(run.hidden()?" hidden":"")+(run.over()?" over":"");
+            if(line!=last || (!cue.empty() && !with))std::cout<<"  "<<s.sceneFrame()<<' '<<line<<(cue.empty()?"":" cue="+cue)<<'\n';
+            last=line;
+        };
+        const auto barking=[&]{return pose().rfind("bark",0)==0;};
+        const auto wait=[&](unsigned n){for(unsigned i=0;i<n;++i)tick();};
+        const auto go=[&](const std::string& room){
+            for(unsigned i=0;i<3000 && !run.over() && (s.inDoorPair() || !s.actor() || run.here()!=room || !run.free());++i){
+                if(s.inDoorPair() || !s.actor()){tick();continue;}
+                if(run.free() && run.here()!=room)if(const auto n=run.toward(room))(void)run.give("room:"+*n);
+                tick();
+            }
+            return s.actor() && run.here()==room;
+        };
+        const auto outside=[&]{
+            for(const auto& r:run.rooms())if(r.name==home)for(const auto& e:r.edges)
+                if(e.target!="fro" && e.target!="anc" && e.target!=run.danger())return go(e.target);
+            return false;
+        };
+        std::cout<<id<<' '<<how<<" pet "<<pet<<" home "<<home<<'\n';
+        bool ready=true;
+        const bool whistled_=pet=="dog" && [&]{
+            for(const auto& r:route->drawRecords())if(route->isContainer(r.name))
+                for(const auto& x:route->contents(r.name))if(x.first=="dogwhistle")return true;
+            return false;
+        }();
+        if(how.rfind("whistle",0)==0 && !whistled_)continue;
+        if(whistled_ && how!="neighbor" && how!="soak"){
+            ready=false;
+            for(const auto& r:route->drawRecords())if(!ready && r.active && r.room && route->isContainer(r.name)){
+                const auto all=route->contents(r.name);
+                if(std::none_of(all.begin(),all.end(),[](const auto& x){return x.first=="dogwhistle" && x.second>0;}))continue;
+                if(!go(*r.room))continue;
+                ready=run.give("act:"+r.name);
+                for(unsigned i=0;i<600 && s.heldItem("dogwhistle")<=0;++i)tick();
+                ready=s.heldItem("dogwhistle")>0;
+            }
+        }
+        const auto whistle=[&]{
+            (void)s.inspectRoom(run.here());
+            const bool ok=s.useItem("dogwhistle");
+            whistled=0;
+            std::cout<<"  "<<s.sceneFrame()<<" WHISTLE "<<(ok?"ok":"refused")<<'\n';
+            wait(30);
+        };
+        const auto untilBark=[&]{
+            if(whistled_ && !barking())whistle();
+            // No whistle: deliver the "wakeup" that a noise in its room would.
+            if(!whistled_ && !barking()){
+                (void)const_cast<RouteStockHost*>(route)->routeBehavior(route->record(pet)->id,u"wakeup",u"woody",0);
+                std::cout<<"  "<<s.sceneFrame()<<" WAKEUP"<<'\n';
+            }
+            for(unsigned i=0;i<600 && !barking();++i)tick();
+            return barking();
+        };
+        if(ready){
+            if(how=="leave"){
+                for(int n=0;n<3;++n){ready=go(home) && untilBark();if(!ready)break;(void)outside();wait(200);}
+            }else if(how=="hide"){
+                ready=go(home) && untilBark() && run.give("hide");
+                if(ready){wait(150);(void)run.give("hide");wait(40);(void)outside();wait(200);}
+            }else if(how=="whistle_asleep"){
+                if(run.here()==home)(void)outside();
+                wait(300);whistle();wait(400);whistle();wait(400);
+            }else if(how=="whistle_barking"){
+                ready=go(home) && untilBark();
+                if(ready){whistle();(void)outside();wait(200);ready=go(home) && untilBark();whistle();wait(1);(void)outside();wait(300);}
+            }else if(how=="whistle_walk"){
+                if(run.here()==home)(void)outside();
+                wait(200);whistle();(void)go(home);(void)outside();wait(300);
+            }else if(how=="neighbor"){
+                if(run.here()==home)(void)outside();
+                for(unsigned i=0;i<6000 && run.neighbor()!=home;++i)tick();
+                wait(400);
+            }else if(catching){
+                (void)go(home);wait(unsigned(how.back()-'0')*45);
+                ready=go(home) && untilBark();
+                std::cout<<"  barking in "<<run.here()<<" over "<<run.over()<<'\n';
+                for(unsigned i=0;i<6000 && !run.over();++i){
+                    if(!s.inDoorPair() && s.actor() && run.free() && run.here()!=home)if(const auto n=run.toward(home))(void)run.give("room:"+*n);
+                    tick();
+                }
+                std::cout<<"  CAUGHT in "<<run.here()<<" over "<<run.over()<<'\n';
+                for(unsigned i=0;i<600 && !s.resultReady();++i)tick();
+                std::cout<<"  RESULT ready "<<s.resultReady()<<" heard "<<heard<<'\n';
+                wait(100);
+            }else{
+                wait(20000);
+                std::cout<<"  activations "<<s.activations().size()<<" after "<<s.sceneFrame()<<'\n';
+            }
+        }
+        std::cout<<id<<' '<<how<<(ready?"":" NOT-REACHED")<<" RESULT worst-bark-away "<<worst<<" mismatch "<<mismatch
+                 <<" barks "<<heard<<" activations "<<s.activations().size()<<" frame "<<s.sceneFrame()<<'\n';
+    }
+}
 int main(int argc,char** argv){
     assert(argc>=2);
     bool good=true;
     const std::string only=argc>2?argv[2]:"",part=argc>3?argv[3]:"";
-    for(const auto* id:levels)if(only.empty() || only==id){
+    // The shipped Peep walks a route too, but the supplied archive holds an
+    // edited one, so it only runs when named.
+    std::vector<std::string> chosen(std::begin(levels),std::end(levels));
+    if(!only.empty())chosen={only};
+    for(const auto& id:chosen){
         if(part=="watch"){watch(argv[1],id);return 0;}
+        if(part=="petbark"){petbark(argv[1],id);return 0;}
         if(part.empty() || part=="patrol")good=patrol(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="pranks")good=pranks(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="finish" || part=="search")good=finish(argv[1],id,part=="search",argc>4?std::stoul(argv[4]):50,argc>5?std::stoul(argv[5]):7)&&good;
-        if((part.empty() || part=="finish") && (std::string_view(id)=="level_piano" || std::string_view(id)=="level_hunter"))
+        if((part.empty() || part=="finish") && (id=="level_piano" || id=="level_hunter"))
             good=direct(argv[1],id)&&good;
+        if((part.empty() || part=="finish") && id=="level_hunter")
+            good=longSession(argv[1])&&good;
+        if((part.empty() || part=="finish") && id=="level_hunter")
+            good=hiddenFromDog(argv[1])&&good;
     }
     std::cout<<(good?"ROUTES_OK\n":"ROUTES_BAD\n");
     return good?0:1;

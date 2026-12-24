@@ -13,13 +13,10 @@ using nfh84::peep::fingerprint_detail::sha256;
 bool pin(std::string_view bytes,std::size_t length,const Sum& sum) {
     return bytes.size()==length && sha256(bytes)==sum;
 }
+// Only the stage itself is fixed. The campaign list and the generic files
+// differ between editions; bindActions() reads their timings as authored.
 bool pinned(const RawXml& x) {
-    return x.genericAnims.size()==92450 && x.anims.size()==37613 &&
-        pin(x.catalog,1042,{0xdc19aef3,0x1250a845,0x27919acb,0xd220a591,0xb91a6e03,0x93096d98,0x2b0fe3cd,0xda889625}) &&
-        pin(x.genericObjects,5808,{0x0633da6d,0x81dcebd7,0xe9327a1d,0xc9c33f66,0x583f8102,0x51101f12,0xd9767899,0xde298b23}) &&
-        pin(x.genericAnims.substr(0,32000),32000,{0xe8618f31,0xcfb5c871,0x86bb580e,0x1f8176bd,0x8998843b,0x735b30eb,0x93f1cb84,0x2050be02}) &&
-        pin(x.genericAnims.substr(32000,32000),32000,{0x4b216c12,0xff08f75c,0x0bf8f824,0x04403755,0x6762f655,0xeed1a45e,0x4ba69fd2,0xf6b04551}) &&
-        pin(x.genericAnims.substr(64000),28450,{0x7918be6f,0x065ed345,0xc25b35ad,0x103220d1,0xabf4ac2c,0xe547e05e,0x79e68f96,0x37685e65}) &&
+    return x.anims.size()==37613 &&
         pin(x.objects,19458,{0x51ad7419,0x30fcbd5a,0x30288a07,0xa7d6271e,0x7bb5b8ae,0x51a31723,0xb5540c2d,0xcf80ea8e}) &&
         pin(x.anims.substr(0,32000),32000,{0xf3e56821,0xa37fe034,0xd4347029,0x8ef1278f,0x4ee792b3,0xffc8e14a,0x3398e29e,0x72dd3e07}) &&
         pin(x.anims.substr(32000),5613,{0xdbbaa442,0xc3c77aa4,0x514c0a20,0x36ace122,0xf728ba8d,0x9b4f63cc,0x5ce82c3e,0x3431e2fa}) &&
@@ -87,7 +84,7 @@ std::optional<Profile> bindProvidedProfile(const RawXml& xml){
         if(p.layout.alias!="level01" || p.layout.rooms.size()!=5 || p.layout.angryTime!=240)return std::nullopt;
         const auto stages=cfg::parseLevelData(xml.catalog);
         const auto stage=std::find_if(stages.begin(),stages.end(),[](const auto& s){return s.id=="level_sofa";});
-        if(stage==stages.end() || stage->reachable!=4 || stage->minQuota!=50 || stage->time!=3600)return std::nullopt;
+        if(stage==stages.end() || !stage->reachable || !stage->minQuota || !stage->time)return std::nullopt;
         p.stage=*stage;
         p.tricks=cfg::parseTricks(xml.tricks);
         if(p.tricks.size()!=6)return std::nullopt;

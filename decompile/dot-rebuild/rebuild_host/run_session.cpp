@@ -180,7 +180,13 @@ void RunSession::append(TraceKind kind,std::optional<b84::routing::Point> pos) {
 }
 void RunSession::captureAnimation(const jt::AnimationActivation& packet){
     constexpr std::size_t capacity=16384;
-    if(!packet.object || activations_.size()>=capacity)return;
+    if(!packet.object)return;
+    // The renderer follows this journal; a lost packet leaves its clip (and
+    // that clip's sounds) looping, so make room by forgetting the oldest.
+    if(activations_.size()>=capacity){
+        activations_.erase(activations_.begin(),activations_.begin()+capacity/2);
+        activationsDropped_+=capacity/2;
+    }
     const auto& id=*packet.object;
     if(std::any_of(id.begin(),id.end(),[](char16_t ch){return ch>=128;}))return;
     const auto narrow=std::string(id.begin(),id.end());
@@ -262,13 +268,23 @@ std::pair<jt::Name,jt::Name> RunSession::hostedActor(jt::EntityId id) const {
     for(auto& r:drawRecords())if(r.id==id)return {actorName(r.name),r.animation};
     return {};
 }
+// The Peep of the shipped game has the entrance hall of every other episode and
+// runs on its route; an edited house without it keeps the Peep host.
+bool RunSession::editedPeep(const std::string& id) const {
+    if(id!="level_peep")return false;
+    try {
+        const auto layout=nfh84::config::parseLayout(bytesText(host_.levelData().read("level_peep/level.xml")));
+        return std::none_of(layout.rooms.begin(),layout.rooms.end(),[](const auto& r){return r.name=="anc";});
+    } catch(const std::exception&){return true;}
+}
 OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,IntroGate gate) {
     if(!enforceTerminal_ || id.rfind("level_",0)!=0)return openStageImpl(id,{},{},{},timeLimitEnabled);
     const bool verified=verifiedStages_.count(id)!=0;
     // Freeze the Peep profile before either binding: a file change between
     // probe and live setup must not invalidate an already accepted switch.
     std::optional<b84::rebuild::UserData> peepProfile;
-    if(id=="level_peep")try {
+    const bool edited=editedPeep(id);
+    if(edited)try {
         peepProfile.emplace(host_.catalog());
         if(rebuiltProfileDirectory_){
             if(!std::filesystem::is_directory(std::filesystem::symlink_status(*rebuiltProfileDirectory_)))
@@ -285,7 +301,7 @@ OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,Intr
     // probe advances a frame or calls the terminal result/profile writer.
     // Classic campaign files are checked before commit in openStageImpl.
     // Do not cache Peep terminal eligibility from a mutable profile.
-    if(host_.active() && (!verified || (id=="level_peep" && rebuiltProfileDirectory_))){
+    if(host_.active() && (!verified || (edited && rebuiltProfileDirectory_))){
         RunSession probe(*this,OpenProbe{});
         const auto result=probe.openStageImpl(id,{},{},peepProfile,timeLimitEnabled);
         if(result!=OpenStage::opened){
@@ -342,8 +358,9 @@ OpenStage RunSession::openDiagnosticPie() {
 OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicSceneRegistry> pieRecords,
                                     std::shared_ptr<PieKitchenPrelude> pieStock,
                                     std::optional<b84::rebuild::UserData> peepProfile,bool timeLimitEnabled,IntroGate gate) {
+    const bool edited=editedPeep(id);
     std::optional<b84::rebuild::ShowcaseCampaign> nextClassic;
-    if(enforceTerminal_ && !pieRecords && id.rfind("level_",0)==0 && id!="level_peep"){
+    if(enforceTerminal_ && !pieRecords && id.rfind("level_",0)==0 && !edited){
         try {
             nextClassic.emplace(b84::rebuild::ShowcaseCampaign::fromArchive(host_.levelData(),rebuiltProfileDirectory_));
             const auto access=nextClassic->availability(id);
@@ -372,7 +389,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     }
     introFocusFrame_.reset();
     intro_pose_.reset();startup_pending_=false;startup_context_normal_=false;
-    actor_.reset();bindings_.reset();trace_.clear();activations_.clear();audioRequests_.clear();updates_=0;pacer_.reset();peep_.reset();ark_.reset();door_.reset();
+    actor_.reset();bindings_.reset();trace_.clear();activations_.clear();activationsDropped_=0;audioRequests_.clear();updates_=0;pacer_.reset();peep_.reset();ark_.reset();door_.reset();
     arkJob_.reset();ledger_.reset();liveTimings_.reset();arkPose_.reset();
     classicBox_.reset();classicBoxes_.clear();classicLedger_.reset();pieInstalls_.clear();
     routeBox_.reset();hideouts_.clear();
@@ -380,7 +397,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     combineJob_.reset();classicInstall_.reset();installed_.reset();
     combinations_.clear();declineUse_.reset();declineTextUse_.reset();
     liveDoors_=LiveDoors::load(host_.active()->layout);
-    if(host_.activeId()=="level_peep") {
+    if(edited) {
         // This selects the implemented Peep operations, not archive
         // provenance. PeepStockHost binds each recipe to authored data.
         const auto recipe=nfh84::peep::RecipeSet::providedArchive;
@@ -420,7 +437,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
             captureAnimation({actorName(p.name),actorName(pose.animation),0});
         }
     }
-    if(host_.activeId()=="level_peep" && enforceTerminal_ && !stock_){
+    if(edited && enforceTerminal_ && !stock_){
         if(host_.last_error_.empty()){
             if(!liveDoors_)host_.last_error_="Peep: invalid door links in level.xml";
             else if(!liveTimings_)host_.last_error_="Peep: unsupported action timings (objects.xml / anims.xml)";
@@ -437,7 +454,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     try {
         bindings_.emplace(host_.levelData(),host_.activeId());
     } catch (const std::exception&) {}
-    if(host_.activeId()=="level_peep" && actor_ && !actor_->actor() && bindings_){
+    if(edited && actor_ && !actor_->actor() && bindings_){
         startup_pending_=armVerifiedIntro();
         if(!startup_pending_ && actor_->availability()==ActorBindStatus::no_pose){
             // A compatible mod can place Woody somewhere the stock script
@@ -455,7 +472,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
         }
     }
     const auto* live=actor_?actor_->actor():nullptr;
-    if(host_.activeId()=="level_peep" && enforceTerminal_ && !live && !startup_pending_){
+    if(edited && enforceTerminal_ && !live && !startup_pending_){
         host_.last_error_="Peep: no usable Woody spawn (placement, animation or walk speeds)";
         return OpenStage::invalid_resources;
     }
@@ -493,7 +510,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 return ledger->stock(cc::Source::paperBracket,cc::Item::toiletpaper);
             });
         }
-        if(id!="level_mail" && id!="level_sofa" && id!="level_peep" && !pieRecords_){
+        if(id!="level_mail" && id!="level_sofa" && !edited && !pieRecords_){
             std::string why;
             routeStock_=RouteStockHost::bind(host_,*liveDoors_,walkWorld_,audio,visuals,score,why);
             if(!routeStock_)host_.last_error_=id+": "+why;
@@ -528,7 +545,8 @@ RouteStockHost::Woody RunSession::woodyPlace() const {
         const auto at=classicIntro_->snapshot();
         return {at.room,at.position};
     }
-    if(actor_ && actor_->actor())return {std::string(actor_->room()),actor_->actor()->location.position};
+    if(actor_ && actor_->actor())return {std::string(actor_->room()),actor_->actor()->location.position,
+                                        hideActor_ && (hideActor_->flags&4u)};
     return {};
 }
 bool RunSession::armVerifiedIntro() {

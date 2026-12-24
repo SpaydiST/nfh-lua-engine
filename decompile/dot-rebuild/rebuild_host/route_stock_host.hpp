@@ -41,7 +41,7 @@ public:
         std::int32_t layer=1;
         std::string pose="ms";
     };
-    struct Woody { std::optional<std::string> room; b84::routing::Point point{}; };
+    struct Woody { std::optional<std::string> room; b84::routing::Point point{}; bool hidden=false; };
 
     static std::unique_ptr<RouteStockHost> bind(const HostSession&,LiveDoors&,b84::rebuild::tick::WorldTick&,
         Audio,Animation,b84::rebuild::ReactionScorer* campaign,std::string& why);

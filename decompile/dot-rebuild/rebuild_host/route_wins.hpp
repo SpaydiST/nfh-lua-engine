@@ -6,6 +6,12 @@
 // `test_routes DATA level_X search` looks for a new one, and
 // `test_routes DATA level_X watch` plays the line you type and explains it.
 inline constexpr std::pair<std::string_view,std::string_view> routeWins[]{
+    // Only for the shipped house: test_routes DATA level_peep finish.
+    {"level_peep",
+     "56=act:anc/ark 93=room:toi 155=act:toi/firstaid 179=room:anc 247=hide 296=hide 317=hide 458=hide "
+     "479=hide 501=hide 522=room:kit 630=act:kit/fridge 674=act:kit/binoculars+superglue "
+     "706=act:kit/microwave+egg 758=room:anc 809=room:lir 889=act:lir/sofa+fartbag 915=act:lir/tv "
+     "942=room:anc 994=hide"},
     {"level_pie",
      "56=act:anc/ark 93=act:anc/mum+marker 138=room:toi 189=act:toi/aftershave+superglue "
      "210=act:toi/firstaid 236=act:toi/grease+hairrestorer 258=act:toi/paperbracket "
@@ -83,14 +89,20 @@ inline constexpr std::pair<std::string_view,std::string_view> routeWins[]{
      "1313=room:anc 1341=room:bas 1498=act:bas/outlet+cable 1541=act:bas/valve_off 1667=room:anc 1712=hide "
      "2350=hide 2371=act:anc/no_fuse+fuse 2413=hide"},
     {"level_hunter",
-     "56=act:anc/ark 93=room:toi 155=act:toi/firstaid 179=room:anc 213=lay:marbles@203 229=room:lir "
-     "272=room:kit 323=act:kit/trashcan 357=room:anc 403=room:bas 460=act:bas/gun+cork "
-     "510=act:bas/outlet+cable 552=act:bas/rat 587=act:bas/workbench 631=room:anc 700=room:bas "
-     "728=room:anc 831=room:kit 888=act:kit/polish+shoepolish 930=room:anc 974=hide 1460=hide "
-     "1481=room:lir 1535=room:bed 1586=act:bed/bedbox 1632=act:bed/hat+superglue 1672=act:bed/medalbox+rat "
-     "1698=act:bed/munition 1720=room:bal 1772=act:bal/woodhorn+balloon 2227=room:bed 2254=hide 2268=hide "
-     "2274=room:wor 2321=room:bed 2348=room:wor 2374=act:wor/ark 2622=room:bed 2671=hide 2698=hide "
-     "2704=hide 2711=hide 2717=room:lir 2770=room:anc 2821=hide 2869=hide 2890=room:bas "
-     "2943=act:bas/gun_plugged+munition 2993=room:anc 3045=hide 5149=hide 5170=lay:dogwhistle@100 "
-     "5255=room:lir 5298=act:lir/tabacbox+gunpowder 5342=act:lir/phono_open+nail 5396=room:anc 5450=hide"},
+     "56=act:anc/ark 93=room:toi 155=act:toi/firstaid 179=room:anc 213=lay:marbles@203 "
+     "229=room:lir 272=room:kit 323=act:kit/trashcan 357=room:anc 403=room:bas "
+     "460=act:bas/gun+cork 510=act:bas/outlet+cable 552=act:bas/rat 587=act:bas/workbench "
+     "631=room:anc 700=room:bas 728=room:anc 831=room:kit 888=act:kit/polish+shoepolish "
+     "930=room:anc 974=hide 1460=hide 1481=room:lir 1577=room:bed 1628=act:bed/bedbox "
+     "1674=act:bed/hat+superglue 1714=act:bed/medalbox+rat 1740=act:bed/munition 1762=hide "
+     "1805=hide 1811=room:bal 1845=act:bal/woodhorn+balloon 2096=room:bed 2123=room:lir "
+     "2185=room:bed 2213=room:wor 2251=act:wor/ark 2538=room:bed 2587=lay:dogwhistle@515 "
+     "2632=room:lir 2688=room:kit 2733=room:anc 2779=room:bas "
+     "2836=act:bas/gun_plugged+munition 2886=room:anc 2938=hide 3162=hide 3183=hide 3351=hide "
+     "3372=hide 3648=hide 3669=hide 3741=hide 3762=hide 3784=hide 3805=hide 3885=hide "
+     "3906=hide 3928=hide 3949=hide 4067=hide 4088=hide 4117=hide 4173=room:bas 4226=room:anc "
+     "4254=room:lir 4322=room:anc 4350=hide 4523=hide 4544=hide 4686=hide 4707=hide 4981=hide "
+     "5002=room:toi 5076=lay:dogwhistle@169 5125=room:anc 5158=room:lir "
+     "5197=act:lir/phono_open+nail 5249=act:lir/tabacbox+gunpowder 5307=room:kit 5360=room:anc "
+     "5406=hide"},
 };

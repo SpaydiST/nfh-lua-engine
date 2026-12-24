@@ -99,6 +99,8 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         // Gate words of the original scripts, as they read in an ordinary run.
         // Any other value sends the route to its finish_level path.
         host->variables_={{"mode_gate","9000"},{"world_mode","-1"}};
+        // Bath and Piano read this word as 0 in an ordinary run, Peep as 9000.
+        if(id=="level_peep")host->variables_["native_mode_gate"]="9000";
         if(host->program_.code.empty()){why="no neighbor_path.json route for the neighbor";return {};}
         return host;
     } catch(const std::exception& e) {why=e.what();return {};}
@@ -192,7 +194,8 @@ public:
         if(paused_ || !self || !self->active || !self->room)return jt::Step::running;
         const auto woody=host_.woody_?host_.woody_():Woody{};
         const auto guy=host_.actor_.snapshot();
-        const bool seesWoody=woody.room==self->room,seesNeighbor=guy.room==self->room;
+        // 0x45bfa0: a hidden Woody (flag 4) is not there for the pet.
+        const bool seesWoody=woody.room==self->room && !woody.hidden,seesNeighbor=guy.room==self->room;
         if(!seesWoody)startled_=false;
         const auto side=[&](int x){return x<self->point.value_or(b84::routing::Point{}).x?3:1;};
         const auto play=[&](const char* action){q.push(host_.use(self->id,name_,action));};

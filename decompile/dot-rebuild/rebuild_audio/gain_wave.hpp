@@ -459,3 +459,7 @@ public:
 };
 }
 #endif
+
+#ifdef __ANDROID__
+#include "aaudio_mixer.hpp" // GainWave and WaveVoice over one AAudio stream
+#endif

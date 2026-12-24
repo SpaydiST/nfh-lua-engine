@@ -104,7 +104,7 @@ void music_test(const Archive& game, const Archive& sound) {
     CHECK(results.size()==6);
     for(const auto& hit:results) {
         CHECK(hit.music && hit.logicFrame==42);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
         // This is a real decoder acceptance check, not a codec-presence test.
         CHECK(hit.pcm && hit.error==MediaError::none);
         CHECK(hit.pcm->pcm.frames_per_second==hit.music->rate);
@@ -147,8 +147,13 @@ int main(int argc,char** argv) try {
         journal_test(game,*src.get());
         music_test(game,*src.get());
         std::cout<<"Event audio: 7 events, 16 PCM choices, 13 MP3 frame chains, 6 queued jingles; "
+#if defined(_WIN32) || defined(__ANDROID__)
 #ifdef _WIN32
-                    "Media Foundation decoded six; no hardware playback test.\n";
+                    "Media Foundation"
+#else
+                    "AMediaCodec"
+#endif
+                    " decoded six; no hardware playback test.\n";
 #else
                     "metadata only for MP3 (non-Windows).\n";
 #endif

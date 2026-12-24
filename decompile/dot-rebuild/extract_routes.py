@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "rebuild_modpath/authored_routes.hpp"
-SKIP = {"level_peep", "level_sofa", "level_mail"}  # these stages have exact hosts
+SKIP = {"level_sofa", "level_mail"}  # these stages have exact hosts
 CHUNK = 12000  # MSVC refuses one literal above 16 KB
 
 

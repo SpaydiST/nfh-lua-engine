@@ -19,7 +19,7 @@ namespace {
 // bound is declined whole, never truncated and looped as a broken intro.
 constexpr std::size_t maxPcm=40u<<20;
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
 // A failed replacement leaves the old loop intact. Output is destroyed
 // before its immutable crossfade and decoded samples.
 struct WaveStream {
@@ -106,7 +106,7 @@ std::string_view music_member(MusicTrack track,std::uint32_t binding) noexcept {
 }
 
 BackgroundMusic::BackgroundMusic() {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__ANDROID__)
     sink_=std::make_unique<WaveLoop>();
 #endif
 }

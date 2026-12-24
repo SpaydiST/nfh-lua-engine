@@ -51,7 +51,7 @@ std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive
     // The other stages share this entrance; everything below is checked
     // against their own level files, never assumed from the stage name.
     const bool classic=stage=="level_sofa" || stage=="level_mail" || pie;
-    if(!classic && (stage.substr(0,6)!="level_" || stage=="level_peep"))return {};
+    if(!classic && stage.substr(0,6)!="level_")return {};
     try {
         const auto prefix=std::string(stage)+"/";
         const auto layout=conf::parseLayout(read(archive,prefix+"level.xml"));

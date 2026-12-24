@@ -93,23 +93,19 @@ std::optional<Profile> Profile::bind(const nfh::bnd::Archive& archive) {
         const auto localAnims=member(archive,"level_mail/anims.xml");
         const auto genericObjects=member(archive,"generic/objects.xml");
         const auto genericAnims=member(archive,"generic/anims.xml");
-        if (!exact(stageBytes,1042,{{0xdc19aef3,0x1250a845,0x27919acb,0xd220a591,0xb91a6e03,0x93096d98,0x2b0fe3cd,0xda889625}}) ||
-            !exact(levelBytes,4285,{{0xb39a8543,0xe70c0017,0x653f1ead,0xeb44a6b1,0xeef075e8,0x9e628dc9,0xa02f8a2f,0x3c8d6a86}}) ||
+        // Only the stage itself is fixed: the campaign list and the generic files
+        // differ between editions, and their timings are read as authored.
+        if (!exact(levelBytes,4285,{{0xb39a8543,0xe70c0017,0x653f1ead,0xeb44a6b1,0xeef075e8,0x9e628dc9,0xa02f8a2f,0x3c8d6a86}}) ||
             !exact(combineBytes,1454,{{0x56ea7b55,0x5cece7fd,0xfba8a801,0x24b62b5a,0x143713e4,0xfbab72d7,0xa1df6c35,0x0198ca1e}}) ||
             !exact(triggerBytes,692,{{0xfee749fd,0xea4e9838,0x2e94e88f,0xf820a1c5,0x10855b0d,0xcafdd7d5,0x84baaf91,0x42020ed7}}) ||
             !exact(tricksBytes,676,{{0x07a14413,0xbec86f6b,0xd9a7b76b,0x3c02fb22,0xe39b93ee,0x7ac4683f,0xcf5dbd88,0x831e3ca3}}) ||
             !exact(localObjects,20510,{{0xc2a578ce,0xbcefeaaa,0xfd246813,0x2c8ffcb8,0xf1a348a8,0x78034c7b,0x708368c7,0xae72d809}}) ||
-            !exact(localAnims,18768,{{0x284092c3,0x6d5f98d7,0x58353c8d,0x7ecd9477,0x0795fd90,0xe5c7d4a0,0xf1a17563,0x41dfb940}}) ||
-            !exact(genericObjects,5808,{{0x0633da6d,0x81dcebd7,0xe9327a1d,0xc9c33f66,0x583f8102,0x51101f12,0xd9767899,0xde298b23}}) ||
-            genericAnims.size()!=92450 ||
-            !exact(sv(genericAnims).substr(0,32000),32000,{{0xe8618f31,0xcfb5c871,0x86bb580e,0x1f8176bd,0x8998843b,0x735b30eb,0x93f1cb84,0x2050be02}}) ||
-            !exact(sv(genericAnims).substr(32000,32000),32000,{{0x4b216c12,0xff08f75c,0x0bf8f824,0x04403755,0x6762f655,0xeed1a45e,0x4ba69fd2,0xf6b04551}}) ||
-            !exact(sv(genericAnims).substr(64000),28450,{{0x7918be6f,0x065ed345,0xc25b35ad,0x103220d1,0xabf4ac2c,0xe547e05e,0x79e68f96,0x37685e65}})) return {};
+            !exact(localAnims,18768,{{0x284092c3,0x6d5f98d7,0x58353c8d,0x7ecd9477,0x0795fd90,0xe5c7d4a0,0xf1a17563,0x41dfb940}})) return {};
 
         Profile out;
         const auto stages=config::parseLevelData(stageBytes);
         const auto stage=std::find_if(stages.begin(),stages.end(),[](const auto& s){return s.id==episode;});
-        if(stage==stages.end() || stage->reachable!=4 || stage->minQuota!=50 || stage->time!=3600) return {};
+        if(stage==stages.end() || !stage->reachable || !stage->minQuota || !stage->time) return {};
         out.stage_=*stage;
         out.layout_=config::parseLayout(levelBytes);
         if(out.layout_.alias!="level01" || out.layout_.angryTime!=180 || out.layout_.rooms.size()!=5) return {};

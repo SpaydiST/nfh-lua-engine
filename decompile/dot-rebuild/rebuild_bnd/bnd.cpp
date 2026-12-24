@@ -3,6 +3,12 @@
 #include <stdexcept>
 #include <utility>
 #include <zlib.h>
+#ifdef __ANDROID__
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace nfh::bnd {
 namespace {
@@ -13,11 +19,11 @@ constexpr std::uint16_t supported_flags = 0x080e; // UTF-8, descriptor, compress
 void bounds(std::size_t at, std::size_t n, std::size_t end) {
     if (at > end || n > end - at) reject("truncated BND record");
 }
-std::uint16_t u16(const Bytes& b, std::size_t p) {
+template<class B> std::uint16_t u16(const B& b, std::size_t p) {
     bounds(p, 2, b.size());
     return static_cast<std::uint16_t>(b[p] | (b[p+1] << 8));
 }
-std::uint32_t u32(const Bytes& b, std::size_t p) {
+template<class B> std::uint32_t u32(const B& b, std::size_t p) {
     return static_cast<std::uint32_t>(u16(b, p)) | (std::uint32_t{u16(b, p+2)} << 16);
 }
 // Windows repackers may emit literal backslashes in ZIP member names.
@@ -30,7 +36,7 @@ std::string media_key(std::string name) {
     }
     return name;
 }
-std::string name_at(const Bytes& b, std::size_t off, std::size_t len) {
+template<class B> std::string name_at(const B& b, std::size_t off, std::size_t len) {
     bounds(off, len, b.size());
     const std::string name(reinterpret_cast<const char*>(b.data()+off), len);
     if (name.empty() || name.find('\0') != std::string::npos) reject("invalid entry name");
@@ -39,6 +45,21 @@ std::string name_at(const Bytes& b, std::size_t off, std::size_t len) {
 }
 
 Archive Archive::open(const std::filesystem::path& path) {
+#ifdef __ANDROID__
+    // Eighty megabytes of pictures and sounds stay in the file: the system
+    // reads the pages in use and drops them when a phone runs short.
+    const int file = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+    if (file < 0) reject("cannot open BND");
+    struct stat info{};
+    const bool known = ::fstat(file, &info) == 0;
+    const auto length = known && info.st_size > 0 ? static_cast<std::uint64_t>(info.st_size) : 0;
+    void* at = length && length <= max_file ? ::mmap(nullptr, length, PROT_READ, MAP_PRIVATE, file, 0) : MAP_FAILED;
+    ::close(file);
+    if (at == MAP_FAILED) reject(length > max_file ? "oversized BND" : "cannot read BND");
+    const auto size = static_cast<std::size_t>(length);
+    return Archive(View{std::shared_ptr<const void>(at, [size](const void* p) { ::munmap(const_cast<void*>(p), size); }),
+                        static_cast<const std::uint8_t*>(at), size});
+#else
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) reject("cannot open BND");
     const auto size = in.tellg();
@@ -48,9 +69,15 @@ Archive Archive::open(const std::filesystem::path& path) {
     if (!bytes.empty() && !in.read(reinterpret_cast<char*>(bytes.data()), size))
         reject("cannot read BND");
     return Archive(std::move(bytes));
+#endif
 }
 
-Archive::Archive(Bytes bytes) : bytes_(std::move(bytes)) {
+Archive::Archive(Bytes bytes) : Archive([&] {
+    auto kept = std::make_shared<const Bytes>(std::move(bytes));
+    return View{kept, kept->data(), kept->size()};
+}()) {}
+
+Archive::Archive(View view) : bytes_(std::move(view)) {
     const auto n = bytes_.size();
     if (n < 22 || n > max_file) reject("invalid BND size");
     bool found = false;
