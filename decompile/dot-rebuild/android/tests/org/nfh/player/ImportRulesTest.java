@@ -52,9 +52,14 @@ public final class ImportRulesTest {
 
         check(Glyphs.clean("ИГРАТЬ 50%: A-1") == "ИГРАТЬ 50%: A-1", "no copy when nothing changes");
         check(Glyphs.clean("Ещё «ёж» — №…").equals("Еще \"еж\" - N..."), "glyphs");
-        check(Flight.x(1000, 400, 0) == 1000 && Flight.x(1000, 400, Flight.TIME) == 400, "flight ends on contact");
-        check(Flight.x(1000, 400, Flight.TIME / 2) == 850, "accelerates");
-        check(Flight.x(1000, 400, 2 * Flight.TIME) == -800, "flies on");
+        check(Flight.x(1000, 400, 0, Flight.HEAD, false, 100) == 1000
+                && Flight.x(1000, 400, Flight.TIME, Flight.HEAD, false, 100) == 400, "flight ends on contact");
+        check(Flight.x(1000, 400, Flight.TIME / 2, Flight.HEAD, false, 100) == 850, "accelerates");
+        check(Flight.x(1000, 400, 2 * Flight.TIME, Flight.FEET, false, 100) == -800
+                && Flight.x(1000, 400, 2 * Flight.TIME, Flight.HEAD, true, 100) == -800, "flies on");
+        check(Math.abs(Flight.x(1000, 400, Flight.TIME + 5 * Flight.FRAME, Flight.HEAD, false, 100) - 270) < 0.1f
+                && Math.abs(Flight.x(1000, 400, Flight.TIME + 3 * Flight.FRAME, Flight.BODY, false, 100) - 363) < 0.1f,
+                "keeps to the neighbor");
         check(Flight.zone(38, 30, 50) == Flight.HEAD && Flight.zone(61, 30, 50) == Flight.BODY
                 && Flight.zone(72.5f, 30, 50) == Flight.FEET, "zones");
         check(Flight.clipDelay(3, 42) == Flight.TIME - 126 && Flight.clipDelay(99, 42) == 0, "clip delay");

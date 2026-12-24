@@ -10,12 +10,12 @@ import java.util.Random;
 
 /**
  * Town backdrop with the neighbor on the left and items in a column right of centre. A chosen label
- * flies into him; its action follows shortly after the hit.
+ * flies into him; its action follows once the hit has played.
  */
 abstract class MenuView extends ScreenView {
     private final Random random = new Random();
     private boolean flying, ducks;
-    private int flownIndex = -1;
+    private int flownIndex = -1, zone, flight;
     private Runnable afterwards;
     private long takeOff;
     private float fromX, contactX, flyY, flySize, halfWidth;
@@ -51,22 +51,30 @@ abstract class MenuView extends ScreenView {
         flyY = Math.min(item.y, ground() - 4 * unit);
         // A very long label still has to travel to the left.
         contactX = Math.min(feetX() + figure() * 0.18f + halfWidth, fromX - figure() * 0.1f);
-        takeOff = SystemClock.uptimeMillis();
-        host.sounds.play("na_swish1");
-        int zone = Flight.zone(flyY, ground() - figure(), figure());
+        takeOff = 0;
+        zone = Flight.zone(flyY, ground() - figure(), figure());
         ducks = zone == Flight.HEAD && random.nextInt(3) == 0;
         // The frame of each clip where the label touches him (or passes over his ducked head).
-        String clip = ducks ? "duck" : zone == Flight.HEAD ? "kopfhit" : zone == Flight.BODY ? "bodyhit" : "fusshit";
-        int impact = ducks ? 5 : zone == Flight.FEET ? 2 : 3;
-        host.neighbor.play(clip, Flight.clipDelay(impact, 42));
-        postDelayed(hit, Flight.TIME);
+        final String clip = ducks ? "duck" : zone == Flight.HEAD ? "kopfhit" : zone == Flight.BODY ? "bodyhit" : "fusshit";
+        final int impact = ducks ? 5 : zone == Flight.FEET ? 2 : 3;
+        final int id = ++flight;
+        host.neighbor.prepare(clip, new Runnable() {
+            @Override public void run() {
+                if (!flying || id != flight) return;
+                takeOff = SystemClock.uptimeMillis();
+                host.sounds.play("na_swish1");
+                host.neighbor.play(clip, Flight.clipDelay(impact, Flight.FRAME));
+                postDelayed(hit, Flight.TIME);
+                postDelayed(land, Flight.TIME + Flight.AFTER);
+                invalidate();
+            }
+        });
         if (item.stays) {
             afterwards = null;
             item.action.run();
         } else {
             afterwards = item.action;
         }
-        postDelayed(land, Flight.TIME + Flight.AFTER);
         invalidate();
     }
 
@@ -111,7 +119,8 @@ abstract class MenuView extends ScreenView {
         host.neighbor.draw(c, feetX(), ground(), figure());
         drawContent(c);
         if (flying) {
-            float x = Flight.x(fromX, contactX, SystemClock.uptimeMillis() - takeOff);
+            float x = takeOff == 0 ? fromX
+                    : Flight.x(fromX, contactX, SystemClock.uptimeMillis() - takeOff, zone, ducks, figure());
             if (x + halfWidth > 0) {
                 text.draw(c, flyLabel, x, flyY, flySize, MenuText.YELLOW, MenuText.BLACK, 0.2f, true,
                         Paint.Align.CENTER);

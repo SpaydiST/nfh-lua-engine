@@ -27,7 +27,7 @@ import java.util.Random;
 final class Neighbor {
     /** Height of the standing figure inside its frames, in frame pixels. */
     private static final float FIGURE = 278f;
-    private static final int FAST_MS = 42, IDLE_MS = 66; // 24 and 15 fps
+    private static final int FAST_MS = Flight.FRAME, IDLE_MS = 66; // 24 and 15 fps
     private static final int MAX_W = 600, MAX_H = 400;
     private static final String STAND = "stand", LOOK = "look", WALK_IN = "walkin";
     private static final String[] IDLE_EXTRAS = {"nose", "finger", "pfurz"};
@@ -239,6 +239,20 @@ final class Neighbor {
         running = false;
         view = null;
         main.removeCallbacks(step);
+    }
+
+    /** Reads the clip, then runs ready on the main thread, so that a following play() starts on time. */
+    void prepare(final String clip, final Runnable ready) {
+        worker.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    load(clip);
+                } catch (IOException | RuntimeException e) {
+                    Log.i("nfh", "no animation " + clip);
+                }
+                main.post(ready);
+            }
+        });
     }
 
     /** Plays clip after delay ms; it is read meanwhile. */
