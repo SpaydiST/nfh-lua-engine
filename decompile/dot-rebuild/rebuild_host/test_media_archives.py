@@ -51,6 +51,9 @@ def fixtures(root):
     bundle(root / "ambiguous" / "gfxdata.bnd", images)
     bundle(root / "ambiguous" / "data" / "gfxdata.bnd", images)
     bundle(root / "damaged" / "sfxdatahigh.bnd", cues)
+    for name, low, high in (("stub", {}, cues), ("equal", cues, cues)):  # packs side by side
+        bundle(root / name / "sfxdata.bnd", {"list.txt": b"", **low} if name == "stub" else low)
+        bundle(root / name / "sfxdatahigh.bnd", {"list.txt": b"", **high} if name == "stub" else high)
     (root / "damaged" / "sfxdata.bnd").write_bytes(b"not a ZIP")
     # Keep a valid central directory and damage one stored resource's CRC.
     stored = (root / "audio" / "older.zip").read_bytes()

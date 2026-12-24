@@ -17,7 +17,8 @@ still takes a data directory, not these optional CLI arguments.
 * For omitted files, search only the supplied media root, its `data`,
   `build`, and `build/data` directories, using ASCII-insensitive physical
   names. Multiple same-priority candidates require an explicit choice.
-  `sfxdatahigh.bnd` can stand in for an absent `sfxdata.bnd`; never silently
+  `sfxdatahigh.bnd` can stand in for an absent `sfxdata.bnd`, and is taken
+  when it lies beside a readable one with fewer files (fan mods); never silently
   switch when the primary or explicit file is corrupt. No pack merging.
 * `graphicsSource()` and `soundSource()` expose path, status and diagnostic.
   Opening checks the BND container and presence of the right media kind.

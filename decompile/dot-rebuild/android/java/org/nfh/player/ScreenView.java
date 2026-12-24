@@ -369,6 +369,10 @@ abstract class ScreenView extends View {
 
     protected void selectionMoved() {}
 
+    protected final boolean isPressed(Item item) {
+        return pressed >= 0 && pressed < items.size() && items.get(pressed) == item;
+    }
+
     private void choose(Item item) {
         closePopup();
         host.sounds.play(Sounds.SELECT);

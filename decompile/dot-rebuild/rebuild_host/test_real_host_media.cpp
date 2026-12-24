@@ -98,6 +98,9 @@ static void checkMedia(const RunSession& run,const fs::path& root,r::PlaybackDra
     assert(multiple && multiple->graphicsSource().status==MediaStatus::ambiguous && !multiple->hasGraphicsArchive());
     const auto broken=HostMedia::bind(run,root/"damaged");
     assert(broken && broken->soundSource().status==MediaStatus::invalid && !broken->soundSource().detail.empty());
+    const auto stub=HostMedia::bind(run,root/"stub"), equal=HostMedia::bind(run,root/"equal");
+    assert(stub && stub->hasSoundArchive() && stub->soundSource().path.filename()=="sfxdatahigh.bnd");
+    assert(equal && equal->hasSoundArchive() && equal->soundSource().path.filename()=="sfxdata.bnd");
     const auto swapped=HostMedia::bind(run,root/"release",sound,graphics);
     assert(swapped && swapped->graphicsSource().status==MediaStatus::wrong_role && swapped->soundSource().status==MediaStatus::wrong_role);
     const auto absent=HostMedia::bind(run,root/"release",root/"none");

@@ -63,13 +63,17 @@
     <string name="set_sounds">Звуки меню: %1$s</string>
     <string name="on">вкл</string>
     <string name="off">выкл</string>
-    <string name="about_text">КДС Лаунчер %1$s. Неофициальный плеер реконструкции игры «Как достать соседа». Файлы игры не входят в комплект: добавьте свою копию.</string>
+    <string name="about_text">Эта игра была сделана мододелом Спайди, поддержите меня монеточкой, очень стараюсь уже который раз для этой игры! Это неофициальный плеер реконструкции v%1$s игры Как Достать Соседа.</string>
     <string name="pad_pause">Пауза</string>
     <string name="pad_woody">К Вуди</string>
     <string name="game_failed">Не удалось запустить игру</string>
     <string name="games_howto">Нажмите «Добавить» и выберите папку data из «Как достать соседа» (часть 1) или ZIP с ней.</string>
     <string name="builtin_name">Как достать соседа</string>
     <string name="install_title">Установка игры</string>
-    <string name="restore_builtin">Вернуть стандартную игру</string>
-    <string name="about_text_builtin">КДС Лаунчер %1$s. Неофициальный плеер реконструкции игры «Как достать соседа». Оригинальная игра уже встроена; можно добавить и свои копии и моды.</string>
+    <string name="restore_builtin">Вернуть встроенные игры</string>
+    <string name="about_text_builtin">Эта игра была сделана мододелом Спайди, поддержите меня монеточкой, очень стараюсь уже который раз для этой игры! Это неофициальный плеер реконструкции v%1$s игры Как Достать Соседа. Оригинальная игра встроена.</string>
+    <string name="author_name">Спайди</string>
+    <string name="discord">Discord-сервер</string>
+    <string name="discord_caption">Сюда пишите фидбек</string>
+    <string name="link_copied">На устройстве нет браузера. Ссылка скопирована: вставьте её в Discord или в браузер.</string>
 </resources>

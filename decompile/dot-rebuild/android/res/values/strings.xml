@@ -63,13 +63,17 @@
     <string name="set_sounds">Launcher sounds: %1$s</string>
     <string name="on">on</string>
     <string name="off">off</string>
-    <string name="about_text">KDS Launcher %1$s. An unofficial player for a reconstruction of Neighbours From Hell. Game files are not included: add your own copy.</string>
+    <string name="about_text">This game was made by the modder Spaydi. Support me with a coin, I keep trying hard for this game! This is an unofficial player for reconstruction v%1$s of Neighbours From Hell.</string>
     <string name="pad_pause">Pause</string>
     <string name="pad_woody">Go to Woody</string>
     <string name="game_failed">The game could not start</string>
     <string name="games_howto">Tap Add and pick the data folder of Neighbours From Hell 1, or a ZIP with it.</string>
     <string name="builtin_name">Neighbours From Hell</string>
     <string name="install_title">Installing the game</string>
-    <string name="restore_builtin">Restore the original game</string>
-    <string name="about_text_builtin">KDS Launcher %1$s. An unofficial player for a reconstruction of Neighbours From Hell. The original game is built in; you can also add your own copies and mods.</string>
+    <string name="restore_builtin">Restore built-in games</string>
+    <string name="about_text_builtin">This game was made by the modder Spaydi. Support me with a coin, I keep trying hard for this game! This is an unofficial player for reconstruction v%1$s of Neighbours From Hell. The original game is built in.</string>
+    <string name="author_name">Spaydi</string>
+    <string name="discord">Discord server</string>
+    <string name="discord_caption">Send your feedback here</string>
+    <string name="link_copied">There is no browser on this device. The link has been copied: paste it into Discord or a browser.</string>
 </resources>

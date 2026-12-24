@@ -43,6 +43,7 @@ UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
 QUEUES = {n: f"rebuild_host/test_real_{n}.cpp" for n in ("mail_queue", "sofa_queue", "mod_path", "routes")}
 QUEUES["menu_pages"] = "rebuild_host/test_menu_pages.cpp"
 QUEUES["touch"] = "rebuild_host/test_touch.cpp"
+QUEUES["host_media"] = "rebuild_host/test_real_host_media.cpp"
 CASES = {**CASES, **UNITS, **QUEUES}
 RUNNABLE += [*UNITS, *QUEUES]
 IMPORTER = Path("rebuild_app/import_build84_profile_cli.cpp")
@@ -161,6 +162,11 @@ def main():
             params += [str(data / "gamedata.bnd"), str(work / "fixture")]
         if name in ("unit_classic_woody_intro", "pie_intro_test", "unit_interaction_reach"):
             params.append(str(data / "gamedata.bnd"))
+        if name == "host_media":  # made-up archives: names, damage, two sound packs side by side
+            sys.path.insert(0, str(ROOT / "rebuild_host"))
+            import test_media_archives
+            test_media_archives.fixtures(work / "packs")
+            params.append(str(work / "packs"))
         if name == "house":
             house_variants(work)
             params.append(str(work))

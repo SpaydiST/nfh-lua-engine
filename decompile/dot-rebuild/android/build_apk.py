@@ -3,14 +3,17 @@
 
   python android/build_apk.py --out DIR --kds "C:/Users/you/Documents/кдс"
   python android/build_apk.py --out DIR --kds DIR --fonts DIR --game DIR/data
+  python android/build_apk.py ... --about DIR --mod "reboot=Name shown=DIR/data" --mod ...
   python android/build_apk.py --out DIR --no-native
 
 DIR keeps intermediates, the debug keystore and nfh-debug.apk; it must be outside the repository.
 --kds points at the folder holding Export_converted_png; without it the launcher draws placeholders.
 The converted game pictures and sounds only ever go into DIR. --fonts and --game likewise put the
-game's lettering and its data (installed by the app on first start) only into the APK.
+game's lettering and its data (installed by the app on first start) only into the APK, and so do --mod
+(further games, installed after it) and --about (avatar.png and discord.png of the about screen).
 """
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import io
 import os
@@ -30,7 +33,7 @@ TOOLS = SDK / "build-tools/36.0.0"
 ANDROID_JAR = SDK / "platforms/android-37.0/android.jar"
 JDK = Path("C:/Program Files/Eclipse Adoptium/jdk-21.0.6.7-hotspot/bin")
 NDK = Path.home() / Path("android/ndk-r30/toolchains/llvm/prebuilt/windows-x86_64/bin")
-VERSION_CODE, VERSION_NAME = 1, "1.0"
+VERSION_CODE, VERSION_NAME = 2, "0.0.5(beta)"
 TARGETS = {"arm64-v8a": "aarch64-linux-android26", "x86_64": "x86_64-linux-android26"}
 CFLAGS = ["-O2", "-fPIC", "-fsigned-char", "-ffp-contract=off", "-ffunction-sections", "-fdata-sections",
           "-fvisibility=hidden", "-Imsvc_shim", "-Wall"]
@@ -252,6 +255,66 @@ def font_files(folder):
     return [(found[n], n) for n in ("acmesa.ttf", "acmesab.ttf")]
 
 
+def fuller_sound(top):
+    """The sound archive with more files: mods ship a stub beside the high quality one."""
+    count = {}
+    for name in ("sfxdata.bnd", "sfxdatahigh.bnd"):
+        if name in top:
+            with zipfile.ZipFile(top[name]) as archive:
+                count[name] = len(archive.namelist())
+    return max(count, key=count.get, default="sfxdata.bnd")  # the standard one when equal
+
+
+def mod_games(options):
+    """[(id, name, files, {path: place in the APK of the same large file})] of the --mod options."""
+    result, large = [], {}
+    for option in options:
+        ident, name, folder = option.split("=", 2)
+        if not re.fullmatch(r"[a-z0-9_]{1,30}", ident) or not name.strip():
+            sys.exit(f"--mod: want id=name=folder, got {option}")
+        files, shared = [], {}
+        for source, path in game_files(Path(folder).resolve()):
+            if source.stat().st_size > 1 << 20:
+                with source.open("rb") as stream:
+                    digest = hashlib.file_digest(stream, "sha256").digest()
+                if digest in large:
+                    shared[path] = large[digest]
+                    continue
+                large[digest] = f"mods/{ident}/{path}"
+            files.append((source, path))
+        result.append((ident, name.strip(), files, shared))
+    return result
+
+
+def make_bricks(files, art):
+    """One seamless piece of the house's outer wall, for the sides of the 4:3 picture."""
+    from PIL import Image, ImageEnhance
+    gfx = next(source for source, name in files if name == "gfxdata.bnd")
+    with zipfile.ZipFile(gfx) as archive:
+        data = archive.read("house/house04.tga")
+    width, height = struct.unpack("<HH", data[12:16])
+    if data[2] != 2 or data[16] != 16:
+        sys.exit("house/house04.tga: not the 16 bit picture of the game")
+    wall = Image.frombytes("RGB", (width, height), data[18 + data[0]:18 + data[0] + width * height * 2], "raw", "BGR;16",
+                           0, 1 if data[17] & 0x20 else -1)
+    art.mkdir(parents=True, exist_ok=True)
+    wall = ImageEnhance.Brightness(wall.crop((0, 40, 256, 296))).enhance(1.35)  # the night wall is very dark
+    wall.save(art / "bricks.webp", "WEBP", quality=90, method=4)
+
+
+def about_art(folder, art):
+    from PIL import Image, ImageDraw
+    art.mkdir(parents=True, exist_ok=True)
+    with Image.open(folder / "avatar.png") as image:
+        face = image.convert("RGB").resize((480, 480), Image.LANCZOS)
+    mask = Image.new("L", (1920, 1920), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 1919, 1919), fill=255)
+    face.putalpha(mask.resize(face.size, Image.LANCZOS))
+    face.save(art / "avatar.webp", "WEBP", quality=88, method=4)
+    with Image.open(folder / "discord.png") as image:
+        image.convert("RGBA").save(art / "discord.webp", "WEBP", quality=92, method=4)
+
+
 def game_files(folder):
     """[(source, path in assets/game)] of a data folder: ImportRules.storedName, without mod routes."""
     top = {f.name.lower(): f for f in folder.iterdir() if f.is_file()}
@@ -259,10 +322,10 @@ def game_files(folder):
         if needed not in top:
             sys.exit(f"--game: no {needed} in {folder}")
     wanted = ["gamedata.bnd", "gfxdata.bnd", "game.xml", "fonts.xml"]
-    wanted.append("sfxdata.bnd" if "sfxdata.bnd" in top else "sfxdatahigh.bnd")
+    wanted.append(fuller_sound(top))
     result = [(top[n], n) for n in wanted if n in top]
     for low, file in sorted(top.items()):
-        if low.endswith(".ttf"):
+        if low.endswith((".ttf", ".otf")):
             result.append((file, file.name))
         elif low.endswith(".xml") and low not in wanted:
             result.append((file, low))
@@ -359,12 +422,16 @@ def build_native(out, abis, jobs, link):
 
 # APK
 
-def package(out, kds, libraries, fonts=None, game=None):
+def package(out, kds, libraries, fonts=None, game=None, mods=(), about=None):
     java = JDK / "java.exe"
     assets = fresh(out / "assets")
     res = fresh(out / "res_gen")
     if kds:
         convert_assets(kds, assets)
+    if game:
+        make_bricks(game, assets / "art")
+    if about:
+        about_art(about, assets / "art")
     make_icon(kds, res)
 
     # aapt2 runs inside out with relative paths, so that a non-ASCII --out does no harm.
@@ -403,6 +470,13 @@ def package(out, kds, libraries, fonts=None, game=None):
         for folder, files in (("font", fonts), ("game", game)):
             for source, name in files or []:
                 result.write(source, f"assets/{folder}/{name}", zipfile.ZIP_STORED)
+        for ident, name, files, shared in mods:
+            result.writestr(f"assets/mods/{ident}/name.txt", name + "\n", zipfile.ZIP_STORED)
+            if shared:
+                result.writestr(f"assets/mods/{ident}/shared.txt",
+                                "".join(f"{path}={place}\n" for path, place in shared.items()), zipfile.ZIP_STORED)
+            for source, path in files:
+                result.write(source, f"assets/mods/{ident}/{path}", zipfile.ZIP_STORED)
         for abi, library in libraries.items():
             result.write(library, f"lib/{abi}/libnfh.so", zipfile.ZIP_STORED)
     zipalign = TOOLS / "zipalign.exe"
@@ -429,6 +503,9 @@ def main():
     parser.add_argument("--kds", type=Path)
     parser.add_argument("--fonts", type=Path, help="folder with the game's acmesa.TTF and acmesab.TTF")
     parser.add_argument("--game", type=Path, help="data folder to build in as the standard game")
+    parser.add_argument("--mod", action="append", default=[], metavar="ID=NAME=DATA",
+                        help="data folder of a mod to build in beside the game; the id never changes")
+    parser.add_argument("--about", type=Path, help="folder with avatar.png and discord.png")
     parser.add_argument("--abi", default="arm64-v8a,x86_64")
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--no-native", action="store_true")
@@ -447,12 +524,14 @@ def main():
             sys.exit(f"missing tool: {needed}")
     fonts = font_files(args.fonts.resolve()) if args.fonts else None
     game = game_files(args.game.resolve()) if args.game else None
+    mods = mod_games(args.mod)
     out.mkdir(parents=True, exist_ok=True)
     if args.compile_only:
         build_native(out, abis, max(1, args.jobs), link=False)
         return
     libraries = {} if args.no_native else build_native(out, abis, max(1, args.jobs), link=True)
-    apk = package(out, args.kds.resolve() if args.kds else None, libraries, fonts, game)
+    apk = package(out, args.kds.resolve() if args.kds else None, libraries, fonts, game, mods,
+                  args.about.resolve() if args.about else None)
     print(f"APK {apk} ({apk.stat().st_size / 1e6:.2f} MB)")
     if args.install:
         print(run([SDK / "platform-tools/adb.exe", "install", "-r", apk]).strip())

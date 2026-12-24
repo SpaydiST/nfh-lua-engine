@@ -59,7 +59,7 @@ final class Importer {
     volatile Object errorArg;
     volatile String gameName;
     volatile boolean noSound;
-    volatile boolean builtIn; // the running or last import is the APK's own game
+    volatile BuiltIn builtIn; // what the APK carries, when the running or last import is of that
     private volatile boolean cancel;
     private long lastNotify;
 
@@ -89,14 +89,16 @@ final class Importer {
         begin(uri, zip);
     }
 
-    /** Installs the game that comes with the APK. */
-    void startBuiltIn() {
+    /** Installs a game that comes with the APK. */
+    void startBuiltIn(BuiltIn which) {
+        if (busy()) return;
+        builtIn = which;
         begin(null, false);
     }
 
     private void begin(final Uri uri, final boolean zip) {
         if (busy()) return;
-        builtIn = uri == null;
+        if (uri != null) builtIn = null;
         cancel = false;
         done = total = 0;
         noSound = false;
@@ -138,10 +140,10 @@ final class Importer {
         try {
             // Game archives are only opened, never extracted; zip imports check their own paths.
             if (Build.VERSION.SDK_INT >= 34) dalvik.system.ZipPathValidator.clearCallback();
-            Source source = uri == null ? new AssetSource() : zip ? new ZipSource(uri) : new TreeSource(uri);
+            Source source = uri == null ? new AssetSource(builtIn) : zip ? new ZipSource(uri) : new TreeSource(uri);
             source.scan();
             gameName = source.name;
-            dir = uri == null ? new File(GameStore.root(context), GameStore.BUILT_IN)
+            dir = uri == null ? new File(GameStore.root(context), builtIn.dir)
                     : GameStore.newDir(context, source.name);
             tmp = new File(dir, "data.tmp");
             GameStore.deleteTree(tmp);
@@ -158,7 +160,7 @@ final class Importer {
             if (!gfx.isFile()) throw new Failure(R.string.err_no_gfx);
             if (!ImportRules.isArchive(gfx)) throw new Failure(R.string.err_corrupt, gfx.getName());
             File low = new File(tmp, "sfxdata.bnd"), high = new File(tmp, "sfxdatahigh.bnd");
-            if (low.isFile()) high.delete();
+            if (low.isFile() && high.isFile()) ImportRules.soundToDrop(low, high).delete();
             noSound = !low.isFile() && !high.isFile();
             if (cancel) throw new Cancelled();
             String kind = new File(tmp, "modloader.bnd").isFile() ? "mod" : "game";
@@ -202,7 +204,7 @@ final class Importer {
                 }
             } else if (result != FAILED) {
                 // Installed or cancelled: not on its own again. A failure or a kill retries at start.
-                GameStore.prefs(context).edit().putBoolean("builtInOffered", true).apply();
+                builtIn.settle(context);
             }
             state = result;
             post(true);
@@ -267,31 +269,41 @@ final class Importer {
     }
 
     private final class AssetSource extends Source {
-        private final List<String> files = new ArrayList<>();
+        private final BuiltIn from;
+        private final List<String[]> files = new ArrayList<>(); // path in the APK, name in the data folder
+
+        AssetSource(BuiltIn from) { this.from = from; }
+
+        private void want(String asset, String path) throws IOException {
+            String target = ImportRules.storedName(path);
+            if (target == null) return;
+            files.add(target.equals("gamedata.bnd") ? 0 : files.size(), new String[]{asset, target});
+            try (android.content.res.AssetFileDescriptor fd = context.getAssets().openFd(asset)) {
+                size += fd.getLength();
+            }
+        }
 
         @Override void scan() throws IOException {
             android.content.res.AssetManager assets = context.getAssets();
             for (String folder : new String[]{"", "cursor/"}) {
-                String[] names = assets.list(folder.isEmpty() ? "game" : "game/cursor");
-                for (String n : names == null ? new String[0] : names) {
-                    String path = folder + n;
-                    if (ImportRules.storedName(path) == null) continue;
-                    if (path.equals("gamedata.bnd")) files.add(0, path);
-                    else files.add(path);
-                    try (android.content.res.AssetFileDescriptor fd = assets.openFd("game/" + path)) {
-                        size += fd.getLength();
-                    }
-                }
+                String[] names = assets.list(folder.isEmpty() ? from.asset : from.asset + "/cursor");
+                for (String n : names == null ? new String[0] : names)
+                    want(from.asset + "/" + folder + n, folder + n);
             }
-            name = context.getString(R.string.builtin_name);
+            // Files that another game of the APK already carries: "sfxdata.bnd=mods/x/sfxdata.bnd".
+            for (String line : BuiltIn.lines(assets, from.asset + "/shared.txt")) {
+                int cut = line.indexOf('=');
+                if (cut > 0) want(line.substring(cut + 1), line.substring(0, cut));
+            }
+            name = from.name;
         }
 
         @Override void copy(File to) throws IOException, Failure, Cancelled, SecondPart {
-            for (String path : files) {
-                try (InputStream in = context.getAssets().open("game/" + path)) {
-                    save(in, new File(to, ImportRules.storedName(path)));
+            for (String[] file : files) {
+                try (InputStream in = context.getAssets().open(file[0])) {
+                    save(in, new File(to, file[1]));
                 }
-                if (path.equals("gamedata.bnd")) checkGameData(to);
+                if (file[1].equals("gamedata.bnd")) checkGameData(to);
             }
         }
     }
@@ -357,13 +369,11 @@ final class Importer {
             ArrayList<String> segments = new ArrayList<>(Arrays.asList(rootId.split("[:/]")));
             segments.addAll(found.path);
             name = ImportRules.suggestName(segments, "NFH");
-            boolean low = false;
-            for (Doc d : found.files) if (!d.folder && d.name.equalsIgnoreCase("sfxdata.bnd")) low = true;
             for (Doc d : found.files) {
                 if (d.folder) {
                     if (!d.name.equalsIgnoreCase("cursor")) continue;
                     for (Doc c : children(d)) if (!c.folder) add(c, ImportRules.storedName("cursor/" + c.name));
-                } else if (!(low && d.name.equalsIgnoreCase("sfxdatahigh.bnd"))) {
+                } else {
                     add(d, ImportRules.storedName(d.name));
                 }
             }

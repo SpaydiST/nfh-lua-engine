@@ -23,7 +23,7 @@ import android.widget.FrameLayout;
 import java.io.File;
 
 public class LauncherActivity extends Activity implements Importer.Listener {
-    static final int MAIN = 0, GAMES = 1, SETTINGS = 2, IMPORT = 3;
+    static final int MAIN = 0, GAMES = 1, SETTINGS = 2, IMPORT = 3, ABOUT = 4;
     private static final int PICK_FOLDER = 1, PICK_ZIP = 2;
 
     Art art;
@@ -132,6 +132,7 @@ public class LauncherActivity extends Activity implements Importer.Listener {
         if (which == GAMES) view = new GamesView(this);
         else if (which == SETTINGS) view = new MenuView.Settings(this);
         else if (which == IMPORT) view = new MenuView.Import(this);
+        else if (which == ABOUT) view = new AboutView(this);
         else view = new MenuView.Main(this);
         busyShown = importer.busy();
         resultShown = false;
@@ -193,15 +194,24 @@ public class LauncherActivity extends Activity implements Importer.Listener {
         view.invalidate();
         if (busy || resultShown) return;
         resultShown = true;
+        if (importer.builtIn != null && (state == Importer.CANCELLED
+                || (state == Importer.FAILED && !importer.builtIn.dir.equals(GameStore.BUILT_IN))))
+            BuiltIn.settleAll(this); // the add screen still offers them
         if (state == Importer.CANCELLED) {
             importer.acknowledge();
             resultShown = false;
             return;
         }
-        if (state == Importer.DONE && importer.builtIn) {
+        if (state == Importer.DONE && importer.builtIn != null) {
             // No questions: back to the main menu, where ИГРАТЬ starts it.
             importer.acknowledge();
             resultShown = false;
+            BuiltIn next = BuiltIn.pending(this);
+            if (next != null) {
+                importer.startBuiltIn(next);
+                onImportChanged();
+                return;
+            }
             open(MAIN);
             return;
         }
@@ -233,15 +243,17 @@ public class LauncherActivity extends Activity implements Importer.Listener {
 
     /** First start of a build that carries the game, also after an interrupted install. */
     private void offerBuiltIn() {
-        if (importer.state != Importer.IDLE || !BuiltIn.available(this)
-                || GameStore.prefs(this).getBoolean("builtInOffered", false)) return;
-        if (GameStore.builtInInstalled(this)) GameStore.prefs(this).edit().putBoolean("builtInOffered", true).apply();
-        else importer.startBuiltIn();
+        if (importer.state != Importer.IDLE) return;
+        BuiltIn next = BuiltIn.pending(this);
+        if (next != null) importer.startBuiltIn(next);
     }
 
     void installBuiltIn() {
         resultShown = false;
-        importer.startBuiltIn();
+        BuiltIn.wantMissing(this);
+        BuiltIn next = BuiltIn.pending(this);
+        if (next == null) return;
+        importer.startBuiltIn(next);
         onImportChanged();
     }
 
@@ -283,15 +295,25 @@ public class LauncherActivity extends Activity implements Importer.Listener {
         view.show(p);
     }
 
-    void about() {
+    String version() {
         String version = "";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             android.util.Log.w("nfh", e);
         }
-        message(Popup.INFO, R.string.about, getString(
-                BuiltIn.available(this) ? R.string.about_text_builtin : R.string.about_text, version));
+        return version;
+    }
+
+    void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+            // The panels write in capitals, which would spoil the address: hand it over instead.
+            getSystemService(android.content.ClipboardManager.class)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("Discord", url));
+            message(Popup.INFO, R.string.discord, getString(R.string.link_copied));
+        }
     }
 
     void playCurrent() {

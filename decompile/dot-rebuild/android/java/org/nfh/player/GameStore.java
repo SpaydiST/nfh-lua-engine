@@ -41,11 +41,11 @@ final class GameStore {
         return c.getSharedPreferences("player", Context.MODE_PRIVATE);
     }
 
-    /** Folder of the game that comes with the APK; other imports never use it. */
+    /** Folder of the game that comes with the APK, and prefix of its mods; other imports never use them. */
     static final String BUILT_IN = "builtin";
 
-    static boolean builtInInstalled(Context c) {
-        return new File(root(c), BUILT_IN + "/game.json").isFile();
+    static boolean installed(Context c, String dir) {
+        return new File(root(c), dir + "/game.json").isFile();
     }
 
     static File root(Context c) {
@@ -140,7 +140,7 @@ final class GameStore {
     static File newDir(Context c, String name) {
         for (File dir : dirs(c)) {
             File kept = new File(dir, "name.txt");
-            if (dir.getName().equals(BUILT_IN) || new File(dir, "game.json").exists() || !kept.isFile()) continue;
+            if (dir.getName().startsWith(BUILT_IN) || new File(dir, "game.json").exists() || !kept.isFile()) continue;
             try {
                 if (readText(kept).equals(name)) return dir;
             } catch (IOException e) {

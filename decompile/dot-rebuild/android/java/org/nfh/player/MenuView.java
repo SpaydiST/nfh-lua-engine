@@ -151,7 +151,7 @@ abstract class MenuView extends ScreenView {
                     new Runnable() { @Override public void run() { host.playCurrent(); } },
                     new Runnable() { @Override public void run() { host.open(LauncherActivity.GAMES); } },
                     new Runnable() { @Override public void run() { host.open(LauncherActivity.SETTINGS); } },
-                    new Runnable() { @Override public void run() { host.about(); } },
+                    new Runnable() { @Override public void run() { host.open(LauncherActivity.ABOUT); } },
                     new Runnable() { @Override public void run() { host.finish(); } }};
             for (int i = 0; i < labels.length; i++)
                 add(caps(labels[i]), columnX(), safe.top + (38 + i * 11.5f) * unit, 7.2f * unit, columnWidth(), actions[i]);
@@ -223,7 +223,7 @@ abstract class MenuView extends ScreenView {
 
         @Override protected void build() {
             final Importer importer = host.importer;
-            title = caps(importer.busy() && importer.builtIn ? R.string.install_title : R.string.import_title);
+            title = caps(importer.busy() && importer.builtIn != null ? R.string.install_title : R.string.import_title);
             help = body.wrap(caps(R.string.import_help), 4.2f * unit, columnWidth() * 0.9f);
             shownState = -1;
             if (importer.busy()) {
@@ -231,7 +231,7 @@ abstract class MenuView extends ScreenView {
                     @Override public void run() { importer.cancel(); }
                 }).instant = true;
             } else {
-                boolean restore = BuiltIn.available(host) && !GameStore.builtInInstalled(host);
+                boolean restore = !BuiltIn.missing(host).isEmpty();
                 float first = restore ? 53 : 56, step = restore ? 13 : 16;
                 add(caps(R.string.import_folder), columnX(), safe.top + first * unit, 6.5f * unit, columnWidth(), new Runnable() {
                     @Override public void run() { host.pick(false); }
@@ -247,6 +247,8 @@ abstract class MenuView extends ScreenView {
                 }
             }
         }
+
+        private Importer importer() { return host.importer; }
 
         /** Refreshes the texts only when the shown numbers change. */
         private void update() {
@@ -267,7 +269,10 @@ abstract class MenuView extends ScreenView {
             float x = columnX();
             if (host.importer.busy()) {
                 update();
-                drawTitle(c, status, x, safe.top + 34 * unit, 6 * unit);
+                drawTitle(c, status, x, safe.top + 37 * unit, 6 * unit);
+                if (importer().gameName != null && !importer().gameName.isEmpty())
+                    drawTitle(c, upper(importer().gameName), x, safe.top + 27 * unit,
+                            text.fit(upper(importer().gameName), 6 * unit, columnWidth()));
                 float w = columnWidth() * 0.9f, h = w / 6, top = safe.top + 44 * unit;
                 float l = x - w / 2;
                 long total = host.importer.total;

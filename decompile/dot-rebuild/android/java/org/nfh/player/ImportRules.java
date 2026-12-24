@@ -155,6 +155,20 @@ final class ImportRules {
         }
     }
 
+    /** Of the two sound archives the fuller one; mods ship a stub beside it. The standard one when equal. */
+    static File soundToDrop(File standard, File high) {
+        return files(high) > files(standard) ? standard : high;
+    }
+
+    private static int files(File archive) {
+        if (!isArchive(archive)) return 0;
+        try (ZipFile z = new ZipFile(archive, Charset.forName("ISO-8859-1"))) {
+            return z.size();
+        } catch (IOException | IllegalArgumentException e) {
+            return 0;
+        }
+    }
+
     /** The shallowest leveldata.xml of gamedata.bnd, or null when the archive is no game data. */
     static byte[] levelData(File gamedata) {
         if (!isArchive(gamedata)) return null;

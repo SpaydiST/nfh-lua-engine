@@ -59,6 +59,15 @@ inline MediaSource locate(MediaRole role, const std::filesystem::path& root) {
         }
     };
     if (fs::exists(root)) scan(scan,root,true,true);
+    // Fan mods may ship a stub or an outdated standard pack beside the complete high
+    // one: the pack with more files is the one the mod was made with. Equal packs (the
+    // original game) and a damaged one keep the standard.
+    if (standard.size()==1 && high.size()==1 && standard[0].parent_path()==high[0].parent_path()) {
+        try {
+            if (Archive::open(high[0]).count()>Archive::open(standard[0]).count()) standard.clear();
+        } catch (const std::runtime_error&) {
+        }
+    }
     const auto& matches=standard.empty()?high:standard;
     if (matches.empty())
         return {root/filename,MediaStatus::missing,std::string("missing ")+filename,{}};

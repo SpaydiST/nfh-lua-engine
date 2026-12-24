@@ -27,6 +27,12 @@ public final class ImportRulesTest {
         @Override public String name(File f) { return f.getName(); }
     };
 
+    private static void zip(File target, int files) throws java.io.IOException {
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(target))) {
+            for (int i = 0; i < files; i++) out.putNextEntry(new java.util.zip.ZipEntry(i + ".wav"));
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         for (String bad : new String[]{"../a", "a/../b", "/abs", "a//b", "..", "C:/x", "a\\..\\b", "", "./a", "a/\u0001"})
             check(ImportRules.zipSegments(bad) == null, "unsafe accepted: " + bad);
@@ -66,6 +72,14 @@ public final class ImportRulesTest {
         check(Flight.zone(38, 30, 50) == Flight.HEAD && Flight.zone(61, 30, 50) == Flight.BODY
                 && Flight.zone(72.5f, 30, 50) == Flight.FEET, "zones");
         check(Flight.clipDelay(3, 42) == Flight.TIME - 126 && Flight.clipDelay(99, 42) == 0, "clip delay");
+
+        File low = File.createTempFile("low", ".bnd"), high = File.createTempFile("high", ".bnd");
+        zip(low, 1);
+        zip(high, 1);
+        check(ImportRules.soundToDrop(low, high) == high, "equal packs keep the standard one");
+        zip(high, 3);
+        check(ImportRules.soundToDrop(low, high) == low, "a stub gives way to the full pack");
+        check(low.delete() && high.delete(), "clean up");
 
         // Depth limit: four folders below the root are searched, the fifth is not.
         File tmp = java.nio.file.Files.createTempDirectory("rules").toFile();
