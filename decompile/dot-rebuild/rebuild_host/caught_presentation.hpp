@@ -113,24 +113,18 @@ private:
     bool bind(const bnd::Archive& data,const std::string& stage){
         namespace assets=nfh84::assets;
         const auto text=[&](const std::string& key){const auto bytes=data.read(key);return std::string(bytes.begin(),bytes.end());};
-        const auto defs=assets::parseObjectsXml(text("generic/objects.xml"));
-        const auto overrides=assets::parseObjectsXml(text(stage+"/objects.xml"));
+        const auto defs=assets::overlay(assets::parseObjectsXml(text("generic/objects.xml")),
+                                        assets::parseObjectsXml(text(stage+"/objects.xml")));
         for(const auto* name:{"woody","neighbor"}){
             const auto* base=defs.object(name);
-            const auto* extra=overrides.object(name);
-            if(!base || !base->gfxKey)return false;
-            if(!extra)continue;
-            if(extra->kind!=assets::DefKind::actor || extra->gfxKey!=base->gfxKey)return false;
-            for(const auto& row:extra->speeds)if(row.animation=="mg0" || row.animation=="mg1" ||
-                                                 row.animation=="mg2" || row.animation=="mg3"){
-                const auto match=std::find_if(base->speeds.begin(),base->speeds.end(),
-                    [&](const auto& entry){return entry.animation==row.animation;});
-                if(match==base->speeds.end() || match->speed!=row.speed ||
-                   match->noise!=row.noise || match->start!=row.start)return false;
-            }
+            if(!base || base->kind!=assets::DefKind::actor || !base->gfxKey)return false;
         }
         const auto generic=assets::parseAnimsXml(text("generic/anims.xml"));
         const auto local=assets::parseAnimsXml(text(stage+"/anims.xml"));
+        const auto find=[&](std::string_view key,std::string_view name){
+            const auto* own=local.find(key,name);
+            return own?own:generic.find(key,name);
+        };
         const auto* target=defs.object("woody");
         if(!target || !target->gfxKey)return false;
         const auto action=[&](Action& into,const char* key,bool isFear) {
@@ -139,7 +133,7 @@ private:
             const auto* def=target->uniqueAction(key,who);
             if(!actor || !actor->gfxKey || !def || def->actorBegin!=key || def->explicitTicks ||
                def->objectAfter || def->behavior || def->behaviorActor)return false;
-            const auto* clip=generic.find(*actor->gfxKey,key);
+            const auto* clip=find(*actor->gfxKey,key);
             if(!clip || clip->playback!=assets::Playback::oneshot || clip->frames.empty())return false;
             const auto ticks=b84::rebuild::startup::resolve_live_action_duration(
                 *def,*actor->gfxKey,*target->gfxKey,generic,local);
@@ -149,9 +143,8 @@ private:
             into.object=id_[woody];
             if(isFear){
                 if(def->actorAfter!=std::string(key)+"_loop" || def->objectBegin)return false;
-                const auto* loop=generic.find(*actor->gfxKey,*def->actorAfter);
-                if(!loop || loop->playback!=assets::Playback::loop || loop->frames.empty() ||
-                   local.find(*actor->gfxKey,*def->actorAfter))return false;
+                const auto* loop=find(*actor->gfxKey,*def->actorAfter);
+                if(!loop || loop->playback!=assets::Playback::loop || loop->frames.empty())return false;
                 into.actor_after=wide(*def->actorAfter);
             }else{
                 if(def->actorAfter || def->objectBegin!="inv")return false;

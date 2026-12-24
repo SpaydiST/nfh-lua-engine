@@ -1,6 +1,7 @@
 #include "asset_map.hpp"
 #include "../rebuild_loader/xml_text_decode.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <utility>
 
@@ -25,7 +26,7 @@ class Elements {
     std::size_t at = 0, count = 0;
 
     static Text decode(std::string_view input) {
-        try { return nfh84::xml_text::decode(input, 16 * 1024 * 1024); }
+        try { return nfh84::xml_text::decodeLegacy(input, 16 * 1024 * 1024); }
         catch (const nfh84::xml_text::Error& e) { throw Error(e.what()); }
     }
     char peek() const { return at < text.size() ? text[at] : '\0'; }
@@ -44,13 +45,8 @@ class Elements {
         return at != start;
     }
     void skipMisc() {
-        for (;;) {
-            skipSpace();
-            if (!take("<!--")) break;
-            const auto stop = text.find("--", at);
-            if (stop == std::string_view::npos || text.substr(stop, 3) != "-->") error("Invalid XML comment");
-            at = stop + 3;
-        }
+        try { at = nfh84::xml_text::nextTag(text, at); }
+        catch (const nfh84::xml_text::Error& e) { error(e.what()); }
     }
     std::string name() {
         if (!firstName(peek())) error("Expected element or attribute name");
@@ -212,7 +208,7 @@ bool assetPath(std::string_view p) noexcept {
         const auto part = p.substr(0, slash);
         if (part.empty() || part == "." || part == ".." ||
             (slash == std::string_view::npos && part.size() <= 4)) return false;
-        for (auto c : part) if (!nameTail(c)) return false;
+        for (auto c : part) if (c < 0x20 || c > 0x7e || std::string_view("\\:*?\"<>|").find(c) != std::string_view::npos) return false;
         if (slash == std::string_view::npos) return true;
         p.remove_prefix(slash + 1);
     }
@@ -238,6 +234,26 @@ std::optional<std::size_t> state(std::string_view name) {
     return std::nullopt;
 }
 
+
+template<class T, class Same> void replaceOrAdd(std::vector<T>& list, T value, Same same) {
+    const auto old = std::find_if(list.begin(), list.end(), same);
+    if (old != list.end()) *old = std::move(value);
+    else list.push_back(std::move(value));
+}
+
+// game.exe 0x4435c0 keeps an object that already exists and only makes it the
+// current one. What follows lands in it: 0x4475b0 (hotspot), 0x447630 (action,
+// keyed by name and actor) and 0x447520 (speed) overwrite their row, 0x447a00
+// adds to the contents, 0x43f190 sets another flag.
+void mergeDefinition(Object& into, const Object& more) {
+    for (const auto& h : more.hotspots) replaceOrAdd(into.hotspots, h, [&](const auto& o) { return o.name == h.name; });
+    for (const auto& a : more.actions)
+        replaceOrAdd(into.actions, a, [&](const auto& o) { return o.name == a.name && o.actor == a.actor; });
+    for (const auto& s : more.speeds) replaceOrAdd(into.speeds, s, [&](const auto& o) { return o.animation == s.animation; });
+    into.flags.insert(into.flags.end(), more.flags.begin(), more.flags.end());
+    into.defaultActions.insert(into.defaultActions.end(), more.defaultActions.begin(), more.defaultActions.end());
+    into.contents.insert(into.contents.end(), more.contents.begin(), more.contents.end());
+}
 
 void indexGfxNode(const Node& n, GfxDataIndex& out, std::vector<GfxDataGroup>& ancestors) {
     const bool isObject = n.tag == "object";
@@ -270,6 +286,13 @@ GfxImage gfxOffset(const std::string& field) {
 }
 
 } // namespace
+
+ObjectIndex overlay(ObjectIndex base, const ObjectIndex& level) {
+    for (const auto& [name, def] : level.objects)
+        if (const auto [old, added] = base.objects.try_emplace(name, def); !added) mergeDefinition(old->second, def);
+    for (const auto& [name, def] : level.inventory) base.inventory.insert_or_assign(name, def);
+    return base;
+}
 
 std::vector<AttributeNode> parseAttributeXml(std::string_view xml) {
     return Elements(xml).read();
@@ -322,13 +345,12 @@ ObjectIndex parseObjectsXml(std::string_view xml) {
             for (const auto& child : n.children) {
                 if (child.tag != "image") continue;
                 if (auto slot = state(req(child, "name"))) {
-                    if (item.paths[*slot]) throw Error("Duplicate inventory image state");
                     item.paths[*slot] = checkedPath(req(child, "gfx"));
                 }
             }
             const auto& name = req(n, "name");
-            if (!out.inventory.emplace(name, std::move(item)).second)
-                throw Error("Duplicate inventory definition: " + name);
+            // 0x4436e0 registers a new item every time, over the earlier one.
+            out.inventory.insert_or_assign(name, std::move(item));
         } else if (const auto k = kind(n.tag)) {
             const auto& name = req(n, "name");
             Object object{*k, std::nullopt, {}, {}};
@@ -351,33 +373,33 @@ ObjectIndex parseObjectsXml(std::string_view xml) {
                     auto ticks=time=="auto"?std::nullopt:std::optional{signedDecimal(time,"action.time")};
                     if(ticks && *ticks<0)throw Error("Negative action.time");
                     const auto* rawNoise=value(child,"noise");
-                    object.actions.push_back({req(child,"name"),req(child,"actor"),ticks,
+                    const ActionDef action{req(child,"name"),req(child,"actor"),ticks,
                         optionalText(child,"actoranim"),optionalText(child,"actornextanim"),
                         optionalText(child,"objanim"),optionalText(child,"objnextanim"),
                         optionalText(child,"behavior"),optionalText(child,"behavioractor"),
                         rawNoise?std::optional{signedDecimal(*rawNoise,"action.noise")}:std::nullopt,
-                        value(child,"always")!=nullptr});
+                        value(child,"always")!=nullptr};
+                    replaceOrAdd(object.actions,action,[&](const auto& old){return old.name==action.name && old.actor==action.actor;});
                     continue;
                 }
                 if (child.tag != "hotspot") continue;
                 if (!child.children.empty()) throw Error("Unexpected child under hotspot");
-                object.hotspots.push_back({req(child, "name"), optionalHotspotOffset(child)});
+                const HotspotDef hotspot{req(child, "name"), optionalHotspotOffset(child)};
+                replaceOrAdd(object.hotspots, hotspot, [&](const auto& old) { return old.name == hotspot.name; });
             }
             if (*k == DefKind::actor) {
-                std::set<std::string, std::less<>> named;
                 for (const auto& child : n.children) {
                     if (child.tag != "speed") continue;
                     if (!child.children.empty()) throw Error("Unexpected child under actor speed");
                     const auto& animation = req(child, "name");
-                    if (!named.insert(animation).second)
-                        throw Error("Duplicate speed definition under " + name + "/" + animation);
-                    object.speeds.push_back({animation, optionalSpeedField(child, "speed"),
-                                             optionalSpeedField(child, "start"),
-                                             optionalSpeedField(child, "noise")});
+                    replaceOrAdd(object.speeds, {animation, optionalSpeedField(child, "speed"),
+                                                 optionalSpeedField(child, "start"),
+                                                 optionalSpeedField(child, "noise")},
+                                 [&](const auto& old) { return old.animation == animation; });
                 }
             }
-            if (!out.objects.emplace(name, std::move(object)).second)
-                throw Error("Duplicate object definition; precedence not reconstructed: " + name);
+            if (const auto [old, added] = out.objects.try_emplace(name, object); !added)
+                mergeDefinition(old->second, object);
         } else throw Error("Unknown object root element: " + n.tag);
     }
     return out;
@@ -400,8 +422,7 @@ AnimationIndex parseAnimsXml(std::string_view xml) {
     for (const auto& object : roots.front().children) {
         if (object.tag != "object") continue;
         const auto& key = req(object, "name");
-        auto [set, created] = out.objects.emplace(key, AnimationSet{});
-        if (!created) throw Error("Duplicate graphics object: " + key);
+        auto& set = out.objects[key];
         for (const auto& anim : object.children) {
             if (anim.tag != "animation") continue;
             const auto& type = req(anim, "type");
@@ -414,8 +435,7 @@ AnimationIndex parseAnimsXml(std::string_view xml) {
                 indexed.frames.push_back(std::move(f));
             }
             const auto& name = req(anim, "name");
-            if (!set->second.emplace(name, std::move(indexed)).second)
-                throw Error("Duplicate animation under graphics object: " + key + "/" + name);
+            set.insert_or_assign(name, std::move(indexed));
         }
     }
     return out;
@@ -450,23 +470,17 @@ NativeGfxIndex parseNativeGfxDataXml(std::string_view xml) {
     if (roots.empty()) throw Error("No native gfxdata objects");
     NativeGfxIndex out;
     for (const auto& o : roots) {
-        if (o.tag != "object" || o.attrs.size() != 1 || o.children.size() != 1)
-            throw Error("Expected native gfxdata object containing one gfxdata block");
+        if (o.tag != "object") throw Error("Expected native gfxdata object");
         const auto& key = req(o, "name");
-        const auto& group = o.children.front();
-        if (group.tag != "gfxdata" || !group.attrs.empty())
-            throw Error("Expected native gfxdata block");
-        auto [set, created] = out.objects.emplace(key, GfxImageSet{});
-        if (!created) throw Error("Duplicate native gfxdata object: " + key);
-        for (const auto& row : group.children) {
+        auto& set = out.objects[key];
+        // Other elements in the object (a stray animation) are not for this reader.
+        for (const auto& group : o.children) if (group.tag == "gfxdata") for (const auto& row : group.children) {
             if (row.tag != "file" || row.attrs.size() != 2 || !row.children.empty())
                 throw Error("Expected native gfxdata file with image and offset");
             const auto& image = req(row, "image");
-            if (!assetPath(image) || image.find('/') != std::string::npos)
-                throw Error("Invalid native gfxdata image basename: " + image);
+            if (!assetPath(image)) throw Error("Invalid native gfxdata image name: " + image);
             const auto offsets = gfxOffset(req(row, "offset"));
-            if (!set->second.emplace(image, offsets).second)
-                throw Error("Duplicate native gfxdata image under " + key + ": " + image);
+            set.insert_or_assign(image, offsets);
             ++out.fileCount;
         }
     }

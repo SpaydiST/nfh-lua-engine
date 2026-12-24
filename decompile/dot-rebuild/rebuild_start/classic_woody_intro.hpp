@@ -38,21 +38,23 @@ class ClassicIntroJob;
 class ClassicIntroTravel;
 class ClassicIntroUse;
 
-// Bounded uninterrupted Woody path in Sofa, Mail and the isolated Pie diagnostic.
-// This binds authored data only; it does not add a stage to the campaign.
+// Woody's uninterrupted entrance: from wherever level.xml puts him, through the
+// doors on the way to 'anc', then his 'start' action. Everything is taken from
+// the level's files; `why` names what is missing.
 // Exact literal 'anc', not a room-name/prefix alias and not a clicked door.
 class ClassicWoodyIntro {
 public:
-    static std::optional<ClassicWoodyIntro> bind(const nfh::bnd::Archive&,std::string_view stage);
+    static std::optional<ClassicWoodyIntro> bind(const nfh::bnd::Archive&,std::string_view stage,std::string* why=nullptr);
     ClassicWoodyIntro(ClassicWoodyIntro&&) noexcept = default;
     ClassicWoodyIntro& operator=(ClassicWoodyIntro&&) noexcept = default;
     ClassicWoodyIntro(const ClassicWoodyIntro&) = delete;
     ClassicWoodyIntro& operator=(const ClassicWoodyIntro&) = delete;
 
-    const motion::AuthoredDoorLeg& transition() const noexcept;
+    // The doors of the current leg; null when he starts in 'anc' or cannot get there.
+    const motion::AuthoredDoorLeg* transition() const noexcept;
     ClassicIntroSnapshot snapshot() const;
     // One install for a freshly placed idle actor. The host's TimingHost
-    // owns animation signals; finished handoff is ANC / 840,420 / start.
+    // owns animation signals; it ends in the pose of 'start'.
     bool install(timed::ActorJobQueue&,timed::EntityId actor,bool actorHasNoUsedObject,ClassicIntroHooks);
 private:
     struct State;

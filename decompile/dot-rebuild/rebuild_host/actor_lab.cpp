@@ -68,19 +68,15 @@ ActorLab::ActorLab(const bnd::Archive& archive,const std::string& stage,
         start=point(*spawn->position);
         animation=*spawn->animation;
     }
-    auto scopes=readScopes(archive,stage);
-    std::optional<b84::motion::BoundActorSpeeds> selected;
-    unsigned definitions=0;
-    for(const auto& scope:scopes) {
-        const auto* def=scope->object(id);
-        // A level file may only add actions to the generic actor (Piano).
-        if(!def || (def->speeds.empty() && std::any_of(scopes.begin(),scopes.end(),[&](const auto& other){
-            const auto* full=other->object(id);
-            return full && !full->speeds.empty();
-        })))continue;
-        if(++definitions>1){status_=ActorBindStatus::ambiguous_definition;return;}
-        selected=b84::motion::bindActorSpeeds(*scope,id);
-    }
+    // One table as in the game: the level's rows are added to the generic ones.
+    std::optional<nfh84::assets::ObjectIndex> objects;
+    for(const auto& scope:readScopes(archive,stage))
+        if(const auto* def=scope->object(id)){
+            nfh84::assets::ObjectIndex only;
+            only.objects.emplace(std::string(id),*def);
+            objects=objects?nfh84::assets::overlay(std::move(*objects),only):std::move(only);
+        }
+    auto selected=objects?b84::motion::bindActorSpeeds(*objects,id):std::nullopt;
     if(!selected){status_=ActorBindStatus::no_definition;return;}
     // The verified normal walk patterns cover both axes. Prefer exposing
     // missing speed records over moving with guessed defaults.

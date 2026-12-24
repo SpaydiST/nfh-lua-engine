@@ -43,6 +43,7 @@ std::unique_ptr<HostMedia> HostMedia::bind(const RunSession& run,const std::file
         host->playback_.cacheTexturesFrom(host->graphics_.get());
         host->sound_=bnd::open_media(bnd::MediaRole::sound,data,soundOverride);
         host->bindHouse(run.data().active()->layout);
+        host->bindScenery(run.data().active()->layout);
         return host;
     } catch(const std::exception& error) {
         if(bindError)*bindError=error.what();
@@ -56,9 +57,17 @@ void HostMedia::bindHouse(const nfh84::config::Layout& layout) {
     // size (the Peep bitmap is significantly taller than the latter).
     if(!layout.globalHouse)return;
     const auto placement=nfh84::config::initializeRoomPlacement(*layout.globalHouse);
-    if(!placement.visible || placement.layer!=0 || placement.animation!="ms")return;
+    if(!placement.visible || placement.layer!=0)return;
     const auto& catalog=playback_.catalog();
-    if(!catalog.is_static_loop("house",placement.animation))return;
+    if(!catalog.is_static_loop("house",placement.animation)){
+        // A house that moves (rain in the window, flicker) plays its clip.
+        animatedHouse_=graphics_.get() && catalog.plan({"house",true,scene_media::Residence::global,{},
+            scene_media::PointI{placement.position.x,placement.position.y},0},{"house",placement.animation,0},{0,0});
+        scenery_.insert(scenery_.begin(),{"house","house",true,scene_media::Residence::global,{},
+            scene_media::PointI{placement.position.x,placement.position.y},0});
+        sceneryStart_.push_back({"house","house",placement.animation});
+        return;
+    }
     const scene_media::DrawSubject subject{"house",true,scene_media::Residence::global,{},
         scene_media::PointI{placement.position.x,placement.position.y},0};
     const auto plan=catalog.plan(subject,{"house",placement.animation,0},{0,0});
@@ -74,6 +83,20 @@ void HostMedia::bindHouse(const nfh84::config::Layout& layout) {
     house_=scene_media::load_world_texture(*plan.value,graphics_.get(),scene_media::Alpha::straight);
 }
 
+void HostMedia::bindScenery(const nfh84::config::Layout& layout) {
+    std::set<std::string> seen;
+    for(const auto& item:layout.scenery){
+        const auto placed=nfh84::config::initializeRoomPlacement(item);
+        // A name from a room keeps its room: there is one object per name.
+        const bool roomed=std::any_of(layout.rooms.begin(),layout.rooms.end(),[&](const auto& room){
+            return std::any_of(room.placements.begin(),room.placements.end(),[&](const auto& p){return p.name==item.name;});});
+        if(roomed || !placed.visible || placed.layer<0 || placed.layer>4 || !seen.insert(item.name).second)continue;
+        scenery_.push_back({item.name,item.name,true,scene_media::Residence::global,{},
+            scene_media::PointI{placed.position.x,placed.position.y},placed.layer});
+        sceneryStart_.push_back({item.name,item.name,placed.animation});
+    }
+}
+
 std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<scene_media::Alpha> alpha){
     if(run_.sceneSerial()!=scene_)return std::nullopt;
     auto records=run_.drawRecords();
@@ -83,7 +106,11 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     const auto unread=next_>dropped?next_-dropped:0;
     orderRankedDrawRecords(records);
     std::vector<scene_media::PlaybackSubject> subjects;
-    subjects.reserve(records.size());
+    subjects.reserve(records.size()+scenery_.size());
+    for(const auto& item:scenery_){
+        subjects.push_back(item);
+        subjects.back().alpha=alpha;
+    }
     for(const auto& record:records){
         const auto p=record.point;
         subjects.push_back({record.name,record.name,record.active,
@@ -92,7 +119,8 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
             record.layer,std::nullopt,alpha,record.incarnation});
     }
     std::vector<scene_media::PlaybackActivation> input;
-    input.reserve(journal.size()-unread);
+    input.reserve(journal.size()-unread+sceneryStart_.size());
+    input.insert(input.end(),sceneryStart_.begin(),sceneryStart_.end());
     for(std::size_t i=unread;i<journal.size();++i){
         const auto& packet=journal[i].packet;
         if(!packet.object)return std::nullopt;
@@ -105,6 +133,7 @@ std::optional<scene_media::PlaybackUpdate> HostMedia::synchronize(std::optional<
     auto applied=playback_.update(std::move(subjects),input);
     if(applied){
         next_=dropped+journal.size();
+        sceneryStart_.clear();
         houseAlpha_=alpha;
     }
     return applied;

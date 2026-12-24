@@ -41,61 +41,12 @@ template<class T> T integer(std::string_view s, const std::string& field) {
     throw Error("Invalid decimal field " + field);
 }
 
-// Actual Build 84 Peep/Sofa/Mail level.xml use one Latin-1 byte (B4)
-// in ignorable comments, with no encoding declaration. Keep the document
-// and attributes strict UTF-8 rather than turning on a global ANSI fallback.
-nfh84::xml_text::Text decodeLevelXml(std::string_view input, std::string& rewritten,
-                                   bool legacyLayoutComments) {
-    try {
-        return nfh84::xml_text::decode(input);
-    } catch (const nfh84::xml_text::Error&) {
-        constexpr std::string_view header = "<?xml version=\"1.0\"?>";
-        if (!legacyLayoutComments || input.size() > 2 * 1024 * 1024 || input.substr(0, header.size()) != header)
-            throw;
-        bool insideTag = false, changed = false;
-        char quote = 0;
-        rewritten.reserve(input.size());
-        for (std::size_t i = 0; i < input.size();) {
-            if (!insideTag && input.substr(i, 4) == "<!--") {
-                const auto end = input.find("--", i + 4);
-                if (end == std::string_view::npos || input.substr(end, 3) != "-->") throw;
-                rewritten.append("<!--");
-                i += 4;
-                for (; i < end; ++i) {
-                    // In a valid UTF-8 sequence 0xB4 may be a continuation
-                    // byte. The shipped legacy comment places it between ASCII.
-                    if (static_cast<unsigned char>(input[i]) == 0xb4 && i>0 &&
-                        static_cast<unsigned char>(input[i-1]) < 0x80 &&
-                        static_cast<unsigned char>(input[i+1]) < 0x80) {
-                        rewritten.append("\xc2\xb4");
-                        changed = true;
-                    } else rewritten.push_back(input[i]);
-                }
-                rewritten.append("-->");
-                i += 3;
-                continue;
-            }
-            const auto c = input[i++];
-            rewritten.push_back(c);
-            if (insideTag) {
-                if (quote) { if (c == quote) quote = 0; }
-                else if (c == '\'' || c == '"') quote = c;
-                else if (c == '>') insideTag = false;
-            } else if (c == '<') insideTag = true;
-        }
-        if (!changed) throw;
-        return nfh84::xml_text::decode(rewritten);
-    }
-}
-
 // Attribute-centric XML subset for the three observed file families.
 // Input is validated and normalized to UTF-8 before parsing. This is not a
 // general XML processor; it never handles external resources or entity declarations.
 class Reader {
-    std::string rewritten_;
     const nfh84::xml_text::Text text_;
     const std::string_view s_;
-    const bool nativeLayout_;
     std::size_t at_ = 0, nodes_ = 0;
     bool starts(std::string_view q) const { return s_.substr(at_, q.size()) == q; }
     bool take(std::string_view q) {
@@ -111,18 +62,9 @@ class Reader {
         if (!take(q)) error("Expected " + std::string(q));
     }
     void skipSpace() { while (at_ < s_.size() && space(peek())) ++at_; }
-    void comment() {
-        need("<!--");
-        const auto end = s_.find("--", at_);
-        if (end == std::string_view::npos || s_.substr(end, 3) != "-->") error("Invalid comment");
-        at_ = end + 3;
-    }
     void misc() {
-        for (;;) {
-            skipSpace();
-            if (!starts("<!--")) break;
-            comment();
-        }
+        try { at_ = nfh84::xml_text::nextTag(s_, at_); }
+        catch (const nfh84::xml_text::Error& e) { error(e.what()); }
     }
     std::string name() {
         if (!letter(peek())) error("Expected ASCII XML name");
@@ -198,21 +140,17 @@ class Reader {
                 need(">");
                 return n;
             }
-            auto child = node(depth + 1);
-            // The archive stores a literal text "/>" attached directly to
-            // some self-closing room floor rows (e.g. ..."/>/>). This
-            // attribute-only dialect ignores just that observed suffix.
-            if (nativeLayout_ && depth == 2 && n.tag == "room" && child.tag == "floor" &&
-                at_ >= 2 && s_.substr(at_ - 2, 2) == "/>") take("/>");
-            n.children.push_back(std::move(child));
+            n.children.push_back(node(depth + 1));
         }
     }
 public:
-    explicit Reader(std::string_view xml, bool nativeLayout = false) try
-        : text_(decodeLevelXml(xml, rewritten_, nativeLayout)), s_(text_.view()), nativeLayout_(nativeLayout) {}
+    explicit Reader(std::string_view xml) try
+        : text_(nfh84::xml_text::decodeLegacy(xml)), s_(text_.view()) {}
     catch (const nfh84::xml_text::Error& e) { throw Error(e.what()); }
     Reader(const Reader&) = delete; // s_ may refer to this Reader's decoded_ string.
     Reader& operator=(const Reader&) = delete;
+    // Elements after the root are read too (Loader.dll goes on to the end of the
+    // file). They are appended to the root: only level.xml gives them a meaning.
     Xml document(std::string_view root) {
         if (starts("<?xml ") || starts("<?xml\t") || starts("<?xml\r") || starts("<?xml\n")) {
             at_ += 5;
@@ -240,7 +178,10 @@ public:
         auto n = node(1);
         if (n.tag != root) error("Unexpected root: " + n.tag);
         misc();
-        if (at_ != s_.size()) error("Trailing XML");
+        while (at_ != s_.size()) {
+            n.children.push_back(node(1));
+            misc();
+        }
         return n;
     }
 };
@@ -292,10 +233,11 @@ Placement readPlacement(const Xml& n, Placement::Kind kind) {
 void distinct(std::set<std::string>& names, const std::string& value, const char* category) {
     if (!names.insert(value).second) throw Error(std::string("Duplicate ") + category + ": " + value);
 }
-Stage readStage(const Xml& n, std::set<std::string>& names) {
+// The same level may be listed again in a later set; its first row counts.
+std::optional<Stage> readStage(const Xml& n, std::set<std::string>& names) {
     auto id = required(n, "name");
-    distinct(names, id, "level id");
-    return {std::move(id), required(n, "state"), number<std::uint32_t>(n, "reachable"),
+    if (!names.insert(id).second) return std::nullopt;
+    return Stage{std::move(id), required(n, "state"), number<std::uint32_t>(n, "reachable"),
             number<std::uint32_t>(n, "minquota"), number<std::uint32_t>(n, "time")};
 }
 } // namespace
@@ -305,7 +247,7 @@ std::vector<Stage> parseLevelData(std::string_view xml) {
     std::vector<Stage> out;
     std::set<std::string> names;
     const auto add = [&](const Xml& n) {
-        out.push_back(readStage(n, names));
+        if (auto stage = readStage(n, names)) out.push_back(std::move(*stage));
     };
     for (const auto& n : root.children) {
         if (n.tag == "level") add(n);
@@ -328,7 +270,7 @@ std::vector<StageGroup> parseGroupedLevelData(std::string_view xml) {
         if (const auto* next = attr(n, "nextset"); next && !next->empty()) g.next = *next;
         for (const auto& sub : n.children) {
             if (sub.tag != "level") throw Error("Expected a level in set " + g.id);
-            g.stages.push_back(readStage(sub, stageIds));
+            if (auto stage = readStage(sub, stageIds)) g.stages.push_back(std::move(*stage));
         }
         out.push_back(std::move(g));
     }
@@ -339,7 +281,7 @@ std::vector<StageGroup> parseGroupedLevelData(std::string_view xml) {
 }
 
 Layout parseLayout(std::string_view xml) {
-    const auto root = Reader(xml, true).document("level");
+    const auto root = Reader(xml).document("level");
     Layout out{required(root, "name"), point(root, "size"), number<std::uint32_t>(root, "angrytime"), {}};
     std::set<std::string> rooms;
     bool houseSeen = false;
@@ -352,6 +294,10 @@ Layout parseLayout(std::string_view xml) {
             if (houseSeen || !out.rooms.empty()) out.globalHouse.reset();
             else out.globalHouse = readPlacement(n, Placement::Kind::object);
             houseSeen = true;
+        } else if (n.tag == "object" || n.tag == "door" || n.tag == "actor") {
+            const auto k = n.tag == "actor" ? Placement::Kind::actor :
+                           n.tag == "door" ? Placement::Kind::door : Placement::Kind::object;
+            (out.rooms.empty() ? out.scenery : out.rooms.back().placements).push_back(readPlacement(n, k));
         }
         if (n.tag != "room") continue;
         Room room{required(n, "name"), point(n, "offset"), point(n, "path1"), point(n, "path2"), {}, {}, {}};
@@ -372,8 +318,11 @@ Layout parseLayout(std::string_view xml) {
         }
         out.rooms.push_back(std::move(room));
     }
-    for (const auto& room : out.rooms) for (const auto& edge : room.edges)
-        if (!rooms.count(edge.target)) throw Error("Connection from " + room.name + " names unknown room " + edge.target);
+    // A way to a room the level does not have (or to itself) leads nowhere.
+    for (auto& room : out.rooms)
+        room.edges.erase(std::remove_if(room.edges.begin(), room.edges.end(), [&](const Edge& edge) {
+            return !rooms.count(edge.target) || edge.target == room.name;
+        }), room.edges.end());
     return out;
 }
 

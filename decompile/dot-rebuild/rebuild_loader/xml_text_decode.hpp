@@ -7,11 +7,12 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace nfh84::xml_text {
 
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
-enum class Encoding { utf8, utf8Bom, utf16LE, utf16BE };
+enum class Encoding { utf8, utf8Bom, utf16LE, utf16BE, latin1 };
 
 struct Text {
     std::string converted;             // owned UTF-8 for UTF-16 input
@@ -20,7 +21,7 @@ struct Text {
     bool ascii = false;
 
     std::string_view view() const noexcept {
-        if (encoding == Encoding::utf16LE || encoding == Encoding::utf16BE) return converted;
+        if (encoding != Encoding::utf8 && encoding != Encoding::utf8Bom) return converted;
         return originalWithoutBom;
     }
 
@@ -147,6 +148,45 @@ inline Text decode(std::string_view input, std::size_t byteLimit = 2 * 1024 * 10
     }
     if (result.view().size() > byteLimit) detail::encodingError("Decoded XML byte limit", 0);
     return result;
+}
+
+// Level files are often saved without a declaration in a single-byte code page
+// (Peep, Sofa and Mail themselves carry 0xB4 in comments). Such a file is not
+// UTF-8: every byte is one character, as in the shipped files. A file that
+// names its encoding or has a BOM is held to it.
+inline Text decodeLegacy(std::string_view input, std::size_t byteLimit = 2 * 1024 * 1024) {
+    try { return decode(input, byteLimit); }
+    catch (const Error&) {
+        const auto first = static_cast<unsigned char>(input.empty() ? 0 : input.front());
+        const auto header = input.substr(0, input.find('>'));
+        if (input.size() > byteLimit || first >= 0xef || !first ||
+            (header.substr(0, 5) == "<?xml" && header.find("encoding") != std::string_view::npos)) throw;
+        std::string widened;
+        widened.reserve(input.size() + 64);
+        for (std::size_t i = 0; i < input.size(); ++i) {
+            const auto c = static_cast<unsigned char>(input[i]);
+            if (!xmlCharacter(c)) detail::encodingError("Invalid XML character", i);
+            detail::appendValidCodePoint(widened, c);
+        }
+        Text result;
+        result.converted = std::move(widened);
+        result.encoding = Encoding::latin1;
+        return result;
+    }
+}
+
+// game.exe 0x4205b0 and its copy in Loader.dll hand text between tags to a
+// callback nobody uses, and 0x420bb0 ends a comment only at "-->". Returns the
+// offset of the next tag, or the end of the text.
+inline std::size_t nextTag(std::string_view text, std::size_t at) {
+    while (at < text.size()) {
+        if (text[at] != '<') { ++at; continue; }
+        if (text.substr(at, 4) != "<!--") return at;
+        const auto end = text.find("-->", at + 4);
+        if (end == std::string_view::npos) throw Error("Unterminated XML comment");
+        at = end + 3;
+    }
+    return text.size();
 }
 
 } // namespace nfh84::xml_text

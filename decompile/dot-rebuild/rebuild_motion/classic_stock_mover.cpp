@@ -98,6 +98,20 @@ std::optional<nt::ResolvedAction> ordinaryDoorAction(const assets::Object& o,
     return value;
 }
 
+// Any poses and length the level gives its doors.
+std::optional<nt::ResolvedAction> plainDoorAction(const assets::Object& o, std::string_view key) {
+    const auto* a = o.uniqueAction(key,neighbor);
+    if (!a || !a->explicitTicks || *a->explicitTicks < 0 || a->behavior || a->behaviorActor) return std::nullopt;
+    const auto pose = [](const std::optional<std::string>& s) { return s ? name(*s) : nt::Name{}; };
+    nt::ResolvedAction value{};
+    value.actor_begin = pose(a->actorBegin);
+    value.actor_after = pose(a->actorAfter);
+    value.object_begin = pose(a->objectBegin);
+    value.object_after = pose(a->objectAfter);
+    value.duration = *a->explicitTicks;
+    return value;
+}
+
 struct Leg {
     AuthoredDoorLeg geometry;
     nt::ResolvedAction enter, leave;
@@ -262,21 +276,23 @@ std::optional<ClassicStockMover> ClassicStockMover::bindGeneral(
     };
     try {
         const auto prefix = std::string(stage) + "/";
-        const auto common = assets::parseObjectsXml(read(archive,"generic/objects.xml"));
-        auto definitions = assets::parseObjectsXml(read(archive,prefix+"objects.xml"));
+        auto definitions = assets::overlay(assets::parseObjectsXml(read(archive,"generic/objects.xml")),
+                                           assets::parseObjectsXml(read(archive,prefix+"objects.xml")));
         rebuild::startup::resolve_door_ticks(definitions,[&] {
             return std::pair{assets::parseAnimsXml(read(archive,"generic/anims.xml")),
                              assets::parseAnimsXml(read(archive,prefix+"anims.xml"))};
         });
         const auto& episode = definitions;
-        const auto layout = config::parseLayout(read(archive,prefix+"level.xml"));
+        auto layout = config::parseLayout(read(archive,prefix+"level.xml"));
+        config::dropRepeatedPlacements(layout);
+        config::fillPositions(layout);
         auto s = std::make_shared<State>();
         s->general = true;
-        for (const auto* index : {&common,&episode}) if (const auto* def = index->object(neighbor))
+        if (const auto* def = episode.object(neighbor))
             for (const auto& row : def->speeds) if (row.speed && *row.speed > 0)
                 s->speeds.set(row.animation,{*row.speed,row.start.value_or(0),row.noise.value_or(0)});
         if (!s->speeds.lookup("mg1") || !s->speeds.lookup("mg3")) return refuse("neighbor has no walking speeds");
-        for (const auto* index : {&common,&episode}) for (const auto& [key,def] : index->objects) {
+        for (const auto& [key,def] : episode.objects) {
             if (key == neighbor || (def.kind != assets::DefKind::object && def.kind != assets::DefKind::actor)) continue;
             // GLObject::getHotspotPosition falls back to the anchor itself.
             s->targets.insert_or_assign(key,TargetShape{{},std::nullopt,
@@ -301,17 +317,16 @@ std::optional<ClassicStockMover> ClassicStockMover::bindGeneral(
         for (const auto& room : layout.rooms) for (const auto& link : room.edges) {
             const auto from = s->graph.findRoom(room.name), to = s->graph.findRoom(link.target);
             const auto edge = room.name+" -> "+link.target;
-            if (!to || *to == *from) return refuse("bad room link "+edge);
+            if (!to || *to == *from) continue;
             const auto* open = episode.object(link.doorIn);
             const auto* close = episode.object(link.doorOut);
-            if (!open) open = common.object(link.doorIn);
-            if (!close) close = common.object(link.doorOut);
             // A door without neighbor actions is Woody's alone (the front door).
             if (!open || !close || !open->uniqueAction("enter",neighbor) || !close->uniqueAction("leave",neighbor))
                 continue;
             const auto geometry = resolveAuthoredDoorGeometry(layout,episode,room.name,link.target,neighbor);
+            // A door that is not placed in its room can not be walked through.
             if (!geometry.leg || geometry.leg->departure.name != link.doorIn ||
-                geometry.leg->arrival.name != link.doorOut) return refuse("no neighbor hotspots on the doors "+edge);
+                geometry.leg->arrival.name != link.doorOut) continue;
             const auto indexDoor = [&](const AuthoredDoorEndpoint& endpoint) {
                 const auto [it,inserted] = s->doorRooms.emplace(endpoint.name,endpoint.room);
                 if (!inserted && it->second != endpoint.room) return std::optional<routing::DoorId>{};
@@ -325,10 +340,9 @@ std::optional<ClassicStockMover> ClassicStockMover::bindGeneral(
                 return id;
             };
             const auto a = indexDoor(geometry.leg->departure), b = indexDoor(geometry.leg->arrival);
-            const auto enter = ordinaryDoorAction(*open,"enter"), leave = ordinaryDoorAction(*close,"leave");
+            const auto enter = plainDoorAction(*open,"enter"), leave = plainDoorAction(*close,"leave");
             if (!a || !b || !enter || !leave) return refuse("unsupported door actions "+edge);
-            if (!s->legs.emplace(std::make_pair(from->value,to->value),Leg{*geometry.leg,*enter,*leave}).second)
-                return refuse("room link listed twice "+edge);
+            if (!s->legs.emplace(std::make_pair(from->value,to->value),Leg{*geometry.leg,*enter,*leave}).second) continue;
             s->graph.addLink(*from,{*to,*a,*b,nt::signed_bits(link.cost)});
         }
         return ClassicStockMover(std::move(s));

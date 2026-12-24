@@ -19,8 +19,8 @@ namespace asset = nfh84::assets;
 
 // Loader.dll's 0x1000a84a..0x1000aa28, for an action with independently
 // established actor and object graphics keys. The live animation map merges
-// generic and episode catalogs. This bounded binder rejects duplicate keys and
-// missing clips. Known loops contribute native -1; a valid other operand may
+// generic and episode catalogs. The level's clip replaces the generic one of the
+// same key. This bounded binder rejects missing clips. Known loops contribute native -1; a valid other operand may
 // still supply duration. We do not emulate the error path when max stays -1.
 // A zero-frame oneshot is present (e.g. Peep's Ark 'open').
 inline std::optional<std::int32_t> resolve_live_action_duration(
@@ -38,8 +38,8 @@ inline std::optional<std::int32_t> resolve_live_action_duration(
         if (!key || key->empty()) return std::nullopt;
         const auto* base = generic.find(*key, *name);
         const auto* extra = episode.find(*key, *name);
-        if ((base && extra) || (!base && !extra)) return std::nullopt;
-        const auto& exact = *(base ? base : extra);
+        if (!base && !extra) return std::nullopt;
+        const auto& exact = *(extra ? extra : base);
         if (exact.playback == asset::Playback::loop) return -1; // 0x10005482..8e
         if (exact.frames.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
             return std::nullopt;

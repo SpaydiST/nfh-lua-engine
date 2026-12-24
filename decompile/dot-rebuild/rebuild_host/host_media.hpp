@@ -42,7 +42,7 @@ public:
     bool hasSoundArchive() const noexcept {return sound_.get()!=nullptr;}
     // This cache belongs to one scene and mounted graphics source. A valid
     // metadata path is reported even when that archive/member was absent.
-    bool hasHouseBackground() const noexcept {return house_.texture.has_value();}
+    bool hasHouseBackground() const noexcept {return house_.texture.has_value() || animatedHouse_;}
     std::string_view houseMember() const noexcept {return houseMember_;}
     std::size_t houseLoadAttempts() const noexcept {return houseLoadAttempts_;}
     scene_media::MediaError houseError() const noexcept {return house_.error;}
@@ -55,11 +55,15 @@ private:
     std::uint64_t scene_;
     scene_media::MediaPlayback playback_;
     std::size_t next_=0;
+    std::vector<scene_media::PlaybackSubject> scenery_; // the level's objects outside every room
+    std::vector<scene_media::PlaybackActivation> sceneryStart_; // sent with the first snapshot
     bnd::MediaSource graphics_,sound_;
     nfh84::assets::ArchiveNames doors_;
     WorldTarget pickObject(scene_media::PointI point,const nfh84::config::Room* restrictRoom) const;
     void bindHouse(const nfh84::config::Layout&);
+    void bindScenery(const nfh84::config::Layout&);
     scene_media::SceneTexture house_{{},scene_media::MediaError::no_metadata};
+    bool animatedHouse_=false; // drawn as the first of the scenery
     std::string houseMember_;
     std::size_t houseLoadAttempts_=0;
     std::optional<scene_media::Alpha> houseAlpha_;

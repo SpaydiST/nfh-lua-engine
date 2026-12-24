@@ -10,9 +10,9 @@ namespace {
 namespace asset = nfh84::assets;
 using namespace metadata_detail;
 bool sfx_name(std::string_view s) {
-    if (s.size()<=8 || s.size()>260 || s.substr(0,4)!="sfx/" || s.substr(s.size()-4)!=".wav")
+    if (s.size()<=8 || s.size()>260 || s.substr(0,4)!="sfx/" || s[s.size()-4]!='.')
         return false;
-    return std::all_of(s.begin()+4,s.end()-4,[](char c){ return letter(c) || digit(c) || c=='_' || c=='-'; });
+    return std::all_of(s.begin()+4,s.end()-4,[](char c){ return c>=0x20 && c<=0x7e && std::string_view("/\\:*?\"<>|").find(c)==std::string_view::npos; });
 }
 
 } // namespace
@@ -26,12 +26,11 @@ AnimationMedia AnimationMedia::parse(std::string_view bytes) {
         const auto& object=required(path[1],"name");
         const auto& clip=required(path[2],"name");
         if (path.size()==3) {
-            if (!media.sounds_[object].emplace(clip,Sounds{}).second) reject("duplicate cue track");
+            media.sounds_[object].insert_or_assign(clip,Sounds{}); // a later clip replaces the earlier one
         } else if (path.size()==4 && path[3].name=="frame") {
             auto& target=media.sounds_.at(object).at(clip);
             const auto* cue=path[3].get("sfx");
-            if (cue && !sfx_name(*cue)) reject("invalid relative WAV operand");
-            target.push_back(cue ? std::optional{*cue} : std::nullopt);
+            target.push_back(cue && sfx_name(*cue) ? std::optional{*cue} : std::nullopt);
         }
     });
     for (const auto& [gfx,clips]:media.animations_.objects) for (const auto& [name,anim]:clips) {
@@ -57,8 +56,7 @@ asset::ArchiveNames parse_sound_filenames(std::string_view bytes) {
             saw_root=true;
         } else if (path.size()==2 && path[1].name=="sfx") {
             const auto& name=required(path[1],"file");
-            if (!sfx_name(name)) reject("invalid sfxdata WAV filename");
-            out.insert(name);
+            if (sfx_name(name)) out.insert(name);
         } else reject("unsupported sfxdata element");
     });
     if (!saw_root) reject("missing sfxdata root");

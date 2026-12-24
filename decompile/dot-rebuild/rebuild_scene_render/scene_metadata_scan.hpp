@@ -30,7 +30,7 @@ struct Tag {
 
 class MetaScan {
 public:
-    explicit MetaScan(std::string_view bytes) : decoded_(xml::decode(bytes,16u<<20u)), in_(decoded_.view()) {}
+    explicit MetaScan(std::string_view bytes) : decoded_(xml::decodeLegacy(bytes,16u<<20u)), in_(decoded_.view()) {}
     template<class Visitor> void read(Visitor visit) {
         if (take("<?xml")) {
             if (in_.empty() || !space(in_.front())) reject("malformed XML declaration");
@@ -59,15 +59,7 @@ private:
         while (!in_.empty() && space(in_.front())) in_.remove_prefix(1);
         return old!=in_.size();
     }
-    void misc() {
-        for (;;) {
-            eat_space();
-            if (!take("<!--")) return;
-            const auto n=in_.find("--");
-            if (n==std::string_view::npos || in_.substr(n,3)!="-->") reject("malformed XML comment");
-            in_.remove_prefix(n+3);
-        }
-    }
+    void misc() { in_.remove_prefix(xml::nextTag(in_,0)); }
     std::string_view name() {
         if (in_.empty() || !start_name(in_.front())) reject("bad XML name");
         std::size_t len=1;

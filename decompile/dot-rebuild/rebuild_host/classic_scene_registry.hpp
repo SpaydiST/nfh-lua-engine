@@ -19,8 +19,7 @@ public:
             if(std::any_of(name.begin(),name.end(),[](unsigned char c){return c>=128;}))return {};
             const auto prior=result.kinds_.find(name);
             if(prior!=result.kinds_.end()){
-                if(prior->second!=def.kind)return {};
-                continue;
+                continue; // 0x4435c0 keeps the object made first
             }
             const auto id=static_cast<Id>(200u+result.ids_.size());
             result.ids_.emplace(id,name);

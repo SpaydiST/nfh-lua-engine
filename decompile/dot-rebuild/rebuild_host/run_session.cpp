@@ -18,6 +18,12 @@ constexpr wt::EntityId debugActorId=1;
 constexpr wt::EntityId debugDepartureId=2,debugArrivalId=3;
 jt::Name actorName(std::string_view name){ return std::u16string(name.begin(),name.end()); }
 std::string bytesText(const bnd::Bytes& data){return {data.begin(),data.end()};}
+nfh84::assets::ObjectIndex levelObjects(const bnd::Archive& archive,const std::string& id){
+    const auto scope=[&](const std::string& path){
+        return archive.contains(path)?nfh84::assets::parseObjectsXml(bytesText(archive.read(path))):nfh84::assets::ObjectIndex{};
+    };
+    return nfh84::assets::overlay(scope("generic/objects.xml"),scope(id+"/objects.xml"));
+}
 // Named-command world adapter. The stock and player simulation share the
 // actor scheduler. Native hit testing, audio and final renderer are separate.
 class SessionTickHost final : public wt::TickHost {
@@ -223,9 +229,9 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
         if(combineJob_ && combineJob_->started && record.name==combineJob_->contact.object && combineJob_->poses[1])
             record.animation=combineJob_->poses[1];
         if(classicIntro_ && startup_pending_){
-            const auto& edge=classicIntro_->transition();
-            if(record.name==edge.departure.name)record.animation=classicPoses_[1];
-            if(record.name==edge.arrival.name)record.animation=classicPoses_[2];
+            const auto* edge=classicIntro_->transition();
+            if(edge && record.name==edge->departure.name)record.animation=classicPoses_[1];
+            if(edge && record.name==edge->arrival.name)record.animation=classicPoses_[2];
         }
         if(const auto box=classicBoxes_.find(record.name);box!=classicBoxes_.end())
             record.animation=classicBox_ && classicBox_->entry.binding.contact().object==record.name?
@@ -235,7 +241,8 @@ std::vector<PeepSceneRecords::Record> RunSession::drawRecords() const {
         if(routeBox_ && routeBox_->stage && record.name==routeBox_->contact.object)record.animation=routeBox_->poses[1];
         if(hideJob_ && hideJob_->started && record.name==hideBinding_->approach().object)record.animation=hideJob_->poses[1];
     }
-    PeepSceneRecords::Record woody{debugActorId,"woody",std::nullopt,std::nullopt,std::nullopt,true,0,4};
+    PeepSceneRecords::Record woody{debugActorId,"woody",std::nullopt,std::nullopt,std::nullopt,true,0,
+                                    classicIntro_?classicIntro_->snapshot().layer:4};
     if(inDoorPair()){
         woody.point=door_->leg.arrival.exit;
         woody.animation=door_->poses[0];
@@ -447,7 +454,10 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
     }
     host_.last_error_.clear();
     try {
-        actor_.emplace(host_.levelData(),host_.activeId(),host_.active()->layout,"woody");
+        // Woody starts by his entrance, whatever pose the level gives him.
+        auto layout=host_.active()->layout;
+        if(!edited)for(auto& room:layout.rooms)for(auto& p:room.placements)if(p.name=="woody")p.animation.reset();
+        actor_.emplace(host_.levelData(),host_.activeId(),layout,"woody");
     } catch (const std::exception&) {
         // A missing/unhandled asset may prevent movement, never fabricate it.
     }
@@ -492,9 +502,9 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
         auto neighbor=std::make_shared<wt::TickActor>(pieStock_->actorId());
         neighbor->jobs.push(pieStock_);
         walkWorld_.append_actor(std::move(neighbor));
-        const auto& intro=classicIntro_->transition();
+        const auto* intro=classicIntro_->transition();
         for(const auto& record:pieRecords_->snapshot())if(record.room && record.animation &&
-            record.name!=intro.departure.name && record.name!=intro.arrival.name)
+            (!intro || (record.name!=intro->departure.name && record.name!=intro->arrival.name)))
             captureAnimation({actorName(record.name),record.animation,0});
     }
     if(startup_pending_ && classicIntro_ && liveDoors_){
@@ -510,7 +520,11 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 return ledger->stock(cc::Source::paperBracket,cc::Item::toiletpaper);
             });
         }
-        if(id!="level_mail" && id!="level_sofa" && !edited && !pieRecords_){
+        // Sofa and Mail have exact hosts for their own files. A mod's version
+        // of them is run like the other stages, by its route.
+        if(!mailStock_ && !sofaStock_ && !edited && !pieRecords_){
+            classicBoxes_.clear();
+            classicLedger_.reset();
             std::string why;
             routeStock_=RouteStockHost::bind(host_,*liveDoors_,walkWorld_,audio,visuals,score,why);
             if(!routeStock_)host_.last_error_=id+": "+why;
@@ -518,9 +532,9 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                 routeStock_->setWoodyReader([this]{return woodyPlace();});
                 routeStock_->setStartle([this](const char16_t* pose){return startleWoody(pose);});
                 for(auto& actor:routeStock_->schedule())walkWorld_.append_actor(std::move(actor));
-                const auto& intro=classicIntro_->transition();
+                const auto* intro=classicIntro_->transition();
                 for(const auto& record:routeStock_->drawRecords())if(record.room && record.animation &&
-                    record.name!=intro.departure.name && record.name!=intro.arrival.name)
+                    (!intro || (record.name!=intro->departure.name && record.name!=intro->arrival.name)))
                     captureAnimation({actorName(record.name),record.animation,0});
             }
         }
@@ -587,10 +601,12 @@ bool RunSession::armVerifiedIntro() {
 bool RunSession::armClassicIntro(){
     namespace boot=b84::rebuild::startup;
     if(!liveDoors_ || !actor_ || actor_->availability()!=ActorBindStatus::no_pose)return false;
-    auto bound=boot::ClassicWoodyIntro::bind(host_.levelData(),host_.activeId());
+    std::string why;
+    auto bound=boot::ClassicWoodyIntro::bind(host_.levelData(),host_.activeId(),&why);
+    if(!bound)host_.last_error_=host_.activeId()+": "+why;
     if(!bound || !host_.observedRoom() || bound->snapshot().room!=host_.observedRoom()->name)return false;
-    const auto& leg=bound->transition();
-    if(!liveDoors_->active(leg.departure.name,leg.departure.room) || !liveDoors_->active(leg.arrival.name,leg.arrival.room))return false;
+    if(const auto* leg=bound->transition();leg && (!liveDoors_->active(leg->departure.name,leg->departure.room) ||
+                                                   !liveDoors_->active(leg->arrival.name,leg->arrival.room)))return false;
     auto walker=std::make_shared<wt::TickActor>(debugActorId);
     boot::ClassicIntroHooks hooks;
     hooks.flags=[this](auto door,auto room){return liveDoors_->flags(door,room);};
@@ -610,14 +626,15 @@ bool RunSession::armClassicIntro(){
         if(event==boot::Signal::actor_message_4e7990_flag_0)introFocusFrame_=sceneFrame();
     };
     if(!bound->install(walker->jobs,debugActorId,true,std::move(hooks)))return false;
-    classicPoses_={u"ms2",u"ms",u"ms"};
+    classicPoses_={bound->snapshot().animation,u"ms",u"ms"};
     classicIntro_=std::move(bound);
     loadClassicContainers();
     loadClassicHideout();
-    const auto& t=classicIntro_->transition();
     captureAnimation({u"woody",classicPoses_[0],0});
-    captureAnimation({actorName(t.departure.name),classicPoses_[1],0});
-    captureAnimation({actorName(t.arrival.name),classicPoses_[2],0});
+    if(const auto* t=classicIntro_->transition()){
+        captureAnimation({actorName(t->departure.name),classicPoses_[1],0});
+        captureAnimation({actorName(t->arrival.name),classicPoses_[2],0});
+    }
     walker_=std::move(walker);
     walkWorld_.append_actor(walker_);
     SessionTickHost host;
@@ -629,8 +646,8 @@ void RunSession::loadClassicHideout(){
     try {
         const auto id=host_.activeId();
         const auto& arc=host_.levelData();
-        const auto generic=nfh84::assets::parseObjectsXml(bytesText(arc.read("generic/objects.xml")));
-        const auto local=nfh84::assets::parseObjectsXml(bytesText(arc.read(id+"/objects.xml")));
+        const nfh84::assets::ObjectIndex generic;
+        const auto local=levelObjects(arc,id);
         const auto ga=nfh84::assets::parseAnimsXml(bytesText(arc.read("generic/anims.xml")));
         const auto la=nfh84::assets::parseAnimsXml(bytesText(arc.read(id+"/anims.xml")));
         auto layout=host_.active()->layout;
@@ -638,7 +655,6 @@ void RunSession::loadClassicHideout(){
             if(!p.position)p.position=nfh84::config::initializeRoomPlacement(p).position;
         for(const auto& room:layout.rooms)for(const auto& p:room.placements){
             const auto* def=local.object(p.name);
-            if(!def)def=generic.object(p.name);
             if(!def || def->flags!=std::vector<std::string>{"hideout"} ||
                !nfh84::config::initializeRoomPlacement(p).visible)continue;
             auto bound=b84::motion::BoundWoodyHideout::bind(layout,generic,local,ga,la,p.name);
@@ -1897,7 +1913,7 @@ void RunSession::bindIdle(){
     if(!host_.active())return;
     try {
         const auto& arc=host_.levelData();
-        const auto objects=nfh84::assets::parseObjectsXml(bytesText(arc.read("generic/objects.xml")));
+        const auto objects=levelObjects(arc,host_.activeId());
         const auto anims=nfh84::assets::parseAnimsXml(bytesText(arc.read("generic/anims.xml")));
         const auto local=nfh84::assets::parseAnimsXml(bytesText(arc.read(host_.activeId()+"/anims.xml")));
         const auto* woody=objects.object("woody");
@@ -2007,9 +2023,9 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
         (void)reverseDoor();
         doorPointer_->reverse=false;
     }
-    const auto* classic=classicIntro_ && startup_pending_?&classicIntro_->transition():nullptr;
+    const auto* classic=classicIntro_ && startup_pending_?classicIntro_->transition():nullptr;
     SessionTickHost hooks(startup_pending_?&intro_pose_:nullptr,
-        classic?&classicPoses_:door_?&door_->poses:arkJob_?&arkJob_->poses:
+        classicIntro_ && startup_pending_?&classicPoses_:door_?&door_->poses:arkJob_?&arkJob_->poses:
         classicBox_?&classicBox_->poses:combineJob_?&combineJob_->poses:classicInstall_?&classicInstall_->poses:hideJob_?&hideJob_->poses:routeBox_?&routeBox_->poses:nullptr,
         classic?actorName(classic->departure.name):door_?actorName(door_->leg.departure.name):arkJob_?jt::Name{u"anc/ark"}:
         classicBox_?actorName(classicBox_->entry.binding.contact().object):
@@ -2021,12 +2037,11 @@ std::optional<b84::motion::MotionTick> RunSession::advanceScene() {
             // observing lack of a model pose is not the same as leaving a room.
             if(inDoorPair())return Actor{std::nullopt,0};
             if(startup_pending_ && classicIntro_){
-                // The presentation snapshot owns its room string; return one
-                // of the two stable authored names, never a borrowed temporary.
+                // The presentation snapshot owns its room string; return the
+                // level's own name, never a borrowed temporary.
                 const auto at=classicIntro_->snapshot();
                 if(!at.room && at.phase==b84::rebuild::startup::ClassicIntroPhase::roomless)return Actor{std::nullopt,0};
-                if(at.room=="fro")return Actor{std::string_view{"fro"},0};
-                if(at.room=="anc")return Actor{std::string_view{"anc"},0};
+                if(at.room)for(const auto& room:host_.active()->layout.rooms)if(room.name==*at.room)return Actor{std::string_view{room.name},0};
                 return std::nullopt;
             }
             if(startup_pending_)return Actor{std::string_view{"room3"},0};
@@ -2162,15 +2177,9 @@ std::optional<b84::motion::StaticReach> RunSession::authoredReach(
         auto layout=host_.active()->layout;
         if(classicIntro_)for(auto& room:layout.rooms)for(auto& p:room.placements)
             if(!p.position)p.position=nfh84::config::initializeRoomPlacement(p).position;
-        std::optional<b84::motion::StaticReach> result;
-        for(const auto& path : {std::string("generic/objects.xml"),host_.activeId()+"/objects.xml"}) {
-            if(!archive.contains(path))continue;
-            const auto objects=nfh84::assets::parseObjectsXml(bytesText(archive.read(path)));
-            if(!objects.object(target))continue;
-            if(result)return std::nullopt;
-            result=b84::motion::resolveAuthoredApproach(layout,objects,target,actor);
-        }
-        return result;
+        const auto objects=levelObjects(archive,host_.activeId());
+        if(!objects.object(target))return std::nullopt;
+        return b84::motion::resolveAuthoredApproach(layout,objects,target,actor);
     } catch(const std::exception&) { return std::nullopt; }
 }
 std::optional<nfh84::peep::ark::Result> RunSession::openPeepArk(const nfh84::peep::ark::Access& access) {

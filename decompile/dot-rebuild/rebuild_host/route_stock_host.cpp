@@ -46,8 +46,9 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         const auto id=session.activeId(),prefix=id+"/";
         auto mover=nm::ClassicStockMover::bindGeneral(arc,id,&why);
         if(!mover)return {};
-        auto generic=nfh84::assets::parseObjectsXml(text(arc.read("generic/objects.xml")));
-        auto local=nfh84::assets::parseObjectsXml(text(arc.read(prefix+"objects.xml")));
+        const auto generic=nfh84::assets::parseObjectsXml(text(arc.read("generic/objects.xml")));
+        const auto local=nfh84::assets::parseObjectsXml(text(arc.read(prefix+"objects.xml")));
+        auto objects=nfh84::assets::overlay(generic,local);
         const auto& layout=session.active()->layout;
         auto records=ClassicSceneRegistry::build(layout,generic,local);
         if(!records){why="objects.xml and level.xml do not agree";return {};}
@@ -65,15 +66,14 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         host->anims_=nfh84::assets::parseAnimsXml(text(arc.read("generic/anims.xml")));
         for(auto& [key,set]:nfh84::assets::parseAnimsXml(text(arc.read(prefix+"anims.xml"))).objects)
             for(auto& [clip,value]:set)host->anims_.objects[key].insert_or_assign(clip,value);
-        for(const auto* index:{&generic,&local})for(const auto& [name,def]:index->objects)for(const auto& [item,count]:def.contents){
-            host->contents_[name][item]=count;
+        for(const auto& [name,def]:objects.objects)for(const auto& [item,count]:def.contents){
+            host->contents_[name][item]+=count;
             host->items_.push_back(item);
         }
-        for(const auto* index:{&generic,&local})for(const auto& row:index->inventory)host->items_.push_back(row.first);
+        for(const auto& row:objects.inventory)host->items_.push_back(row.first);
         std::sort(host->items_.begin(),host->items_.end());
         host->items_.erase(std::unique(host->items_.begin(),host->items_.end()),host->items_.end());
-        host->generic_=std::move(generic);
-        host->local_=std::move(local);
+        host->objects_=std::move(objects);
         if(!b84::rebuild::attachAuthoredGenericNoiseWatches(world.scripts(),text(arc.read("generic/trigger.xml")))){
             why="generic/trigger.xml is not readable";return {};
         }
@@ -101,6 +101,7 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         host->variables_={{"mode_gate","9000"},{"world_mode","-1"}};
         // Bath and Piano read this word as 0 in an ordinary run, Peep as 9000.
         if(id=="level_peep")host->variables_["native_mode_gate"]="9000";
+        if(id=="level_mail")host->variables_["mode_gate"]="0"; // the same word, asked the other way round
         if(host->program_.code.empty()){why="no neighbor_path.json route for the neighbor";return {};}
         return host;
     } catch(const std::exception& e) {why=e.what();return {};}
@@ -129,7 +130,8 @@ void RouteStockHost::loadRules(std::string_view combine,std::string_view trigger
         out.trick=get(row,"trick")=="true";
         if(const auto layer=integer(get(row,"layer")))out.layer=*layer;
         if(const auto pose=get(row,"animation");!pose.empty())out.pose=pose;
-        bool known=true,dead=false;
+        std::vector<std::string> items;
+        bool dead=false;
         for(const auto& part:row.children)if(part.tag=="ingredient"){
             const auto name=get(part,"name");
             const bool gone=get(part,"remove")=="true";
@@ -137,23 +139,32 @@ void RouteStockHost::loadRules(std::string_view combine,std::string_view trigger
             else if(records_.find(name)){
                 if(out.target.empty())out.target=name;
                 if(gone)out.consumed.push_back(name);
-            } else if(out.item.empty()){out.item=name;out.spend=gone;}
-            else known=false;
+            } else {
+                if(std::find(items.begin(),items.end(),name)==items.end())items.push_back(name);
+                if(gone)out.spent.push_back(name);
+            }
             // Hunter's clothes_food needs a bal/clothes nobody defines.
             if(name.find('/')!=std::string::npos && !records_.find(name))dead=true;
         }
         if(dead)continue;
-        if(known && out.target.empty() && definition(out.product,out.item,"woody")){
+        if(!items.empty())out.item=items.front();
+        if(items.size()<2 && out.target.empty() && definition(out.product,out.item,"woody")){
             out.call=out.product;out.floor=true;
             recipes_.push_back(std::move(out));
             continue;
         }
-        if(!known || out.target.empty() || out.product.empty()){
+        if(out.target.empty() || out.product.empty()){
             note("combine.xml: "+out.product+" is not supported");
             continue;
         }
         if(!out.floor && !out.consumed.empty() && records_.find(out.product))bases_.emplace(out.product,out.consumed.front());
-        recipes_.push_back(std::move(out));
+        // 0x43c2c0 asks only whether the target and the held item are both in
+        // the recipe, so any one of several items sets it off; 0x449f80 then
+        // takes all that are marked, held or not.
+        for(const auto& item:items.empty()?std::vector<std::string>{std::string{}}:items){
+            out.item=item;
+            recipes_.push_back(out);
+        }
     }
     for(const auto& actor:rows(trigger,"actor"))if(actor.tag=="actor")
         for(const auto& behavior:actor.children)for(const auto& t:behavior.children){
@@ -278,7 +289,7 @@ std::vector<b84::rebuild::tick::WorldTick::ActorRef> RouteStockHost::schedule(){
     auto script=std::make_shared<Script>(*this);
     script_=script;
     add(actorId(),std::move(script));
-    for(const auto* index:{&generic_,&local_})for(const auto& [name,def]:index->objects){
+    for(const auto& [name,def]:objects_.objects){
         if(def.kind!=nfh84::assets::DefKind::actor || name=="woody" || name==neighbor)continue;
         const auto* self=records_.find(name);
         if(!self || std::any_of(out.begin(),out.end(),[&](const auto& a){return a->id==self->id;}))continue;
@@ -315,8 +326,7 @@ RouteStockHost::Observation RouteStockHost::observation() const {
 }
 std::uint32_t RouteStockHost::actorFlags() const {
     if(!used_)return 0;
-    const auto* def=local_.object(*used_);
-    if(!def)def=generic_.object(*used_);
+    const auto* def=objects_.object(*used_);
     return def && std::find(def->flags.begin(),def->flags.end(),"neighbor_hideout")!=def->flags.end()?4u:0u;
 }
 std::vector<PeepSceneRecords::Record> RouteStockHost::drawRecords() const {
@@ -421,13 +431,12 @@ std::string RouteStockHost::findPet(std::string_view room) const {
 }
 const nfh84::assets::ActionDef* RouteStockHost::definition(std::string_view object,std::string_view action,
                                                           std::string_view actor) const {
-    for(const auto* index:{&local_,&generic_})if(const auto* def=index->object(object))
-        if(const auto* found=def->uniqueAction(action,actor))return found;
-    return nullptr;
+    const auto* def=objects_.object(object);
+    return def?def->uniqueAction(action,actor):nullptr;
 }
 std::string RouteStockHost::gfx(std::string_view object) const {
-    for(const auto* index:{&local_,&generic_})if(const auto* def=index->object(object))if(def->gfxKey)return *def->gfxKey;
-    return {};
+    const auto* def=objects_.object(object);
+    return def?def->gfxKey.value_or(std::string{}):std::string{};
 }
 std::optional<jt::ResolvedAction> RouteStockHost::action(std::string_view object,std::string_view action,
                                                          std::string_view actor) const {
@@ -1024,8 +1033,7 @@ std::int32_t RouteStockHost::held(std::string_view item) const {
     return i==all.end()?0:i->second;
 }
 bool RouteStockHost::isContainer(std::string_view name) const {
-    const auto* def=local_.object(name);
-    if(!def)def=generic_.object(name);
+    const auto* def=objects_.object(name);
     return def && active(name) && std::find(def->flags.begin(),def->flags.end(),"container")!=def->flags.end();
 }
 void RouteStockHost::takeAll(std::string_view container){
@@ -1045,8 +1053,8 @@ void RouteStockHost::setPose(std::string_view object,const Name& pose){
 }
 std::optional<b84::motion::StaticReach> RouteStockHost::reach(std::string_view object,std::string_view actor) const {
     const auto* r=records_.find(object);
-    const auto* index=local_.object(object)?&local_:generic_.object(object)?&generic_:nullptr;
-    if(!index)return std::nullopt;
+    const auto* index=&objects_;
+    if(!index->object(object))return std::nullopt;
     if(!r || !r->active || !r->room)return b84::motion::StaticReach{};
     nfh84::config::Layout only;
     for(const auto& room:layout_.rooms)if(room.name==*r->room){
@@ -1076,14 +1084,17 @@ bool RouteStockHost::canInstall(const Recipe& r,std::string_view room) const {
     }
     const auto* base=records_.find(r.target);
     return base && base->active && base->room==std::string(room) && used_!=r.target &&
-           (product?!product->active:std::binary_search(items_.begin(),items_.end(),r.product));
+           (product?!product->active || r.product==r.target:std::binary_search(items_.begin(),items_.end(),r.product));
 }
 bool RouteStockHost::install(const Recipe& r,std::string_view room,std::optional<b84::routing::Point> floor){
     if(!canInstall(r,room) || (r.floor && !floor))return false;
     if(!r.call.empty())return true; // the action's own behavior did the work
     const auto* product=records_.find(r.product);
+    const auto spend=[&]{
+        for(const auto& item:r.spent)if(auto& left=contents_["woody"][item];left>0)--left;
+    };
     if(!product){
-        if(r.spend)--contents_["woody"][r.item];
+        spend();
         ++contents_["woody"][r.product];
         return true;
     }
@@ -1093,15 +1104,20 @@ bool RouteStockHost::install(const Recipe& r,std::string_view room,std::optional
         const auto* base=records_.find(r.target);
         // 0x44b41f puts a used item's product at (0,0); a bare use keeps the place.
         const auto point=r.item.empty()?*base->point:b84::routing::Point{0,0};
-        if(r.consumed.empty()){
+        const auto uses=[&](const std::string& name){return std::find(r.consumed.begin(),r.consumed.end(),name)!=r.consumed.end();};
+        if(r.product==r.target){
+            // Taken away and put back: only its pose starts again.
+            for(const auto& extra:r.consumed)if(extra!=r.target)(void)remove(extra);
+        } else if(!uses(r.target)){
             if(!records_.place(product->id,product->incarnation,room,r.layer,point))return false;
+            for(const auto& extra:r.consumed)(void)remove(extra);
         } else {
             if(!records_.replace(base->id,base->incarnation,product->id,product->incarnation,point,r.layer,wide(r.pose)))return false;
             for(const auto& extra:r.consumed)if(extra!=r.target)(void)remove(extra);
         }
     }
     setPose(r.product,wide(r.pose));
-    if(r.spend)--contents_["woody"][r.item];
+    spend();
     return true;
 }
 }

@@ -86,6 +86,9 @@ struct AnimationIndex {
 
 using ArchiveNames = std::set<std::string, std::less<>>;
 ObjectIndex parseObjectsXml(std::string_view xml);
+// The one object table of a running level: generic/objects.xml first, then the
+// level's own file added to it by the rules of a repeated definition.
+ObjectIndex overlay(ObjectIndex base, const ObjectIndex& level);
 AnimationIndex parseAnimsXml(std::string_view xml);
 
 // A file row and its enclosing gfxdata/object groups, in input order. The

@@ -39,7 +39,7 @@ static void check(const nfh::bnd::Archive& archive,std::string_view stage,bool s
     CHECK(intro);
     CHECK(intro->snapshot().phase==ClassicIntroPhase::placed && intro->snapshot().room=="fro");
     CHECK(intro->snapshot().position==(Point{380,218}) && intro->snapshot().animation==u"ms2");
-    const auto& leg=intro->transition();
+    const auto& leg=*intro->transition();
     CHECK(leg.departure.name=="fro/anc" && leg.arrival.name=="anc/fro" && leg.link_cost==1000);
     CHECK(leg.departure.approach==(Point{56,218}) && leg.arrival.exit==(Point{840,420}));
 

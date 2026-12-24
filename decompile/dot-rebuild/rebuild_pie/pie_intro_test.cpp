@@ -46,7 +46,7 @@ struct Host final : timed::TimingHost {
 void run(const nfh::bnd::Archive& archive,bool delayed,bool missingExit=false) {
     auto intro=ClassicWoodyIntro::bind(archive,"level_pie");
     CHECK(intro && intro->snapshot().phase==Phase::placed);
-    const auto& leg=intro->transition();
+    const auto& leg=*intro->transition();
     CHECK(leg.departure.name=="fro/anc" && leg.arrival.name=="anc/fro" && leg.link_cost==1000);
     CHECK(leg.departure.anchor==(Point{-344,-202}) && leg.departure.approach==(Point{56,218}));
     CHECK(leg.arrival.anchor==(Point{288,0}) && leg.arrival.exit==(Point{840,420}));

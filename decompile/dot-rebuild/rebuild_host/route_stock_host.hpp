@@ -36,8 +36,9 @@ public:
         std::string item;       // empty for a bare "use"
         std::string product;
         std::vector<std::string> consumed; // objects removed with the target
+        std::vector<std::string> spent;    // items taken from Woody, one each
         std::string call;       // Hunter's dog whistle: an action of this actor, on any floor
-        bool floor=false,spend=false,trick=false;
+        bool floor=false,trick=false;
         std::int32_t layer=1;
         std::string pose="ms";
     };
@@ -160,7 +161,7 @@ private:
     Audio audio_;
     Animation visuals_;
     std::function<Woody()> woody_;
-    nfh84::assets::ObjectIndex generic_,local_;
+    nfh84::assets::ObjectIndex objects_; // generic and level definitions as one table
     nfh84::assets::AnimationIndex anims_;
     nfh84::config::Layout layout_;
     std::vector<Recipe> recipes_;

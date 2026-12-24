@@ -93,7 +93,7 @@ public:
     bool is_static_loop(std::string_view object,std::string_view clip) const noexcept;
 private:
     friend class DrawableClock;
-    struct GraphicDefinition { std::optional<std::string> gfx; PointI pivot; };
+    struct GraphicDefinition { std::optional<std::string> gfx; PointI pivot; bool authoredPivot=false; };
     struct Region { PointI position, size; };
     struct Scope {
         std::map<std::string,GraphicDefinition,std::less<>> definitions;

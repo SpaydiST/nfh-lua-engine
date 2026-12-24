@@ -50,8 +50,8 @@ SceneDrawCatalog::Scope SceneDrawCatalog::parse_scope(DrawScopeSource source) {
         const auto* def=key ? authored.object(*key) : nullptr;
         if (!def) return;
         const auto* raw=tag.get("hotspot");
-        if (!out.definitions.emplace(*key,GraphicDefinition{def->gfxKey,def->gfxKey && raw?pair(*raw):PointI{0,0}}).second)
-            md::reject("duplicate graphics definition");
+        const auto [row,added]=out.definitions.try_emplace(*key,GraphicDefinition{def->gfxKey,PointI{0,0},false});
+        if (def->gfxKey && raw) {row->second.pivot=pair(*raw);row->second.authoredPivot=true;}
     });
     md::scan_xml(source.animations,[&](const std::vector<md::Tag>& path){
         if(path.size()!=3 || path[0].name!="all_objects" || path[1].name!="object" || path[2].name!="region")return;
@@ -88,6 +88,15 @@ SceneDrawCatalog SceneDrawCatalog::parse(const nfh84::config::Layout& layout,
         if (room.name.empty() || !result.rooms_.emplace(room.name,PointI{room.offset.x,room.offset.y}).second)
             md::reject("duplicate/empty selected room");
     }
+    // One table as in the game: an object the generic file already made keeps
+    // its picture set, the level's row may still move its pivot.
+    for (auto& [key,def]:result.scopes_[1].definitions) {
+        const auto base=result.scopes_[0].definitions.find(key);
+        if (base==result.scopes_[0].definitions.end()) continue;
+        if (base->second.gfx) def.gfx=base->second.gfx;
+        if (!def.authoredPivot) def.pivot=base->second.pivot;
+        base->second=def;
+    }
     return result;
 }
 
@@ -103,9 +112,7 @@ SceneDrawCatalog::Selection SceneDrawCatalog::track(std::string_view object,std:
     if (!def || !def->gfx) return {nullptr,nullptr,SelectionError::no_graphic};
     const Scope* animationScope=nullptr;
     for (const auto& scope:scopes_) {
-        if (!scope.animation.animations().find(*def->gfx,clip)) continue;
-        if (animationScope) return {def,nullptr,SelectionError::ambiguous_animation};
-        animationScope=&scope;
+        if (scope.animation.animations().find(*def->gfx,clip)) animationScope=&scope; // the level's clip wins
     }
     return {def,animationScope,animationScope?SelectionError::none:SelectionError::no_animation};
 }
@@ -150,7 +157,8 @@ bool SceneDrawCatalog::hit_region(const DrawSubject& object,std::string_view cli
         }
         return false;
     };
-    return hit(*selected.scope);
+    if(selected.scope->regions.count(*def.gfx))return hit(*selected.scope);
+    return hit(scopes_[0]) || hit(scopes_[1]);
 }
 
 std::optional<PointI> SceneDrawCatalog::text_origin(const DrawSubject& object,PointI adjustment) const noexcept {
@@ -167,7 +175,6 @@ std::optional<PointI> SceneDrawCatalog::text_origin(const DrawSubject& object,Po
     for(const auto& scope:scopes_){
         const auto it=scope.textRegions.find(*def->gfx);
         if(it==scope.textRegions.end())continue;
-        if(region && !same(*region,it->second))return {};
         region=it->second;
     }
     if(!region)return {};
@@ -199,9 +206,8 @@ DrawPlan SceneDrawCatalog::plan(const DrawSubject& object,const FrozenFrame& fro
     const auto* main=scopes_[found_idx].offsets.find(key,*image);
     const auto* extra=scopes_[1u-found_idx].offsets.find(key,*image);
     if (!main && !extra) return stopped(DrawBindError::no_offset);
-    if (main && extra && (main->offsetX!=extra->offsetX || main->offsetY!=extra->offsetY))
-        return stopped(DrawBindError::conflicting_offset);
-    const auto* row=main?main:extra;
+    // The level's row replaces the generic one of the same picture.
+    const auto* row=main && extra?(found_idx?main:extra):main?main:extra;
     const auto scope=main && extra?OffsetScope::identical:main?OffsetScope::primary:OffsetScope::supplement;
     const FrameBinding binding{key,*image,{row->offsetX,row->offsetY},scope};
     const auto pivot=found.definition->pivot;
@@ -261,7 +267,7 @@ std::optional<std::string> native_world_member(const FrameBinding& binding) {
     const auto object=binding.gfx_object;
     const auto image=binding.image;
     if (object.empty() || object.size()>254 || image.size()>254 ||
-        object.size()+1+image.size()>255 || image.find('/')!=std::string_view::npos) return std::nullopt;
+        object.size()+1+image.size()>255) return std::nullopt;
     std::string name(object);
     name+='/'; name+=image;
     // The standalone member validator enforces exact case, safe relative

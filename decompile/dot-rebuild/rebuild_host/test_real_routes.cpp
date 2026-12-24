@@ -30,7 +30,9 @@ bool patrol(const fs::path& data,const std::string& id,bool verbose){
         std::cout<<"FAIL "<<id<<" open "<<int(opened)<<' '<<s.data().lastError()<<'\n';
         return false;
     }
-    auto media=HostMedia::bind(s,data);
+    std::string trouble;
+    auto media=HostMedia::bind(s,data,{},{},&trouble);
+    if(!trouble.empty())std::cout<<"  MEDIA "<<trouble<<'\n';
     const bool drawn=media && media->hasGraphicsArchive() && media->hasHouseBackground() &&
                      media->synchronize(nfh::b84::scene_render::Alpha::straight);
     std::string path;

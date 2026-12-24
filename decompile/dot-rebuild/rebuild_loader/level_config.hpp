@@ -1,12 +1,15 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nfh84::config {
@@ -73,9 +76,12 @@ struct Layout {
     Point size;
     std::uint32_t angryTime;
     std::vector<Room> rooms;
-    // Unique direct house object before the first room. Other root
-    // placements (including special graphics layers) remain unprojected.
+    // Unique direct house object before the first room.
     std::optional<Placement> globalHouse = std::nullopt;
+    // Every other placement before the first room: rain, darkness, lamps. They
+    // belong to no room. One written after a room lands in that room, because
+    // 0x43ea50 adds it to the room created last.
+    std::vector<Placement> scenery{};
 };
 struct Trick {
     std::string name;
@@ -93,15 +99,34 @@ struct TrickValues {
 TrickValues initializeTrickValues(const Trick& trick) noexcept;
 std::vector<Stage> parseLevelData(std::string_view xml);
 // Native grouped catalog. Preserves source ordering and named empty sets.
+// Loader.dll 0x10008b26 zeroes the position before the optional read.
+inline void fillPositions(Layout& layout) {
+    for (auto& room : layout.rooms) for (auto& p : room.placements) if (!p.position) p.position = Point{0, 0};
+}
 std::vector<StageGroup> parseGroupedLevelData(std::string_view xml);
 Layout parseLayout(std::string_view xml);
-// Piano's level.xml places lir/score twice, identically. The world has one
-// object per name, so only the first row may stay.
+// The world has one object per name (Piano places lir/score twice): a second
+// placement moves the object, so the last row says where it is.
 inline void dropRepeatedPlacements(Layout& layout) {
-    std::set<std::string> seen;
-    for (auto& room : layout.rooms)
-        for (auto p = room.placements.begin(); p != room.placements.end();)
-            p = seen.insert(p->name).second ? p + 1 : room.placements.erase(p);
+    std::map<std::string, std::pair<std::size_t, std::size_t>> seen; // room, row
+    for (std::size_t r = 0; r < layout.rooms.size(); ++r)
+        for (std::size_t i = 0; i < layout.rooms[r].placements.size();) {
+            auto& rows = layout.rooms[r].placements;
+            const auto [at, added] = seen.emplace(rows[i].name, std::pair{r, i});
+            if (!added && at->second.first == r) {
+                rows[at->second.second] = rows[i];
+                rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(i));
+                continue;
+            }
+            if (!added) {
+                auto& old = layout.rooms[at->second.first].placements;
+                old.erase(old.begin() + static_cast<std::ptrdiff_t>(at->second.second));
+                for (auto& [name, place] : seen)
+                    if (place.first == at->second.first && place.second > at->second.second) --place.second;
+                at->second = {r, i};
+            }
+            ++i;
+        }
 }
 std::vector<Trick> parseTricks(std::string_view xml);
 struct NearObjectOnce {
