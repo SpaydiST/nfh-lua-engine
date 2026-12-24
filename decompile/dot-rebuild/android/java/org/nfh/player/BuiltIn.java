@@ -5,7 +5,12 @@ import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -82,6 +87,36 @@ final class BuiltIn {
         SharedPreferences p = GameStore.prefs(c);
         for (BuiltIn b : missing(c)) if (!p.getBoolean(b.key(), false)) return b;
         return null;
+    }
+
+    /** After an update of the app: its levels replace those of the installed copy; saves stay. */
+    static void refresh(Context c) {
+        for (BuiltIn b : all(c)) {
+            File old = new File(GameStore.root(c), b.dir + "/data/gamedata.bnd");
+            if (!GameStore.installed(c, b.dir) || !old.isFile()) continue;
+            File tmp = new File(old.getPath() + ".tmp");
+            try (InputStream in = c.getAssets().open(b.asset + "/gamedata.bnd")) {
+                byte[] fresh = bytes(in);
+                try (InputStream was = new FileInputStream(old)) {
+                    if (Arrays.equals(fresh, bytes(was))) continue;
+                }
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(fresh);
+                    out.getFD().sync();
+                }
+                if (!tmp.renameTo(old)) throw new IOException("rename");
+            } catch (IOException e) {
+                tmp.delete();
+                android.util.Log.w("nfh", "refresh " + b.dir, e);
+            }
+        }
+    }
+
+    private static byte[] bytes(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] block = new byte[65536];
+        for (int n; (n = in.read(block)) > 0; ) out.write(block, 0, n);
+        return out.toByteArray();
     }
 
     static void settleAll(Context c) {

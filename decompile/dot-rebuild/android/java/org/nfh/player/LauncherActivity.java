@@ -50,7 +50,10 @@ public class LauncherActivity extends Activity implements Importer.Listener {
         neighbor = new Neighbor(getAssets(), sounds);
         importer = Importer.get(this);
         // Only here, in the launcher process: the game process must never clean under an import.
-        if (!importer.busy()) GameStore.cleanup(this);
+        if (!importer.busy()) {
+            GameStore.cleanup(this);
+            BuiltIn.refresh(this);
+        }
         frame = new FrameLayout(this);
         setContentView(frame);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);

@@ -424,6 +424,20 @@ void fileTests(const Catalog& c) {
     CHECK(!q.load(dir / "missing"));
     CHECK(q.findLevel(first)->state == LevelState::playable);
     {
+        // An update may list levels the player's save has never heard of.
+        auto known = dir / "before-update";
+        CHECK(fs::create_directory(known));
+        auto shorter = q.catalog();
+        shorter.levels.erase(shorter.levels.begin()); // tutorial1
+        UserData before(shorter);
+        CHECK(before.recordRun(first, {true, true, 77}));
+        before.save(known);
+        UserData after(q.catalog());
+        CHECK(after.load(known));
+        CHECK(after.findLevel(first)->score == 77);
+        CHECK(after.findLevel("tutorial1")->state == LevelState::playable);
+    }
+    {
         auto broken = dir / "blocked";
         CHECK(fs::create_directory(broken));
         CHECK(fs::create_directory(broken / UserData::filename));
