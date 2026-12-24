@@ -284,7 +284,8 @@ struct Core {
                 bindLiveMedia();
                 if(!scenePixels || !media || !media->hasHouseBackground()){
                     if(session->episodeIntroPending())disarmEpisodeGate();
-                    if(!shell->inspects()){
+                    // Out of the game's own menu the player gets a message, not the inspection view.
+                    if(!shell->inspects() || inPresentation()){
                         problem=L"This episode cannot be played yet.";
                         break;
                     }

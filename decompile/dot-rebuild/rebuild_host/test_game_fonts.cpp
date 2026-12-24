@@ -23,6 +23,22 @@ int main(int argc,char** argv){
         "<install file='foo/bar.ttf'/><install file='COM1.ttf'/><install file='Null.ttf'/></fonts>");
     assert(changed.charset==222 && changed.installs==std::vector<std::string>({"A.TTF","Null.ttf"}));
     assert(!fonts::leaf("nul.TTF") && !fonts::leaf("LPT7.ttf") && !fonts::leaf("//host/a.ttf"));
+    // Names seen in fan mods, and what must stay out.
+    for(const auto* name:{"AA Magnum.ttf","L.G.ttf","caesardressingcyrillic.otf","11788.ttf"})assert(fonts::leaf(name));
+    for(const auto* name:{"..ttf","a..ttf","a .ttf"," a.ttf","com1.x.ttf","nul .ttf","a.fon","a/b.otf",".ttf"})assert(!fonts::leaf(name));
+    {
+        // One table: family for Windows and Mac, and a style name that stays as it is.
+        std::vector<std::uint8_t> font(28);
+        font[5]=1;font[12]='n';font[13]='a';font[14]='m';font[15]='e';font[23]=28;
+        const auto add=[&](std::initializer_list<int> v){for(int b:v)font.push_back(static_cast<std::uint8_t>(b));};
+        add({0,0,0,3,0,42});
+        add({0,3,0,1,4,9,0,1,0,4,0,0, 0,1,0,0,0,0,0,1,0,2,0,4, 0,3,0,1,4,9,0,2,0,2,0,6});
+        add({0,'A',0,'B','A','B',0,'S'});
+        assert(fonts::makePrivate(font)==std::set<std::u16string>{u"~b"});
+        assert(font[71]=='~' && font[73]=='B' && font[74]=='~' && font[77]=='S');
+        auto cut=font;cut.resize(72);(void)fonts::makePrivate(cut);
+        std::vector<std::uint8_t> none(3);assert(fonts::makePrivate(none).empty());
+    }
     assert(!fonts::parse("<fonts><locale charset='256'/></fonts>").charset);
     assert(!fonts::parse("<fonts><locale charset='foo'/><locale charset='1'/></fonts>").charset);
     bool wrongRoot=false;

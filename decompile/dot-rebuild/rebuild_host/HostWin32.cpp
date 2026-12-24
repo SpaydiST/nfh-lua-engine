@@ -251,8 +251,9 @@ public:
 // Returns the block height; the box only aligns it, it does not clip it.
 // Without the authored face the substitute may be wider: then, and only
 // then, reduce the size until the block fits.
-int textBlock(HDC dc,const ui::Label& l,BYTE charset,bool paint) {
-    const auto text=wide(l.text),family=wide(l.family);
+int textBlock(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts,bool paint) {
+    const auto charset=fonts.charset();
+    const auto text=wide(l.text),family=fonts.family(wide(l.family));
     const auto& b=l.bounds;
     for(int size=l.size;;--size){
         const auto font=CreateFontW(-size,0,0,0,l.bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
@@ -289,7 +290,7 @@ int textBlock(HDC dc,const ui::Label& l,BYTE charset,bool paint) {
     }
 }
 void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) {
-    if(l.flow!=ui::Label::Flow::none){(void)textBlock(dc,l,fonts.charset(),true);return;}
+    if(l.flow!=ui::Label::Flow::none){(void)textBlock(dc,l,fonts,true);return;}
     const auto& b=l.bounds;
     RECT rect{b.x,b.y,b.x+b.w,b.y+b.h};
     const auto text=wide(l.text);
@@ -302,7 +303,7 @@ void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) 
         l.align==ui::Label::topRight?DT_SINGLELINE|DT_TOP|DT_RIGHT:
         l.align==ui::Label::topCenter?DT_SINGLELINE|DT_TOP|DT_CENTER:
         DT_SINGLELINE|DT_VCENTER|(l.align==ui::Label::center?DT_CENTER:l.align==ui::Label::right?DT_RIGHT:DT_LEFT);
-    const auto family=l.family.empty()?std::wstring{L"Segoe UI"}:wide(l.family);
+    const auto family=l.family.empty()?std::wstring{L"Segoe UI"}:fonts.family(wide(l.family));
     const bool bold=l.family.empty()?l.size>=17:l.bold;
     const BYTE charset=l.family.empty()?static_cast<BYTE>(DEFAULT_CHARSET):fonts.charset();
     if(l.fitCell && !text.empty()){
@@ -359,10 +360,11 @@ void label(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts) 
         if(fit)break;
     }
 }
-int worldSpeechGlyphs(HDC dc,const ui::Label& l,BYTE charset,bool measure) {
+int worldSpeechGlyphs(HDC dc,const ui::Label& l,const nfh::rebuild::font::Win32Set& fonts,bool measure) {
+    const auto charset=fonts.charset();
     // Use the same authored face/size and flags on both passes. Do not
     // shrink or ellipsize a localized line the way button captions do.
-    const auto face=wide(l.family), text=wide(l.text);
+    const auto face=fonts.family(wide(l.family)), text=wide(l.text);
     const auto font=CreateFontW(-l.size,0,0,0,l.bold?FW_BOLD:FW_NORMAL,l.italic,FALSE,FALSE,
         charset,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,face.c_str());
     if(!font)return 0;
@@ -396,12 +398,12 @@ public:
     GdiCanvas(HDC dc,View& v):dc_(dc),v_(v){}
     HDC buffer() const {return buffer_;}
     int measure(const ui::Label& l) override {
-        return l.flow==ui::Label::Flow::none?worldSpeechGlyphs(dc_,l,v_.fonts.charset(),true):
-                                             textBlock(dc_,l,v_.fonts.charset(),false);
+        return l.flow==ui::Label::Flow::none?worldSpeechGlyphs(dc_,l,v_.fonts,true):
+                                             textBlock(dc_,l,v_.fonts,false);
     }
     void speech(std::vector<std::uint8_t>& world,const ui::Label& l) override {
         const auto canvas=v_.presentation.copyFrom(dc_,world);
-        (void)worldSpeechGlyphs(canvas,l,v_.fonts.charset(),false);
+        (void)worldSpeechGlyphs(canvas,l,v_.fonts,false);
         v_.presentation.copyTo(world);
     }
     void bakeHud(std::vector<std::uint8_t>& pixels,const std::vector<ui::Label>& labels) override {

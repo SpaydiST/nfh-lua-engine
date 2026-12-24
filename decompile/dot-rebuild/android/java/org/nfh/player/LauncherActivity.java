@@ -250,7 +250,10 @@ public class LauncherActivity extends Activity implements Importer.Listener {
         if (zip) {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
             i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip",
-                    "application/x-zip-compressed", "application/octet-stream"});
+                    "application/x-zip-compressed", "application/octet-stream",
+                    // Not readable here, but the importer then says to unpack them.
+                    "application/vnd.rar", "application/x-rar-compressed", "application/rar",
+                    "application/x-7z-compressed"});
         } else {
             i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         }
