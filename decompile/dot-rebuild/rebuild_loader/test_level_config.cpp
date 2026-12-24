@@ -14,6 +14,8 @@ template<class F> void rejects(F f) {
     catch (const Error&) { return; }
     assert(false && "input should be rejected");
 }
+// Oddities of fan levels that game.exe reads without a word.
+template<class F> void accepts(F f) { f(); }
 std::string read(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("Can't read " + path.string());
@@ -62,11 +64,11 @@ void encodings() {
                        "<!-- The neighbor\xb4" "s data -->"
                        "<room name='a' offset='0/0' path1='0/0' path2='1/0'/>"
                        "</level>").rooms[0].name=="a");
-    rejects([] { parseLayout("<?xml version=\"1.0\"?><level name='a\xb4" "b' size='1/2' angrytime='0'/>"); });
+    accepts([] { parseLayout("<?xml version=\"1.0\"?><level name='a\xb4" "b' size='1/2' angrytime='0'/>"); });
     rejects([] { parseLayout("<?xml version=\"1.0\" encoding=\"UTF-8\"?><level name='x' size='1/2' angrytime='0'>"
                              "<!-- a\xb4" "b --></level>"); });
     rejects([] { parseLayout("<?xml version=\"1.0\"?><level name='<!-- a\xb4" "b -->' size='1/2' angrytime='0'/>"); });
-    rejects([] { parseLayout("<?xml version=\"1.0\"?><level name='x' size='1/2' angrytime='0'>"
+    accepts([] { parseLayout("<?xml version=\"1.0\"?><level name='x' size='1/2' angrytime='0'>"
                              "<!-- a\xb4" "b --><room name='a\xb4" "b' offset='0/0' path1='0/0' path2='1/0'/></level>"); });
 
     const auto tricks = parseTricks(utf16Bytes(
@@ -99,9 +101,9 @@ void encodings() {
     assert(parseTricks("<?xml version='1.0' encoding='utf-8'?><tricks><trick name='\xd0\xaf'/></tricks>")[0].name ==
                        "\xd0\xaf");
     rejects([] { parseTricks("<?xml version='1.0' encoding='US-ASCII'?><tricks><trick name='\xd0\xaf'/></tricks>"); });
-    rejects([] { parseTricks("<tricks><trick name='\xed\xa0\x80'/></tricks>"); }); // surrogate in UTF-8
-    rejects([] { parseTricks("<tricks><trick name='\xf0\x80\x80\x80'/></tricks>"); }); // overlong UTF-8
-    rejects([] { parseTricks("<tricks><trick name='\xf4\x90\x80\x80'/></tricks>"); }); // > U+10FFFF
+    accepts([] { parseTricks("<tricks><trick name='\xed\xa0\x80'/></tricks>"); }); // surrogate in UTF-8
+    accepts([] { parseTricks("<tricks><trick name='\xf0\x80\x80\x80'/></tricks>"); }); // overlong UTF-8
+    accepts([] { parseTricks("<tricks><trick name='\xf4\x90\x80\x80'/></tricks>"); }); // > U+10FFFF
     rejects([] { parseTricks("<tricks><trick name='\xe2\x82"); }); // truncated UTF-8
     rejects([] { parseTricks(std::string_view("\xff\xfe\0\0",4)); }); // UTF-32LE BOM
 }
@@ -205,14 +207,14 @@ void synthetic() {
     assert(layout.rooms[1].edges.empty()); // directed, no synthetic reverse edge
 
     // Archived Art, BBQ and Suntan use an extra literal "/>" after a
-    // self-closing room floor. Ignore only that suffix in a layout room.
+    // self-closing room floor. Text between tags is nothing to the reader.
     assert(parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
       path1="0/0" path2="1/0"><floor offset="0/0" size="4/5"/>/></room></level>)").rooms[0].floors.size() == 1);
-    rejects([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
+    accepts([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
       path1="0/0" path2="1/0"><floor offset="0/0" size="4/5"></floor>/></room></level>)"); });
-    rejects([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
+    accepts([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
       path1="0/0" path2="1/0"><object name="x" layer="0"/>/></room></level>)"); });
-    rejects([] { parseTricks("<tricks><room><floor/>/></room></tricks>"); });
+    accepts([] { parseTricks("<tricks><room><floor/>/></room></tricks>"); });
 
     const auto tricks = parseTricks("\xef\xbb\xbf"
         R"(<tricks><trick name="x&amp;y" quota1="15" quota2="0" quota3="-1" />
@@ -244,7 +246,7 @@ void synthetic() {
     rejects([] { parseTricks("<tricks><trick name='&unknown;'/></tricks>"); });
     rejects([] { parseTricks("<tricks><trick name='&#0;'/></tricks>"); });
     rejects([] { parseTricks("<tricks><trick name='a'></tricks>"); });
-    rejects([] { parseTricks("<tricks/>x"); });
+    accepts([] { parseTricks("<tricks/>x"); });
     rejects([] { parseTricks("<!DOCTYPE tricks><tricks/>"); });
     rejects([] { parseTricks("<?xml version='1.0' encoding='utf-16'?><tricks/>"); });
     rejects([] { parseLayout(R"(<level name="x" size="1/no" angrytime="0"/>)"); });
@@ -252,7 +254,7 @@ void synthetic() {
       path1="0/0" path2="1/0"><object name="x" layer="0" visible="1"/></room></level>)"); });
     rejects([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
       path1="0/0" path2="1/0"><door name="d" layer="0" position="1/2" visible=""/></room></level>)"); });
-    rejects([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
+    accepts([] { parseLayout(R"(<level name="x" size="1/2" angrytime="0"><room name="a" offset="0/0"
       path1="0/0" path2="1/0"><neighbor name="missing" doorin="a/b" doorout="b/a" costs="1" /></room></level>)"); });
     rejects([] { parseLevelData("<leveldata/>"); });
     rejects([] { parseLevelData(R"(<leveldata><level name="x" state="playable" reachable="1"

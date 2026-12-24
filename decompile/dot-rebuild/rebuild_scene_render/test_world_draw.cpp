@@ -85,7 +85,8 @@ static void synthetic(const bnd::Archive& archive) {
     CHECK(scene.plan(hidden,*first.frame,{99,0}).error==DrawBindError::coordinate_range);
     CHECK(scene.plan(actor,{"actor","idle",99},{}).error==DrawBindError::no_frame);
     CHECK(!native_world_member({"../actorpaint","A.tga",{},OffsetScope::primary}));
-    CHECK(!native_world_member({"actorpaint","nested/A.tga",{},OffsetScope::primary}));
+    CHECK(native_world_member({"actorpaint","nested/A.tga",{},OffsetScope::primary})=="actorpaint/nested/A.tga");
+    CHECK(!native_world_member({"actorpaint","../A.tga",{},OffsetScope::primary}));
     CHECK(load_world_texture(*fg.value,nullptr,Alpha::opaque).error==MediaError::archive_unavailable);
     auto impostor=*fg.value;impostor.member="A.tga";
     CHECK(load_world_texture(impostor,&archive,Alpha::opaque).error==MediaError::invalid_reference);
@@ -95,13 +96,14 @@ static void synthetic(const bnd::Archive& archive) {
     CHECK(missing && load_world_texture(*missing.value,&archive,Alpha::opaque).error==MediaError::member_missing);
     CHECK(actorAnim.activate(scene,"actor","unknown",0)==SelectionError::no_animation && !actorAnim.current().frame);
     const auto overlap=SceneDrawCatalog::parse(layout,{objects,anim,graphics},{"<object name='stub'/>",anim,graphics});
-    CHECK(actorAnim.activate(overlap,"actor","idle",0)==SelectionError::ambiguous_animation);
+    CHECK(actorAnim.activate(overlap,"actor","idle",0)==SelectionError::none);
     const auto mismatch=SceneDrawCatalog::parse(layout,{objects,anim,graphics},
         {"<actor name='actor' gfx='actorpaint' hotspot='3/8'/>",localAnim,localGfx});
-    CHECK(actorAnim.activate(mismatch,"actor","idle",0)==SelectionError::ambiguous_graphic);
+    // The level's rows are laid over the common ones, as one object.
+    CHECK(actorAnim.activate(mismatch,"actor","idle",0)==SelectionError::none);
     const auto nogfx=SceneDrawCatalog::parse(layout,{objects,anim,graphics},
         {"<actor name='actor'/>",localAnim,localGfx});
-    CHECK(actorAnim.activate(nogfx,"actor","idle",0)==SelectionError::ambiguous_graphic);
+    CHECK(actorAnim.activate(nogfx,"actor","idle",0)==SelectionError::none);
 }
 
 static DrawSubject from(const nfh::rebuild::PeepSceneRecords::Record& record) {

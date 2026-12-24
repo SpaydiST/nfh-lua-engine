@@ -27,11 +27,14 @@ from verify_three_stage_runtime import CASES, house_variants
 MINIZ = ROOT.parents[1] / "source/mod/vendor/miniz"
 # pie_open is driven by its own Python script.
 RUNNABLE = [name for name in CASES if name != "pie_open"]
-# Tests of one module: no game data, no arguments.
+# Tests of one module: no profile, at most the level data to read.
 UNITS = {Path(p).stem.replace("test_", "unit_"): p for p in (
     "rebuild_app/UserData_test.cpp", "rebuild_audio/test_pcm_wave.cpp",
     "rebuild_core/test_room_routing.cpp", "rebuild_episodes/test_episode_states.cpp", "rebuild_host/test_diagnostic_viewport.cpp",
-    "rebuild_host/test_door_handshake.cpp", "rebuild_host/test_frame_cadence.cpp", "rebuild_jobs/test_script_queue.cpp",
+    "rebuild_host/test_door_handshake.cpp", "rebuild_assetmap/test_asset_map.cpp", "rebuild_loader/test_level_config.cpp",
+    "rebuild_scene_render/test_world_draw.cpp", "rebuild_scene_render/test_animation_clock.cpp",
+    "rebuild_start/test_classic_woody_intro.cpp", "rebuild_pie/pie_intro_test.cpp", "rebuild_motion/test_interaction_reach.cpp",
+    "rebuild_host/test_frame_cadence.cpp", "rebuild_jobs/test_script_queue.cpp",
     "rebuild_motion/test_actor_motion.cpp", "rebuild_motion/test_speed_assets.cpp", "rebuild_peep/test_peep_adapter.cpp",
     "rebuild_scene_render/test_frame_binding.cpp", "rebuild_scene_render/test_scene_render.cpp",
     "rebuild_start/test_peep_handoff.cpp",
@@ -148,6 +151,12 @@ def main():
         shutil.rmtree(work, ignore_errors=True)  # tests insist on a fresh profile directory
         work.mkdir()
         params = [str(exe), str(data)] if name not in UNITS else [str(exe)]
+        if name in ("unit_world_draw", "unit_animation_clock"):  # a made-up archive, then the real one
+            subprocess.run([sys.executable, str(ROOT / "rebuild_scene_render/make_scene_media_fixture.py"), "valid.bnd", "bad-crc.bnd"],
+                           cwd=work, check=True, capture_output=True)
+            params += [str(work / "valid.bnd"), str(data / "gamedata.bnd")]
+        if name in ("unit_classic_woody_intro", "pie_intro_test", "unit_interaction_reach"):
+            params.append(str(data / "gamedata.bnd"))
         if name == "house":
             house_variants(work)
             params.append(str(work))

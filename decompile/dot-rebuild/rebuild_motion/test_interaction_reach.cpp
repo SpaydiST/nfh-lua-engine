@@ -48,7 +48,9 @@ void synthetic() {
     CHECK(resolveAuthoredApproach(layout, defs, "unknown", "woody").status == ReachStatus::missing_position);
     CHECK(resolveAuthoredApproach(layout, {}, "misleading/name", "woody").status == ReachStatus::missing_definition);
     CHECK(resolveAuthoredApproach(layout, defs, "alias", "woody").status == ReachStatus::kind_mismatch);
-    CHECK(resolveAuthoredApproach(layout, defs, "dupe", "woody").status == ReachStatus::ambiguous_hotspot);
+    // 0x4475b0 keeps one place per name, the last one.
+    const auto dupe = resolveAuthoredApproach(layout, defs, "dupe", "woody");
+    CHECK(dupe.approach && dupe.approach->contact == (routing::Point{8,13}));
     CHECK(resolveAuthoredApproach(layout, defs, "zero", "woody").status == ReachStatus::missing_hotspot_value);
     const auto r = resolveAuthoredApproach(layout, defs, "misleading/name", "woody");
     CHECK(r.status == ReachStatus::resolved && r.approach);

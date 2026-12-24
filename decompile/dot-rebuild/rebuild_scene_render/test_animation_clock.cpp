@@ -101,12 +101,12 @@ static void synthetic(const bnd::Archive& asset_archive) {
         try { action(); } catch (const a::Error&) { return true; }
         return false;
     };
-    CHECK(malformed([]{return parse_sound_filenames("<sfxdata><sfx file='sfx/../cue.wav'/></sfxdata>");}));
+    CHECK(parse_sound_filenames("<sfxdata><sfx file='sfx/../cue.wav'/></sfxdata>").empty()); // silent, never looked up
     CHECK(malformed([]{return parse_sound_filenames("<sfxdata/><sfxdata/>");}));
     CHECK(malformed([]{return AnimationMedia::parse("<all_objects><object name='o'><animation name='x' type='loop'>"
                                                 "<frame sfx='sfx/evil.wav' sfx='sfx/cue.wav'/></animation></object></all_objects>");}));
-    CHECK(malformed([]{return AnimationMedia::parse("<all_objects><object name='o'><animation name='x' type='loop'>"
-                                                "<frame sfx='other/cue.wav'/></animation></object></all_objects>");}));
+    (void)AnimationMedia::parse("<all_objects><object name='o'><animation name='x' type='loop'>"
+        "<frame sfx='other/cue.wav'/></animation></object></all_objects>"); // no such sound, no refusal
 }
 
 static void real(const bnd::Archive& archive) {

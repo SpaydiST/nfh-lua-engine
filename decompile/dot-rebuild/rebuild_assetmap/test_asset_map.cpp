@@ -8,6 +8,8 @@
 
 using namespace nfh84::assets;
 
+// Repeats and oddities of fan levels that game.exe reads without a word.
+template<class F> void accepts(F f) { f(); }
 template<class F> void rejects(F f) {
     try { f(); } catch (const Error&) { return; }
     assert(false && "bad input was accepted");
@@ -33,8 +35,8 @@ void synthetic() {
     assert(sneak && !sneak->explicitTicks && sneak->actorBegin=="sn0" && !sneak->actorAfter);
     assert(!defs.object("woody2")->uniqueAction("sneak","HAL"));
     const auto dupe=parseObjectsXml("<door name='d'><action name='enter' actor='w' time='0'/><action name='enter' actor='w' time='1'/></door>");
-    assert(dupe.object("d")->actions[0].explicitTicks==0);
-    assert(!dupe.object("d")->uniqueAction("enter","w"));
+    // 0x447630 writes over the row of the same name and actor.
+    assert(dupe.object("d")->uniqueAction("enter","w")->explicitTicks==1);
     rejects([] {parseObjectsXml("<door name='d'><action name='enter' actor='w' time='-1'/></door>");});
     assert(defs.object("HAL")->kind == DefKind::actor && !defs.object("HAL")->gfxKey);
     assert(!defs.object("Woody2") && !defs.item("missing"));
@@ -78,19 +80,19 @@ void synthetic() {
     assert(!exactArchiveSprite("Woody01.tga", entries));             // Exact case.
 
     rejects([] { parseObjectsXml("<inventory/>"); });
-    rejects([] { parseObjectsXml("<objects><actor name='woody'/><door name='woody'/></objects>"); });
+    accepts([] { parseObjectsXml("<objects><actor name='woody'/><door name='woody'/></objects>"); });
     rejects([] { parseObjectsXml("<actor name='woody' name='neighbor'/>"); });
     rejects([] { parseObjectsXml("<!DOCTYPE objects><objects/>"); });
     rejects([] { parseObjectsXml("<objects><actor name='woody'></objects>"); });
     rejects([] { parseObjectsXml("<objects><actor name='&unknown;'/></objects>"); });
-    rejects([] { parseObjectsXml("<inventar name='x'><image name='std' gfx='a.tga'/><image name='std' gfx='b.tga'/></inventar>"); });
+    accepts([] { parseObjectsXml("<inventar name='x'><image name='std' gfx='a.tga'/><image name='std' gfx='b.tga'/></inventar>"); });
     for (const std::string_view bad : {"/abs.tga", "../parent.tga", "a/../parent.tga",
          "a//b.tga", "./local.tga", "C:/abs.tga", "a\\b.tga", "a.tga?x", "a.png", "a/.tga"}) {
         rejects([&] { parseObjectsXml("<inventar name='x'><image name='std' gfx='" + std::string(bad) + "'/></inventar>"); });
     }
     rejects([] { parseAnimsXml("<animation name='ms' type='loop'/>"); });
-    rejects([] { parseAnimsXml("<all_objects><object name='o'/><object name='o'/></all_objects>"); });
-    rejects([] { parseAnimsXml("<all_objects><object name='o'><animation name='ms' type='loop'/><animation name='ms' type='oneshot'/></object></all_objects>"); });
+    accepts([] { parseAnimsXml("<all_objects><object name='o'/><object name='o'/></all_objects>"); });
+    accepts([] { parseAnimsXml("<all_objects><object name='o'><animation name='ms' type='loop'/><animation name='ms' type='oneshot'/></object></all_objects>"); });
     rejects([] { parseAnimsXml("<all_objects><object name='o'><animation name='ms' type='guess'/></object></all_objects>"); });
     rejects([] { parseAnimsXml("<all_objects><object name='o'><animation name='ms' type='loop'><frame gfx=''/></animation></object></all_objects>"); });
 }
@@ -165,13 +167,13 @@ void nativeGfxData() {
         });
     }
     rejects([] { parseNativeGfxDataXml("<gfxdata/>"); });
-    rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata/><gfxdata/></object>"); });
-    rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata/></object><object name='x'><gfxdata/></object>"); });
-    rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata metadata='1'/></object>"); });
+    accepts([] { parseNativeGfxDataXml("<object name='x'><gfxdata/><gfxdata/></object>"); });
+    accepts([] { parseNativeGfxDataXml("<object name='x'><gfxdata/></object><object name='x'><gfxdata/></object>"); });
+    accepts([] { parseNativeGfxDataXml("<object name='x'><gfxdata metadata='1'/></object>"); });
     rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='a.tga' alias='b.tga'/></gfxdata></object>"); });
-    rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='path/a.tga' offset='0/0'/></gfxdata></object>"); });
+    accepts([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='path/a.tga' offset='0/0'/></gfxdata></object>"); });
     rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='a.tga' offset='0/0'><sprite/></file></gfxdata></object>"); });
-    rejects([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='a.tga' offset='0/0'/><file image='a.tga' offset='0/0'/></gfxdata></object>"); });
+    accepts([] { parseNativeGfxDataXml("<object name='x'><gfxdata><file image='a.tga' offset='0/0'/><file image='a.tga' offset='0/0'/></gfxdata></object>"); });
 }
 
 void validateProjection(const std::filesystem::path& dir) {
