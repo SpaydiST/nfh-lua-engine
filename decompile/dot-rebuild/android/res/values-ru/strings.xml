@@ -29,6 +29,7 @@
     <string name="done_text">Добавлено: %1$s</string>
     <string name="warn_nosound">Архив звуков не найден: игра будет без звука.</string>
     <string name="error_title">Ошибка</string>
+    <string name="err_rar">Это архив RAR или 7z. Распакуйте его файловым менеджером и добавьте распакованную папку.</string>
     <string name="err_no_gamedata">Файл gamedata.bnd не найден (поиск на 4 уровня вглубь).</string>
     <string name="err_no_gfx">Рядом с gamedata.bnd нет файла gfxdata.bnd.</string>
     <string name="err_corrupt">Файл повреждён или это не архив: %1$s</string>

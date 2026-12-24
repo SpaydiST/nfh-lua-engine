@@ -31,6 +31,9 @@ public final class ImportRulesTest {
         for (String bad : new String[]{"../a", "a/../b", "/abs", "a//b", "..", "C:/x", "a\\..\\b", "", "./a", "a/\u0001"})
             check(ImportRules.zipSegments(bad) == null, "unsafe accepted: " + bad);
         check(ImportRules.zipSegments("game\\data\\gamedata.bnd").length == 3, "backslashes");
+        check(ImportRules.isOtherArchive(new byte[]{'R', 'a', 'r', '!'}, 4), "rar");
+        check(!ImportRules.isOtherArchive(new byte[]{'P', 'K', 3, 4}, 4) && !ImportRules.isOtherArchive(new byte[4], -1), "zip is not rar");
+        check("Caesar.otf".equals(ImportRules.storedName("Caesar.otf")), "otf");
         check(ImportRules.zipSegments("game/data/").length == 2, "folder entry");
 
         check("acmesa.TTF".equals(ImportRules.storedName("acmesa.TTF")), "font keeps case");

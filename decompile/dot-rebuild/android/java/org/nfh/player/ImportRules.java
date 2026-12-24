@@ -114,7 +114,7 @@ final class ImportRules {
             case "fonts.xml":
                 return low;
             default:
-                if (low.endsWith(".ttf")) return relative;
+                if (low.endsWith(".ttf") || low.endsWith(".otf")) return relative;
                 return low.endsWith(".xml") ? low : null;
         }
     }
@@ -129,6 +129,12 @@ final class ImportRules {
                 return s.length() > 40 ? s.substring(0, 40) : s;
         }
         return fallback;
+    }
+
+    /** Mods are often shared as RAR or 7z, which the launcher cannot open. */
+    static boolean isOtherArchive(byte[] start, int length) {
+        return length >= 4 && ((start[0] == 'R' && start[1] == 'a' && start[2] == 'r' && start[3] == '!')
+                || (start[0] == '7' && start[1] == 'z' && start[2] == (byte) 0xbc && start[3] == (byte) 0xaf));
     }
 
     static boolean hasZipMagic(File f) throws IOException {

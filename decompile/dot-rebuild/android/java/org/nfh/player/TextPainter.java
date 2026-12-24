@@ -32,7 +32,8 @@ final class TextPainter {
         File[] files = new File(data).listFiles();
         if (files == null) return;
         for (File file : files) {
-            if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".ttf") || file.length() > 8 << 20) continue;
+            String low = file.getName().toLowerCase(Locale.ROOT);
+            if (!(low.endsWith(".ttf") || low.endsWith(".otf")) || file.length() > 8 << 20) continue;
             try {
                 Face face = read(file);
                 if (face != null) faces.add(face);

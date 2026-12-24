@@ -29,6 +29,7 @@
     <string name="done_text">Added: %1$s</string>
     <string name="warn_nosound">No sound archive was found: the game will be silent.</string>
     <string name="error_title">Error</string>
+    <string name="err_rar">This is a RAR or 7z archive. Unpack it with a file manager, then add the unpacked folder.</string>
     <string name="err_no_gamedata">gamedata.bnd was not found (searched 4 folders deep).</string>
     <string name="err_no_gfx">gfxdata.bnd was not found next to gamedata.bnd.</string>
     <string name="err_corrupt">File is damaged or not an archive: %1$s</string>

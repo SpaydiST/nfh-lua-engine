@@ -411,6 +411,10 @@ final class Importer {
         }
 
         @Override void scan() throws IOException, Failure, Cancelled {
+            try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                byte[] start = new byte[4];
+                if (in != null && ImportRules.isOtherArchive(start, in.read(start))) throw new Failure(R.string.err_rar);
+            }
             String file = displayName();
             if (file != null && file.toLowerCase(Locale.ROOT).endsWith(".zip")) file = file.substring(0, file.length() - 4);
             int best = Integer.MAX_VALUE;
