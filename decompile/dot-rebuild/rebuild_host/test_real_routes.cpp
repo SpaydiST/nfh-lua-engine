@@ -30,7 +30,7 @@ struct Unseen {
     void look(const RunSession& s){
         const auto& all=s.activations();
         const auto dropped=s.activationsDropped();
-        for(auto i=std::max(next,dropped);i<dropped+all.size();++i){
+        for(std::uint64_t i=std::max<std::uint64_t>(next,dropped);i<dropped+all.size();++i){
             const auto& packet=all[std::size_t(i-dropped)].packet;
             if(!packet.object || !packet.animation)continue;
             const std::string name(packet.object->begin(),packet.object->end()),clip(packet.animation->begin(),packet.animation->end());
