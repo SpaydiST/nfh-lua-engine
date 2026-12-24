@@ -1,5 +1,8 @@
 // Fingers against the real shared host, without a window: also prints a hash
 // of the picture, so that two platforms can be compared.
+#ifdef __ANDROID__
+#include <dlfcn.h>
+#endif
 #include "touch_input.hpp"
 #include <cassert>
 #include <iostream>
@@ -351,6 +354,12 @@ void pages(const std::filesystem::path& data){
 }
 int main(int argc,char** argv){
     std::cout<<std::unitbuf;
+#ifdef __ANDROID__
+    // An app has binder threads; a bare adb program has none, and the music
+    // decoder then waits for its codec service forever.
+    if(void* lib=dlopen("libbinder_ndk.so",RTLD_NOW))
+        if(auto start=reinterpret_cast<void(*)()>(dlsym(lib,"ABinderProcess_startThreadPool")))start();
+#endif
     assert(argc>=2);
     const std::string part=argc>2?argv[2]:"";
     if(part.empty() || part=="walk"){for(const char* id:{"level_pie","level_hunter"}){walking(argv[1],id);timing(argv[1],id);}}
