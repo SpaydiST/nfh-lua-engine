@@ -1155,7 +1155,8 @@ bool RunSession::routeToAdjacentRoom(std::string_view target,FloorPace pace){
     const auto* room=host_.observedRoom();
     if(!room || !actor_ || actor_->room()!=room->name || room->name==target)return false;
     const nfh84::config::Edge* link=nullptr;
-    for(const auto& edge:room->edges)if(edge.target==target){if(link)return false;link=&edge;}
+    // A house of tangled doors may have two to the same room.
+    for(const auto& edge:room->edges)if(edge.target==target && (!link || (liveDoors_ && !liveDoors_->active(link->doorIn,room->name))))link=&edge;
     return link && scheduleDoor(link->doorIn,true,pace);
 }
 std::optional<RunSession::DoorState> RunSession::validatedDoor(std::string_view departure,bool roomRoute) const{
@@ -1187,7 +1188,7 @@ std::optional<RunSession::DoorState> RunSession::prepareDoor(const nfh84::config
         doorDefs_.emplace(sceneSerial_,std::move(defs));
         }
         const auto& defs=doorDefs_->second;
-        const auto found=b84::motion::resolveAuthoredDoorGeometry(layout,defs,room.name,link->target,"woody");
+        const auto found=b84::motion::resolveAuthoredDoorGeometry(layout,defs,room.name,link->target,"woody",departure);
         if(!found.leg || found.leg->departure.name!=departure || found.leg->arrival.name!=link->doorOut)return std::nullopt;
         const auto* enterDef=defs.object(departure);
         const auto* leaveDef=defs.object(link->doorOut);

@@ -87,7 +87,7 @@ struct Player {
         std::vector<std::string> queue{std::string(s.actor()->room())};
         for(std::size_t i=0;i<queue.size() && !from.count(to);++i)
             for(const auto& r:s.data().active()->layout.rooms)if(r.name==queue[i])
-                for(const auto& e:r.edges)if(e.target!="fro" && from.emplace(e.target,r.name).second)queue.push_back(e.target);
+                for(const auto& e:r.edges)if(e.target!="fro" && s.doorStands(e.doorIn,r.name) && s.doorStands(e.doorOut,e.target) && from.emplace(e.target,r.name).second)queue.push_back(e.target);
         std::vector<std::string> out;
         for(auto at=to;from.count(at) && !from[at].empty();at=from[at])out.insert(out.begin(),at);
         return out;
@@ -135,9 +135,11 @@ bool pranks(const fs::path& data,const std::string& id,bool verbose){
                 const auto recipe=std::find_if(route->recipes().begin(),route->recipes().end(),[&](const auto& r){
                     return a.kind!=Kind::take && !r.floor && r.target==a.target && r.item==a.item;
                 });
-                const bool ok=dispatchDiagnosticAction(s,a) && p.drain();
+                const bool taken=dispatchDiagnosticAction(s,a);
+                if(!taken && verbose)std::cout<<"  refused "<<what<<" order="<<s.orderPending()<<" pose="<<s.actor()->actor()->animation<<'\n';
+                const bool ok=taken && p.drain();
                 // The neighbor may take the thing away while Woody reaches for it.
-                if(ok && recipe!=route->recipes().end() && route->canInstall(*recipe,room.name)){
+                if(ok && recipe!=route->recipes().end() && recipe->product!=recipe->target && route->canInstall(*recipe,room.name)){
                     if(verbose)std::cout<<"  "<<s.sceneFrame()<<" too late for "<<what<<'\n';
                     continue;
                 }

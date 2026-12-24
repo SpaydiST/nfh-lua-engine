@@ -69,7 +69,8 @@ struct StaticDoorGeometry {
 // and actor_out offsets on both correctly placed doors; no gate or queue state.
 [[nodiscard]] StaticDoorGeometry resolveAuthoredDoorGeometry(
     const nfh84::config::Layout& layout, const nfh84::assets::ObjectIndex& objects,
-    std::string_view from_room, std::string_view to_room, std::string_view actor_name);
+    std::string_view from_room, std::string_view to_room, std::string_view actor_name,
+    std::string_view through = {}); // which door, when several lead there
 
 } // namespace nfh::b84::motion
 #endif

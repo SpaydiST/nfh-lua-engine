@@ -116,6 +116,7 @@ public:
         return live && live->actor()?std::string_view{live->room()}:std::string_view{};
     }
     bool doorCommandPending() const noexcept { return door_.has_value(); }
+    bool doorStands(std::string_view name,std::string_view room) const noexcept { return liveDoors_ && liveDoors_->active(name,room); }
     bool doorBusy(std::string_view name) const noexcept { return liveDoors_ && liveDoors_->busy(name); }
     bool useNamedArk();
     bool useClassicContainer(std::string_view target);

@@ -95,13 +95,13 @@ StaticReach resolveAuthoredApproach(const nfh84::config::Layout& layout,
 StaticDoorGeometry resolveAuthoredDoorGeometry(const nfh84::config::Layout& layout,
                                               const nfh84::assets::ObjectIndex& objects,
                                               std::string_view from_room, std::string_view to_room,
-                                              std::string_view actor_name) {
+                                              std::string_view actor_name, std::string_view through) {
     const auto room = std::find_if(layout.rooms.begin(), layout.rooms.end(),
                                    [=](const auto& r) { return r.name == from_room; });
     if (room == layout.rooms.end() || from_room == to_room)
         return {DoorGeometryStatus::no_link, std::nullopt};
     const auto link = std::find_if(room->edges.begin(), room->edges.end(),
-                                   [=](const auto& e) { return e.target == to_room; });
+                                   [=](const auto& e) { return e.target == to_room && (through.empty() || e.doorIn == through); });
     if (link == room->edges.end()) return {DoorGeometryStatus::no_link, std::nullopt};
     std::string actor_out(actor_name);
     actor_out += "_out";
