@@ -140,7 +140,8 @@ public:
 private:
     bool movable(const std::string& name) const {
         const auto kind=kinds_.at(name);
-        return kind==nfh84::assets::DefKind::object || (authoredMoves_ && kind==nfh84::assets::DefKind::actor);
+        return kind==nfh84::assets::DefKind::object || (authoredMoves_ &&
+            (kind==nfh84::assets::DefKind::actor || kind==nfh84::assets::DefKind::door));
     }
     bool authoredMoves_=false;
     bool ranked(const Record& record) const {

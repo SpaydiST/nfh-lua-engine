@@ -75,7 +75,9 @@ void rejectsMalformedSpeedWithoutSilentDefaults() {
         });
     }
     rejects([] { parseObjectsXml("<actor name='woody'><speed speed='2'/></actor>"); });
-    rejects([] { parseObjectsXml("<actor name='woody'><speed name='mg1'/><speed name='mg1'/></actor>"); });
+    // 0x447520 writes over the row of the same name.
+    const auto twice = parseObjectsXml("<actor name='woody'><speed name='mg1' speed='2'/><speed name='mg1' speed='6'/></actor>");
+    assert(twice.object("woody")->speeds.size() == 1 && twice.object("woody")->speeds[0].speed == 6);
     rejects([] { parseObjectsXml("<actor name='woody'><speed name='mg1'><nested/></speed></actor>"); });
 }
 

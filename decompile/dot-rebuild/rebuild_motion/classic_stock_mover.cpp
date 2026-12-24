@@ -109,6 +109,7 @@ std::optional<nt::ResolvedAction> plainDoorAction(const assets::Object& o, std::
     value.object_begin = pose(a->objectBegin);
     value.object_after = pose(a->objectAfter);
     value.duration = *a->explicitTicks;
+    value.sorted_key = a->noise.value_or(0);
     return value;
 }
 

@@ -26,6 +26,13 @@ public:
         if(i==entries_.end() || i->second.room!=room)return std::nullopt;
         return (i->second.active?0x20u:0u)|(i->second.owner?0x08u:0u);
     }
+    // A door put into the house or taken out of it during play.
+    void setActive(std::string_view door,std::string_view room,bool active) {
+        const auto i=entries_.find(door);
+        if(i==entries_.end())return;
+        i->second.active=active;
+        if(active)i->second.room=room;
+    }
     bool busy(std::string_view door) const noexcept {
         const auto i=entries_.find(door);
         return i!=entries_.end() && i->second.owner.has_value();

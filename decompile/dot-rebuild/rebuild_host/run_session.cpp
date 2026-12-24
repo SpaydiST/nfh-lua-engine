@@ -1566,8 +1566,11 @@ bool RunSession::combineRoute(std::string_view target,std::string_view item){
     if(commandPending() || !recipe || !actor_ || !actor_->actor() || !room || actor_->room()!=room->name ||
        !walker_ || walker_->jobs.size()!=0)return false;
     auto action=routeStock_->action(target,item.empty()?"use":item,"woody");
+    // 0x4772f0 passes over a use the object has no action for, and 0x44ae60
+    // applies the recipe on its next turn all the same.
+    if(!action)action.emplace();
     const auto reach=authoredReach(target,"woody");
-    if(!action || !reach || !reach->approach || reach->approach->room!=room->name)return false;
+    if(!reach || !reach->approach || reach->approach->room!=room->name)return false;
     action->object=debugDepartureId;
     const auto ready=[this,recipe,room=room->name]{return routeStock_->canInstall(*recipe,room);};
     const auto commit=[this,recipe,room=room->name]{return routeStock_->install(*recipe,room);};

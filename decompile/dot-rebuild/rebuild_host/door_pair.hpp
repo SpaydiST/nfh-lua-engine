@@ -16,13 +16,15 @@ constexpr std::int32_t reversedDoorOffset(std::uint32_t effectiveStart,
 }
 
 inline std::optional<door_timing::ResolvedAction> bindQuietAction(const nfh84::assets::ActionDef& record,
-        door_timing::EntityId id, std::optional<std::int32_t> verifiedAuto=std::nullopt) {
+        door_timing::EntityId id, std::optional<std::int32_t> verifiedAuto=std::nullopt,
+        bool loud=false) {
     const auto ticks=record.explicitTicks?record.explicitTicks:verifiedAuto;
-    if(!ticks || *ticks<0 || record.noise!=0 || record.behavior || record.behaviorActor ||
+    if(!ticks || *ticks<0 || (!loud && record.noise!=0) || record.behavior || record.behaviorActor ||
        record.hasAlwaysAttribute || !record.actorBegin)return std::nullopt;
     door_timing::ResolvedAction out{};
     out.object=id;
     out.duration=*ticks;
+    out.sorted_key=record.noise.value_or(0);
     const auto copyName=[](const auto& str,door_timing::Name& dest){
         if(!str)return true;
         std::u16string result;
@@ -65,7 +67,7 @@ inline std::optional<DoorPair> bindDoorPair(const nfh84::assets::Object& departu
     for(const auto& [record,id]:{std::pair{enter,departureId},std::pair{leave,arrivalId}}) {
         // Restrict to the observed quiet pair; native behavior/always keys
         // for other kinds of doors have not been reconstructed here.
-        auto out=bindQuietAction(*record,id);
+        auto out=bindQuietAction(*record,id,std::nullopt,true); // a mod's door may creak
         if(!out || !out->object_begin || !out->object_after)return std::nullopt;
         result.actions.entries.push_back(std::move(*out));
     }

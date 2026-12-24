@@ -77,6 +77,9 @@ struct Player {
     }
     bool drain(unsigned limit=1500){
         for(;limit && (s.orderPending() || s.actor()->target());--limit)tick();
+        if(!limit && verbose)std::cout<<"  "<<s.sceneFrame()<<" Woody is stuck in "<<s.actor()->room()<<" order="<<s.orderPending()
+            <<" pose="<<(s.actor()->actor()?s.actor()->actor()->animation:"-")<<" x="<<(s.actor()->actor()?s.actor()->actor()->location.position.x:-1)
+            <<" walking="<<s.actor()->target().has_value()<<'\n';
         return limit!=0;
     }
     std::vector<std::string> rooms(const std::string& to) const {
@@ -95,7 +98,12 @@ struct Player {
                 if(!s.inspectRoom(std::string(s.actor()->room())))return false;
                 if(s.routeToAdjacentRoom(next)){if(!drain())return false;}else tick();
             }
-            if(s.actor()->room()!=next)return false;
+            if(s.actor()->room()!=next){
+                if(verbose)std::cout<<"  "<<s.sceneFrame()<<" no way "<<s.actor()->room()<<" -> "<<next<<" jobs="<<s.doorBusy(std::string(s.actor()->room())+"/"+next)
+                    <<" order="<<s.orderPending()<<" pose="<<(s.actor()->actor()?s.actor()->actor()->animation:"-")<<" ended="<<bool(s.terminalReport())
+                    <<" hide="<<int(s.hidePhase())<<'\n';
+                return false;
+            }
         }
         return s.actor()->room()==room && s.inspectRoom(room);
     }

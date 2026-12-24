@@ -131,6 +131,7 @@ private:
     // World changes.
     bool replace(std::string_view from,std::string_view to,int layer);
     bool remove(std::string_view);
+    void syncDoor(std::string_view);
     bool place(std::string_view,std::string_view room,int layer);
     bool active(std::string_view) const;
     bool atObject(std::string_view) const;

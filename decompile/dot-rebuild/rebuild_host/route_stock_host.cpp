@@ -102,6 +102,11 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         // Bath and Piano read this word as 0 in an ordinary run, Peep as 9000.
         if(id=="level_peep")host->variables_["native_mode_gate"]="9000";
         if(id=="level_mail")host->variables_["mode_gate"]="0"; // the same word, asked the other way round
+        // 0x439fe0 lists the stages and has no script for any other name: the
+        // neighbor of such a level stands where he is.
+        if(host->program_.code.empty())host->program_=b84::route::load(id,R"({"version":1,"level":")"+id+
+            R"(","actors":[{"actor":"neighbor","start":"stand","loop":true,"paths":[{"name":"stand","state":0,)"
+            R"("steps":[{"do":"wait","time":24}],"next":{"go":"stand"}}]}]})",neighbor);
         if(host->program_.code.empty()){why="no neighbor_path.json route for the neighbor";return {};}
         return host;
     } catch(const std::exception& e) {why=e.what();return {};}
@@ -401,11 +406,18 @@ bool RouteStockHost::replace(std::string_view from,std::string_view to,int layer
     const auto point=fresh->point && fresh->room==old->room?std::optional<b84::routing::Point>{}:old->point;
     if(!records_.replace(old->id,old->incarnation,fresh->id,fresh->incarnation,point,layer,u"ms"))return false;
     if(visuals_)visuals_({wide(to),u"ms",0});
+    syncDoor(from);
+    syncDoor(to);
     return true;
+}
+void RouteStockHost::syncDoor(std::string_view name){
+    if(const auto* r=records_.find(name);r && r->room)doors_.setActive(name,*r->room,r->active);
 }
 bool RouteStockHost::remove(std::string_view name){
     const auto* r=records_.find(name);
-    return r && records_.remove(r->id,r->incarnation);
+    if(!r || !records_.remove(r->id,r->incarnation))return false;
+    syncDoor(name);
+    return true;
 }
 bool RouteStockHost::place(std::string_view name,std::string_view room,int layer){
     const auto* r=records_.find(name);
@@ -413,6 +425,7 @@ bool RouteStockHost::place(std::string_view name,std::string_view room,int layer
     const auto point=r->point?std::optional<b84::routing::Point>{}:std::optional{b84::routing::Point{0,0}};
     if(!records_.place(r->id,r->incarnation,room,layer,point))return false;
     if(visuals_)visuals_({wide(name),u"ms",0});
+    syncDoor(name);
     return true;
 }
 int RouteStockHost::motionClass() const {
@@ -1117,6 +1130,8 @@ bool RouteStockHost::install(const Recipe& r,std::string_view room,std::optional
         }
     }
     setPose(r.product,wide(r.pose));
+    syncDoor(r.target);
+    syncDoor(r.product);
     spend();
     return true;
 }
