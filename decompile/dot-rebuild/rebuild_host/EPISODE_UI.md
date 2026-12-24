@@ -176,3 +176,34 @@ A root error now names the archive member, the expected XML tag, and the
 actual tag or root count. These XML members come from `gamedata.bnd`,
 not the graphics archive. This diagnostic does not automatically accept an
 unknown document shape or promise gameplay for every modified catalog.
+
+### Fan mods: what the readers accept
+
+Checked on three released mods (their data is not in this repository). The rules
+below are the original's own, with the function that shows each one.
+
+Level files (`game.exe`):
+
+- text between tags is ignored, and a comment ends only at `-->`;
+- a repeated object, item or action overwrites the earlier one (0x4435c0,
+  0x4436e0, 0x447520, 0x447630, 0x447a00, 0x43f190), also hotspots (0x4475b0);
+- a missing action is skipped (0x439fe0 gives no script for an unknown neighbour).
+
+Dialogs (`GFXEngine.dll`):
+
+- 0x10005b20 hangs every element on the dialog, wherever its tag stands;
+- a missing element or image is left out; a button without a state image keeps
+  its picture (0x3200), and an authored `size` is its hit area (0x33b0);
+- `<animation>` is a flip-book of 83 ms a picture that starts over (0x16c0);
+- levels find their menu button by set and level number, not by name
+  (0x1001d970), and a level beyond the slots has none.
+
+Our own choices, not taken from the original:
+
+- pictures of one dialog are limited to 96 MB;
+- the mod's fonts are loaded under a marked family name (`font::makePrivate`),
+  so an installed font of the same name without Cyrillic cannot replace them;
+- tutorials have no host yet. The menu answers "This episode cannot be played yet."
+
+`test_menu_pages.cpp` draws every menu page of a data folder and starts every
+level of it as the game does.
