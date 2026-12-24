@@ -18,7 +18,7 @@ import java.util.Locale;
 /** Draws one line of text as coverage bytes with the game's own fonts. Called on the engine thread only. */
 final class TextPainter {
     private static final class Face {
-        String family;
+        String family, full;
         boolean bold, italic;
         float ascent, descent; // Windows cell metrics, per em
         Typeface type;
@@ -78,12 +78,15 @@ final class TextPainter {
                 in.readUnsignedShort();
                 int language = in.readUnsignedShort(), id = in.readUnsignedShort();
                 int length = in.readUnsignedShort(), offset = in.readUnsignedShort();
-                if (id != 1 || length > 256) continue;
+                if ((id != 1 && id != 4) || length > 256) continue;
                 byte[] raw = new byte[length];
                 in.seek(name + strings + offset);
                 in.readFully(raw);
                 Charset charset = platform == 1 ? StandardCharsets.ISO_8859_1 : StandardCharsets.UTF_16BE;
-                if (face.family == null || (platform == 3 && language == 0x409)) face.family = new String(raw, charset).trim();
+                boolean english = platform == 3 && language == 0x409;
+                String text = new String(raw, charset).trim();
+                if (id == 1 && (face.family == null || english)) face.family = text;
+                if (id == 4 && (face.full == null || english)) face.full = text;
             }
             if (face.family == null) return null;
             face.type = Typeface.createFromFile(file);
@@ -99,6 +102,8 @@ final class TextPainter {
             int s = (f.bold == bold ? 2 : 0) + (f.italic == italic ? 1 : 0);
             if (s > score) { best = f; score = s; }
         }
+        // Like Windows, a mod may also ask for the full name: "AngryBirds Regular".
+        if (best == null) for (Face f : faces) if (family.equalsIgnoreCase(f.full)) return f;
         return best;
     }
 
