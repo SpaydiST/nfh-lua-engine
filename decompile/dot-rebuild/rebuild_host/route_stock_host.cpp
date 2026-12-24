@@ -879,6 +879,13 @@ bool RouteStockHost::perform(const Instruction& s,Queue& q){
             const auto mode=integer(s.get("value")).value_or(0);
             if(!actor_.setNativeMotionMode(static_cast<std::uint32_t>(mode)))note("no walking speeds for mode "+std::to_string(mode));
         }
+    } else if(const auto* def=s.op=="place" || s.op=="object_state"?objects_.object(value(s.get("object"))):nullptr;
+              def && def->kind==nfh84::assets::DefKind::actor){
+        // 0x46d6a0 puts the football down at once: it has a queue of its own
+        // and flies in while the neighbor still plays.
+        const auto object=value(s.get("object"));
+        if(s.op=="place")(void)place(object,value(s.get("room")),s.flag("activate",true)?1:0);
+        else setPose(object,wide(value(s.get("value"))));
     } else if(s.op=="move" && s.get("object").empty())note("step 'move' to a point is not supported by the rebuild yet");
     else collect(make(s,actorId()));
     next();

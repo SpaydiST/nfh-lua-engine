@@ -430,18 +430,18 @@ void liveWrongFloor(const std::filesystem::path& data,const std::filesystem::pat
     assert(labels.size()==2 && !labels[0].hudBubble && labels[1].hudBubble);
     assert(labels[0].text=="This soap will only make tiled floors slippery.");
     assert(labels[1].text=="This soap is a slippery bugger.");
-    // A second release is retained until the protected Use ends, then
-    // the local WalkToRoom sequence runs without moving to a floor hotspot.
-    assert(click(living,item,WorldButton::left)==Result::action);
-    ticks(120);
-    assert(s.sceneFrame()==start+120 && s.activeWrongThought()=="wrong_soap" && s.playerSneaking());
-    ticks(1);
-    assert(s.activeWrongThought().empty() && !s.playerSneaking() && s.lookCommandPending() &&
-           s.actor()->actor()->animation=="ms2" && s.heldItem(item)==1);
+    // The words never hold Woody: a second release starts over at once, the
+    // local WalkToRoom sequence still without moving to a floor hotspot.
+    ticks(5);
+    assert(s.sceneFrame()==start+5 && click(living,item,WorldButton::left)==Result::action);
+    assert(s.activeWrongThought().empty() && s.lookCommandPending() && s.heldItem(item)==1);
+    ticks(10);
+    assert(s.activeWrongThought()=="wrong_soap" && !s.actor()->target() && s.actor()->actor()->location.position==at);
+    // And a plain click walks away from them.
+    assert(click(living,{},WorldButton::left)==Result::walk);
+    assert(s.activeWrongThought().empty() && !s.lookCommandPending() && s.heldItem(item)==1);
     ticks(3);
-    assert(s.activeWrongThought().empty() && !s.actor()->target());
-    ticks(1);
-    assert(s.activeWrongThought()=="wrong_soap" && s.actor()->actor()->location.position==at);
+    assert(s.actor()->actor()->location.position!=at);
     assert(s.openStage("level_mail")==OpenStage::opened);
     assert(s.activeWrongThought().empty() && !s.lookCommandPending() && s.heldItem(item)==0);
     std::cout<<"B84_WRONG_FLOOR_OK Mail live soap, room walk, Use+HUD thoughts, wait, queued retry, restart\n";

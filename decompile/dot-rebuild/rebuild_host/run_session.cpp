@@ -814,15 +814,17 @@ void RunSession::finishVerifiedIntro() {
     } catch (const std::exception&) { actor_.reset(); }
 }
 bool RunSession::dismissibleLook() const noexcept {
-    // Responsiveness override for pure descriptions: the original holds
-    // priority-1 input during this Use. Only admit our own approach, use
+    // Responsiveness override for descriptions and refused items: the original
+    // holds priority-1 input during this Use. Only admit our own approach, use
     // and its optional timing child, never a similarly shaped other Use.
-    if(!look_ || !look_->childQueued || look_->kind!=LookState::Kind::description || !walker_)return false;
+    if(!look_ || !look_->childQueued || !walker_)return false;
     const auto& jobs=walker_->jobs;
+    // A refusal on the floor of the next room starts without an approach.
     const auto approach=look_->approach.lock(), thought=look_->thought.lock(), head=jobs.head();
-    if(jobs.paused() || !jobs.contains(approach) || !jobs.contains(thought))return false;
-    return (jobs.size()==2 && head==thought) ||
-           (jobs.size()==3 && dynamic_cast<const jt::TimedWaitJob*>(head.get())!=nullptr);
+    if(jobs.paused() || (approach && !jobs.contains(approach)) || !jobs.contains(thought))return false;
+    const auto own=std::size_t{1}+(approach?1u:0u);
+    return (jobs.size()==own && head==thought) ||
+           (jobs.size()==own+1 && dynamic_cast<const jt::TimedWaitJob*>(head.get())!=nullptr);
 }
 bool RunSession::replacePointerWalk(const std::function<bool()>& submit) {
     const bool narration=dismissibleLook();
@@ -1014,7 +1016,7 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
         [this,phase](bool finishing){
             auto& live=*look_;
             const auto& pose=finishing?live.definition.actor_after:live.definition.actor_begin;
-            if(!finishing && live.kind==LookState::Kind::description && actor_ && actor_->actor())
+            if(!finishing && actor_ && actor_->actor())
                 live.beforeThought=actor_->actor()->animation;
             const bool applied=actor_ && pose && actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
             if(finishing || applied){
@@ -1136,7 +1138,7 @@ bool RunSession::queueFloorRefusal(std::string_view item,FloorPace pace,bool arr
     // 4405ad..440606: WalkToRoom, then Use. Arrival from the door
     // chain already completes the room leg, never walk to the floor pixel.
     if(arrived)pushThoughtUse(walker_->jobs);
-    else walker_->jobs.push(std::make_shared<DoorContinuation>(
+    else {auto approach=std::make_shared<DoorContinuation>(
         [this,held=std::string(item),phase=0](jt::ActorJobQueue& q,jt::TimingHost&) mutable {
             if(look_->childQueued)return jt::Step::complete;
             // Sequence queues its first child non-immediately (4765d4).
@@ -1147,7 +1149,10 @@ bool RunSession::queueFloorRefusal(std::string_view item,FloorPace pace,bool arr
                refusal(look_->contact.room,held)!=std::string_view{look_->wrongKey})return jt::Step::complete;
             pushThoughtUse(q);
             return jt::Step::running;
-        }));
+        });
+        look_->approach=approach;
+        walker_->jobs.push(std::move(approach));
+    }
     return true;
 }
 bool RunSession::useNamedDoor(std::string_view departure){return scheduleDoor(departure,false);}

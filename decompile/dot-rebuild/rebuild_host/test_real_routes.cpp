@@ -961,6 +961,34 @@ void petbark(const fs::path& data,const std::string& id){
                  <<" barks "<<heard<<" activations "<<s.activations().size()<<" frame "<<s.sceneFrame()<<'\n';
     }
 }
+// The children kick their ball through the kitchen window while the neighbor
+// plays: it must be drawn and heard, not only exist.
+bool football(const fs::path& data,bool verbose){
+    namespace draw=nfh::b84::scene_render;
+    RunSession s(data,false);
+    if(s.openStage("level_piano")!=OpenStage::opened || !s.routeStage())return false;
+    auto media=HostMedia::bind(s,data);
+    if(!media || !media->hasGraphicsArchive())return false;
+    std::vector<std::uint8_t> bgra(800*600*4);
+    std::set<std::string> members;
+    std::string last;
+    unsigned drawn=0;
+    for(unsigned n=0;n<9000 && s.routeStage()->observation().loops==0;++n){
+        s.advanceScene();
+        const auto synced=media->synchronize(draw::Alpha::straight);
+        if(!synced || !*synced)return false;
+        const auto pass=media->draw({true,{0,0},{800,600},{bgra.data(),bgra.size(),0,800*4},{0,0,800,600}});
+        if(!pass || !*pass)return false;
+        const auto* ball=s.routeStage()->record("kit/football");
+        const std::string pose=ball->animation?std::string(ball->animation->begin(),ball->animation->end()):"-";
+        const auto frame=std::find_if(pass->frames.begin(),pass->frames.end(),[](const auto& f){return f.instance=="kit/football";});
+        const auto now=std::to_string(ball->active)+' '+pose+' '+(frame==pass->frames.end()?"no-frame":std::to_string(int(frame->binding))+' '+frame->member+(frame->queued?" queued":""));
+        if(verbose && now!=last)std::cout<<"  ball "<<s.sceneFrame()<<' '<<(last=now)<<'\n';
+        if(frame!=pass->frames.end() && frame->queued){++drawn;members.insert(frame->member);}
+    }
+    std::cout<<"FOOTBALL frames "<<members.size()<<" passes "<<drawn<<'\n';
+    return members.size()>=17;
+}
 int main(int argc,char** argv){
     assert(argc>=2);
     bool good=true;
@@ -975,6 +1003,8 @@ int main(int argc,char** argv){
         if(part.empty() || part=="patrol")good=patrol(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="pranks")good=pranks(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="finish" || part=="search")good=finish(argv[1],id,part=="search",argc>4?std::stoul(argv[4]):50,argc>5?std::stoul(argv[5]):7)&&good;
+        if((part.empty() || part=="finish" || part=="football") && id=="level_piano")
+            good=football(argv[1],!only.empty())&&good;
         if((part.empty() || part=="finish") && (id=="level_piano" || id=="level_hunter"))
             good=direct(argv[1],id)&&good;
         if((part.empty() || part=="finish") && id=="level_hunter")

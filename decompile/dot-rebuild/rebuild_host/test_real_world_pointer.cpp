@@ -316,7 +316,7 @@ int main(int argc,char** argv){
             assert(!t.arkCommandPending() && t.heldItem("mousetrap")==1);
         }
         // Three releases before the next actor update, then three more
-        // inside the protected gesture: the newest accepted one runs, and
+        // inside the gesture: the newest accepted one runs at once, and
         // neither a wall nor an unowned item is a message at all.
         assert(click(chest,"mousetrap")==Result::action && click(mailbox)==Result::action &&
                click(floor,"mousetrap",WorldButton::right)==Result::action);
@@ -325,7 +325,7 @@ int main(int argc,char** argv){
         assert(click(floor)==Result::walk && click(chest,"mousetrap")==Result::action &&
                click(mailbox,"mousetrap")==Result::action);
         assert(click({99999,0},"mousetrap")==Result::no_action && click(floor,"egg")==Result::no_action);
-        assert(pose()=="decline" && !t.actor()->target() && !t.combineCommandPending());
+        assert(!t.lookCommandPending());
         for(unsigned n=0;n<40 && !t.combineCommandPending();++n)tick(t,1);
         assert(t.combineCommandPending() && !t.lookCommandPending() && t.heldItem("mousetrap")==1);
         // The placement Use is protected too: the click waits, then runs.
