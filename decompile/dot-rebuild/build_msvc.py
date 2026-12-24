@@ -176,7 +176,7 @@ def main():
         if name in {"engine_audio", "engine_music"}: runs = [[*params, str(data / n)] for n in ("sfxdata.bnd", "sfxdatahigh.bnd")]
         else: runs = [params]
         if name == "routes":  # eleven levels, each on its own
-            runs = [[*params, f"level_{n}"] for n in ("pie", "bath", "piano", "art", "suntan", "pig", "barbecue", "laundry", "fitness", "DIY", "hunter")]
+            runs = [[*params, f"level_{n}"] for n in ("pie", "bath", "piano", "art", "suntan", "pig", "barbecue", "laundry", "fitness", "DIY", "hunter")] + [[*params, f"tutorial_{n}"] for n in (1, 2, 3)]
         begin = time.time()
         def run(command):
             try:

@@ -23,6 +23,7 @@ inline Snapshot snapshot(State& state,const RunSession& session,const std::strin
     const auto wrong=session.activeWrongThought();
     out.wrongThought=!wrong.empty();
     out.lookTarget=out.wrongThought?wrong:session.activeLookDescription();
+    if(const auto* route=session.routeStage())out.lesson=route->lesson().text;
     state.reconcile(out.items);
     if(const auto* report=session.terminalReport(); report && session.resultReady()) {
         using Mode=nfh84::rules::Mode;

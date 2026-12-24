@@ -45,7 +45,7 @@ int main(int argc,char** argv){
         std::string issue;
         const auto media=HostMedia::bind(run,data,{},{},&issue);
         const auto say=[&](const std::string& what){++bad;std::cout<<"  picture "<<level.name<<": "<<what<<'\n';};
-        if(!media){if(level.name.rfind("tutorial",0)!=0)say("no media, "+issue);}
+        if(!media)say("no media, "+issue);
         else{
             nfh::b84::scene_render::SceneCamera camera;
             const auto* room=run.data().observedRoom();

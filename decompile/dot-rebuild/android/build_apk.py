@@ -33,7 +33,7 @@ TOOLS = SDK / "build-tools/36.0.0"
 ANDROID_JAR = SDK / "platforms/android-37.0/android.jar"
 JDK = Path("C:/Program Files/Eclipse Adoptium/jdk-21.0.6.7-hotspot/bin")
 NDK = Path.home() / Path("android/ndk-r30/toolchains/llvm/prebuilt/windows-x86_64/bin")
-VERSION_CODE, VERSION_NAME = 2, "0.0.5(beta)"
+VERSION_CODE, VERSION_NAME = 3, "0.0.5(beta)"
 TARGETS = {"arm64-v8a": "aarch64-linux-android26", "x86_64": "x86_64-linux-android26"}
 CFLAGS = ["-O2", "-fPIC", "-fsigned-char", "-ffp-contract=off", "-ffunction-sections", "-fdata-sections",
           "-fvisibility=hidden", "-Imsvc_shim", "-Wall"]

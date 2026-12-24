@@ -8,7 +8,7 @@ namespace {
 
 std::optional<ht::ResolvedAction> action(const asset::ActionDef& a, const asset::Object& object,
     const asset::AnimationIndex& generic, const asset::AnimationIndex& episode) {
-    if (!object.gfxKey || a.noise != 0 || a.behavior || a.behaviorActor || a.hasAlwaysAttribute ||
+    if (!object.gfxKey || a.noise != 0 || a.behavior.has_value() != a.behaviorActor.has_value() ||
         a.actorBegin != "inv" || !a.objectBegin || !a.objectAfter) return std::nullopt;
     const auto ticks = rebuild::startup::resolve_live_action_duration(a, "woody", *object.gfxKey, generic, episode);
     if (!ticks) return std::nullopt;
@@ -25,6 +25,7 @@ std::optional<ht::ResolvedAction> action(const asset::ActionDef& a, const asset:
         return true;
     };
     if (!string(a.actorBegin,out.actor_begin) || !string(a.actorAfter,out.actor_after) ||
+        !string(a.behavior,out.behavior) || !string(a.behaviorActor,out.behavior_recipient) ||
         !string(a.objectBegin,out.object_begin) || !string(a.objectAfter,out.object_after)) return std::nullopt;
     return out;
 }

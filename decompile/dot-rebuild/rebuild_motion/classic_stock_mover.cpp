@@ -314,7 +314,9 @@ std::optional<ClassicStockMover> ClassicStockMover::bindGeneral(
                             MoveMode::normal,initial.animation,false};
             }
         }
-        if (!actorFound) return refuse("neighbor is not placed in level.xml");
+        // A lesson may have no neighbor (the first one, and more in mods): he is in no room and never moves.
+        if (!actorFound && stage.substr(0,9) != "tutorial_") return refuse("neighbor is not placed in level.xml");
+        if (!actorFound) s->actor = {{std::string(neighbor),{},{}},MoveMode::normal,"ms2",false};
         for (const auto& room : layout.rooms) for (const auto& link : room.edges) {
             const auto from = s->graph.findRoom(room.name), to = s->graph.findRoom(link.target);
             const auto edge = room.name+" -> "+link.target;

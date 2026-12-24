@@ -10,6 +10,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+# Quotas a lesson can be won with; Build 84 ends it by its own director.
+TUTORIALS = (("tutorial_1", 1, 100), ("tutorial_2", 2, 97), ("tutorial_3", 1, 100))
 SETS = (
     ("set01", "set02", (("peep", 4, 50, 3600), ("sofa", 6, 55, 3600), ("mail", 6, 60, 3600),
                         ("pie", 7, 65, 4320), ("piano", 8, 70, 4320), ("bath", 9, 75, 4320))),
@@ -21,7 +23,10 @@ SETS = (
 def catalog(old):
     """Rows the source already has keep their own numbers."""
     rows = {m[1]: m[0] for m in re.finditer(r'<level name="([^"]+)"[^>]*/>', old)}
-    out = ['<?xml version="1.0"?>', "<leveldata>", '\t<set name="tutorial" state="playable">', "\t</set>"]
+    out = ['<?xml version="1.0"?>', "<leveldata>", '\t<set name="tutorial" state="playable">']
+    for name, reachable, quota in TUTORIALS:
+        out.append("\t\t" + rows.get(name, f'<level name="{name}" state="playable" reachable="{reachable}" minquota="{quota}" time="0"/>'))
+    out.append("\t</set>")
     for name, following, levels in SETS:
         out.append(f'\t<set name="{name}"' + (f' nextset="{following}"' if following else "") + ' state="playable">')
         for level, reachable, quota, time in levels:

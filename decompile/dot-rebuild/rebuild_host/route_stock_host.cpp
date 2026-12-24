@@ -15,6 +15,32 @@ constexpr std::string_view neighbor="neighbor";
 // Phases of one instruction, numbered as in NeighborPathProgram.h.
 enum : int { idle=0, waiting=11, arriving=24, entering=25, flushed=30 };
 
+// Level_Tutorial2 and 3 script the neighbor in code (0x45acd0, 0x459b10); the
+// same walks as a route. No modloader.bnd has one, and a mod may replace it.
+std::string_view lessonRoute(std::string_view id){
+    if(id=="tutorial_2")return R"({"version":1,"level":"tutorial_2","actors":[{"actor":"neighbor","start":"stand","loop":true,"paths":[
+{"name":"stand","state":1,"steps":[{"do":"wait","time":12}],"next":{"go":"stand"}},
+{"name":"started","state":2,"steps":[{"do":"activity","name":"sign1"},{"do":"approach","object":"lir/sign1"},{"do":"wait","time":96}],
+ "next":{"go":"second_sign","checkpoint":4,"resume":4}},
+{"name":"second_sign","state":4,"steps":[{"do":"activity","name":"sign2"},{"do":"approach","object":"kit/sign2"}],
+ "next":{"go":"started","checkpoint":2,"resume":2}}]}]})";
+    if(id=="tutorial_3")return R"({"version":1,"level":"tutorial_3","actors":[{"actor":"neighbor","start":"stand","loop":true,"paths":[
+{"name":"stand","state":1,"steps":[{"do":"wait","time":12}],"next":{"go":"stand"}},
+{"name":"run_to_noise_source","state":2,"steps":[{"do":"activity","name":"noise"},{"do":"event","type":"motion","object":"","value":"true"},
+ {"do":"speed","value":2},{"do":"walk","room":"$stored_room"}],"next":{"go":"inspect","checkpoint":2,"resume":2}},
+{"name":"inspect","state":3,"steps":[{"do":"speed","value":"walk"},{"do":"select_pet","variable":"noise_pet","room":"$stored_room"},
+ {"if":{"variable":"noise_pet","equals":"","compare":"ne"},"then":[
+  {"do":"event","type":"notification","name":"wakeup","source":"$noise_pet","target":"self"},{"do":"activity","name":"dog_shout"},
+  {"do":"sequence","option":true,"steps":[{"do":"use","object":"self","actions":["search"]},{"do":"approach","object":"$noise_pet","enter":true},
+   {"do":"use","object":"self","actions":["shout0_light"]}]}],
+  "else":[{"do":"activity","name":""},{"do":"sequence","option":true,"steps":[{"do":"use","object":"self","actions":["search","shout2"]}]}]}],
+ "next":{"go":"back","checkpoint":5,"resume":5}},
+{"name":"back","state":5,"steps":[{"do":"event","type":"camera"},{"do":"activity","name":"sign1"},{"do":"approach","object":"lir/sign1"},
+ {"do":"event","type":"notification","name":"target","source":"HAL","target":"self"}],"next":{"go":"stand","checkpoint":1,"resume":1}},
+{"name":"started","state":7,"steps":[{"do":"activity","name":"sign2"},{"do":"approach","object":"kit/sign2"}],
+ "next":{"go":"stand","checkpoint":1,"resume":1}}]}]})";
+    return {};
+}
 std::string text(const bnd::Bytes& bytes){return {bytes.begin(),bytes.end()};}
 jt::Name wide(std::string_view s){return std::u16string(s.begin(),s.end());}
 std::string narrow(const jt::Name& s){return s?std::string(s->begin(),s->end()):std::string{};}
@@ -52,7 +78,7 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         const auto& layout=session.active()->layout;
         auto records=ClassicSceneRegistry::build(layout,generic,local);
         if(!records){why="objects.xml and level.xml do not agree";return {};}
-        if(!records->find(neighbor) || !records->find(neighbor)->active){why="the neighbor is not placed";return {};}
+        if(!records->find(neighbor) || (!records->find(neighbor)->active && id.rfind("tutorial_",0)!=0)){why="the neighbor is not placed";return {};}
         records->allowAuthoredMoves();
         const auto tricks=nfh84::config::parseTricks(text(arc.read(prefix+"tricks.xml")));
         auto host=std::unique_ptr<RouteStockHost>(new RouteStockHost(std::move(*mover),std::move(*records),doors,world,
@@ -96,6 +122,8 @@ std::unique_ptr<RouteStockHost> RouteStockHost::bind(const HostSession& session,
         if(json)host->program_=b84::route::load(id,*json,neighbor);
         if(host->program_.code.empty())if(auto shipped=b84::route::authored(id);!shipped.empty())
             host->program_=b84::route::load(id,shipped,neighbor);
+        if(const auto lesson=lessonRoute(id);host->program_.code.empty() && !lesson.empty())
+            host->program_=b84::route::load(id,std::string(lesson),neighbor);
         // Gate words of the original scripts, as they read in an ordinary run.
         // Any other value sends the route to its finish_level path.
         host->variables_={{"mode_gate","9000"},{"world_mode","-1"}};
@@ -283,6 +311,126 @@ private:
     bool heater_=false,water_=false,company_=false;
 };
 
+// `HAL`, the director of the three lessons: Level_Tutorial1..3_HAL (0x45b600,
+// 0x45a550, 0x459520). He opens the doors one by one and says what to do next.
+class RouteStockHost::Director final:public jt::ActorJob {
+public:
+    explicit Director(RouteStockHost& host):ActorJob({0,1}),host_(host),lesson_(host.levelId_.back()-'0'){}
+    void receive(const std::string& message){
+        if(lesson_==1){
+            if(message=="target" && state_==hold)state_=next_;
+            return;
+        }
+        // Each step has its own sign; `asked_` is the step that waits for it.
+        const auto is=[&](const char* what,int step){return message==what && state_==hold && asked_==step;};
+        if(lesson_==2?is("take",4) || is("marker",5) || is("anc",6) || is("anc",10) || is("marbles",9):
+                      is("take",5) || is("marbles",6) || is("anc",7) || is("hide",8))state_=next_;
+        if(lesson_==3 && message=="target" && state_==3)state_=4;
+    }
+    jt::Step run(Queue&,Host& h) override {
+        if(wait_>0){--wait_;return jt::Step::running;}
+        if(lesson_==1)first();
+        else if(lesson_==2)second(h);
+        else third(h);
+        return jt::Step::running;
+    }
+private:
+    static constexpr int hold=-1;
+    using Look=Lesson::Look;
+    void ask(int next){asked_=state_;next_=next;state_=hold;}
+    void say(const char* name){host_.lesson_.text=name;}
+    void look(Look::Who who,bool keep=true){host_.lesson_.looks.push_back({who,keep});}
+    void show(const char* object){
+        const auto room=std::string_view(object).substr(0,3);
+        (void)host_.place(object,room,layer(object));
+    }
+    int layer(std::string_view object) const {
+        const auto* r=host_.records_.find(object);
+        return r && r->layer && *r->layer?*r->layer:1;
+    }
+    // Both sides of a door: the painted dummies make way for the real ones.
+    void door(const std::string& a,const std::string& b,bool open=true){
+        for(const auto& side:{a,b}){
+            (void)host_.remove(open?side+"_dummy":side);
+            (void)host_.place(open?side:side+"_dummy",side.substr(0,3),layer(side));
+        }
+    }
+    void mark(const char* object){
+        auto& at=host_.lesson_.mark;
+        at.reset();
+        const auto* r=object?host_.records_.find(object):nullptr;
+        const auto* def=object?host_.objects_.object(object):nullptr;
+        if(!r || !r->room || !r->point || !def)return;
+        for(const auto& room:host_.layout_.rooms)if(room.name==*r->room)
+            for(const auto& [name,spot]:def->hotspots)if(name=="marker" && spot)
+                at=b84::routing::Point{room.offset.x+r->point->x+spot->x,room.offset.y+r->point->y+spot->y};
+    }
+    void first(){
+        switch(state_){
+        case 0:wait_=12;state_=2;break;
+        case 2:show("kit/sign");say("tut_target1");ask(3);break;
+        case 3:host_.remove("kit/sign");door("lir/kit","kit/lir");say("tut_door");ask(4);break;
+        case 4:show("lir/sign");say("tut_target2");ask(5);break;
+        case 5:host_.remove("lir/sign");door("lir/anc","anc/lir");show("anc/sign");say("tut_target3");ask(6);break;
+        case 6:ask(7);break;
+        case 7:host_.remove("anc/sign");door("fro/anc","anc/fro");say("tut_exit");ask(8);break;
+        case 8:
+            say("");
+            if(!host_.scorer().recordReaction({"trick",false}))host_.note("tricks.xml has no trick");
+            host_.played_.insert("trick");
+            host_.scorer().markResultDirty();
+            state_=9;
+        }
+    }
+    void second(Host& h){
+        switch(state_){
+        case 0:wait_=12;state_=2;break;
+        case 2:mark("anc/flower");say("tut_lookat_plant");state_=3;break;
+        case 3:{
+            const auto at=host_.reach("anc/flower","woody");
+            const auto woody=host_.woody_?host_.woody_():Woody{};
+            if(at && at->approach && woody.room==at->approach->room && woody.point==at->approach->contact)state_=4;
+            break;
+        }
+        case 4:host_.remove("anc/ark_dummy");show("anc/ark");mark("anc/ark");say("tut_take_objects");ask(5);break;
+        case 5:door("lir/anc","anc/lir");mark("lir/mum");say("tut_use_marker");ask(6);break;
+        case 6:mark(nullptr);say("tut_hallway1");ask(7);break;
+        case 7:
+            look(Look::neighbor);
+            door("lir/kit","kit/lir");
+            h.send_behavior(u"start",u"neighbor",u"aux");
+            say("tut_watch2");
+            state_=8;
+            break;
+        case 8:if(host_.active("lir/mum"))state_=9;break;
+        case 9:look(Look::none);door("anc/kit","kit/anc");ask(10);break;
+        case 10:say("tut_hallway2");ask(11);break;
+        case 11:look(Look::neighbor);say("tut_watch3");state_=12;
+        }
+    }
+    void third(Host& h){
+        switch(state_){
+        case 0:wait_=12;state_=2;break;
+        case 2:say("introduction");h.send_behavior(u"whistle",u"dog",u"neighbor");state_=3;break;
+        case 4:look(Look::woody,false);state_=5;break;
+        case 5:host_.remove("anc/ark_dummy");show("anc/ark");say("tut_take_marbles");ask(6);break;
+        case 6:door("anc/kit","kit/anc");say("tut_put_marbles");ask(7);break;
+        case 7:say("tut_hiding");ask(8);break;
+        case 8:say("tut_hiding2");ask(9);break;
+        case 9:if(host_.actor_.snapshot().room=="lir")state_=10;break;
+        case 10:
+            look(Look::neighbor);
+            door("lir/anc","anc/lir");
+            door("lir/kit","kit/lir",false);
+            h.send_behavior(u"start",u"neighbor",u"aux");
+            say("tut_watch");
+            state_=12;
+        }
+    }
+    RouteStockHost& host_;
+    int lesson_,state_=0,next_=0,asked_=0,wait_=0;
+};
+
 std::vector<b84::rebuild::tick::WorldTick::ActorRef> RouteStockHost::schedule(){
     std::vector<b84::rebuild::tick::WorldTick::ActorRef> out;
     if(!script_.expired())return out;
@@ -293,7 +441,8 @@ std::vector<b84::rebuild::tick::WorldTick::ActorRef> RouteStockHost::schedule(){
     };
     auto script=std::make_shared<Script>(*this);
     script_=script;
-    add(actorId(),std::move(script));
+    if(hasNeighbor())add(actorId(),std::move(script));
+    else unused_=std::move(script);
     for(const auto& [name,def]:objects_.objects){
         if(def.kind!=nfh84::assets::DefKind::actor || name=="woody" || name==neighbor)continue;
         const auto* self=records_.find(name);
@@ -306,6 +455,10 @@ std::vector<b84::rebuild::tick::WorldTick::ActorRef> RouteStockHost::schedule(){
             auto aux=std::make_shared<Aux>(*this);
             aux_=aux;
             add(self->id,std::move(aux));
+        } else if(name=="HAL" && self->room && levelId_.rfind("tutorial_",0)==0){
+            auto director=std::make_shared<Director>(*this);
+            director_=director;
+            add(self->id,std::move(director));
         } else add(self->id,{}); // only runs jobs a route sequence gives it
     }
     return out;
@@ -374,12 +527,20 @@ std::optional<b84::rebuild::GateObject> RouteStockHost::scriptObject(const Name&
     }
     return result;
 }
+// The place `actor` uses an object from, as the triggers near it measure it.
+std::int32_t RouteStockHost::hotspotX(const b84::rebuild::GateObject& of,const Name& actor) const {
+    const auto* r=records_.get(of.id);
+    const auto at=r?reach(r->name,narrow(actor)):std::nullopt;
+    return at && at->approach?at->approach->contact.x:r && r->point?r->point->x:of.x;
+}
 bool RouteStockHost::routeBehavior(Id recipient,const Name& message,const Name& about,std::uint32_t flags){
     if(recipient==actorId())return neighborEvent(narrow(message),narrow(about),flags);
     if(const auto i=pets_.find(recipient);i!=pets_.end())
         if(const auto pet=std::static_pointer_cast<Pet>(i->second.lock()))pet->receive(narrow(message));
     if(const auto* aux=records_.find("aux");aux && aux->id==recipient)
         if(const auto job=std::static_pointer_cast<Aux>(aux_.lock()))job->receive(narrow(message));
+    if(const auto* hal=records_.find("HAL");hal && hal->id==recipient)
+        if(const auto job=std::static_pointer_cast<Director>(director_.lock()))job->receive(narrow(message));
     return true;
 }
 
@@ -849,6 +1010,9 @@ bool RouteStockHost::perform(const Instruction& s,Queue& q){
     else if(s.op=="event" && s.get("type")!="prank-start" && s.get("type")!="sick"){
         const auto& type=s.get("type");
         if(type=="finish")scorer().markResultDirty();
+        if(type=="camera" && lesson_.looks.size()==1){ // 0x459b10 follows only the first alarm
+            lesson_.looks.push_back({});
+        }
         if(type=="notification")world_.scripts().send_behavior(wide(value(s.get("name"))),wide(value(s.get("source"))),
                                                               wide(value(s.get("target"))));
     } else if(s.op=="react" || s.op=="sequence"){
@@ -975,7 +1139,11 @@ bool RouteStockHost::neighborEvent(const std::string& message,const std::string&
     const auto sleeping=pathState("sleep_in_bed");
     if(message=="alarm"){
         if(sleeping && (state==*sleeping || state==*sleeping+1))return true;
-        return errand("run_to_noise_source",0);
+        const auto before=variables_["state"];
+        const bool done=errand("run_to_noise_source",0);
+        if(levelId_=="tutorial_3" && lesson_.looks.empty() && variables_["state"]!=before)
+            lesson_.looks.push_back({Lesson::Look::neighbor,true});
+        return done;
     }
     if(message=="dirtycarpet"){
         if(const auto noise=pathState("run_to_noise_source");noise && state>=*noise && state<=*noise+2)return true;
@@ -989,6 +1157,12 @@ bool RouteStockHost::neighborEvent(const std::string& message,const std::string&
         jump(10,10,"10");
         return true;
     }
+    if(message=="start" && levelId_.rfind("tutorial_",0)==0){
+        const auto go=pathState("started");
+        if(!go || !interrupt())return !go;
+        jump(*go,*go,std::to_string(*go));
+        return true;
+    }
     static const std::set<std::string_view> traps{"mum_smeared","dirty_microwave","soap_on_floor","stuffed_toilet",
         "banana_on_floor","electrotrap","marbles","ironing","skate"};
     if(!traps.count(message)){note("behavior '"+message+"' is not supported by the rebuild yet");return true;}
@@ -998,6 +1172,7 @@ bool RouteStockHost::neighborEvent(const std::string& message,const std::string&
     std::vector<Job> jobs{prelude()};
     const auto self=[&](const char* key){return use(actorId(),std::string(neighbor),key);};
     const auto base=bases_.find(about);
+    const auto say=[&](const char* line){return effect([this,line](Host&){lesson_.text=line;});};
     if(message=="skate"){
         jobs.push_back(effect([this,about](Host&){(void)remove(about);(void)actor_.setNativeMotionMode(5);}));
         jobs.push_back(effect([](Host& h){h.send_behavior(u"wakeup",u"dog",u"neighbor");}));
@@ -1022,7 +1197,12 @@ bool RouteStockHost::neighborEvent(const std::string& message,const std::string&
     }
     if(message=="soap_on_floor" || message=="banana_on_floor" || message=="marbles"){
         // tricks.xml scores the marbles once for the whole house, not per room.
-        jobs.push_back(react(message=="marbles"?message:about,0,0,{self(facing?"slip1":"slip3")}));
+        std::vector<Job> fall{self(facing?"slip1":"slip3")};
+        if(levelId_=="tutorial_3" && message=="marbles"){
+            jobs.push_back(say("tut_laugh"));
+            fall.push_back(say(""));
+        }
+        jobs.push_back(react(message=="marbles"?message:about,0,0,std::move(fall)));
         if(definition(about,"clean",neighbor))jobs.push_back(use(actorId(),about,"clean"));
         jobs.push_back(effect([this,about](Host&){(void)remove(about);}));
     } else if(message=="electrotrap"){
@@ -1033,6 +1213,7 @@ bool RouteStockHost::neighborEvent(const std::string& message,const std::string&
             jobs.push_back(align(about));
             jobs.push_back(self(facing?"doubletake1":"doubletake3"));
         }
+        if(levelId_=="tutorial_2")jobs.push_back(say("tut_laugh1"));
         jobs.push_back(react(about,0,0));
         repair(jobs,about,base==bases_.end()?std::string{}:base->second);
     }

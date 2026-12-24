@@ -89,6 +89,7 @@ struct Core {
     bool popupOpen=false;
     render::SceneCamera camera;
     render::CameraFocusPolicy cameraFocus;
+    std::size_t lessonLooks=0; // requests of the lesson's director already served
     nfh::rebuild::PortraitCamera portraitCamera;
     nfh::b84::audio::EventAudio audioEvents;
     nfh::b84::audio::BackgroundMusic music;
@@ -133,6 +134,17 @@ struct Core {
                 caught && session->actor() && session->actor()->actor(),session->reactionPreludes(),[&](render::FocusActor actor) {
                     (void)render::focusFromRecords(camera,actor,stage->layout,session->drawRecords());
                 });
+            if(const auto* route=session->routeStage()){
+                const auto& looks=route->lesson().looks;
+                for(;lessonLooks<looks.size();++lessonLooks){
+                    using Look=nfh::rebuild::RouteStockHost::Lesson::Look;
+                    const auto& look=looks[lessonLooks];
+                    const auto who=look.who==Look::none?std::nullopt:std::optional{
+                        look.who==Look::woody?render::FocusActor::woody:render::FocusActor::neighbor};
+                    if(look.keep)(void)cameraFocus.select(who,0x20u,true);
+                    else if(who)(void)render::focusFromRecords(camera,*who,stage->layout,session->drawRecords());
+                }
+            }
             camera.advance(elapsedMs);
         }
         if(!cameraOnly || !playbackSynced){
@@ -165,6 +177,7 @@ struct Core {
         decodedCues=0;
         camera={};
         cameraFocus=render::CameraFocusPolicy{};
+        lessonLooks=0;
         portraitCamera={};
         graphicsCadence.reset();
         audioEvents.reset();
@@ -580,6 +593,11 @@ struct Core {
             if(scenePixels && media && !model.lookTarget.empty()){
                 if(const auto p=media->worldTextOrigin("woody",camera.adjustment()))
                     model.lookAnchor=ui::Point{p->x,p->y};
+            }
+            if(const auto* route=session->routeStage();route && scenePixels && route->lesson().mark){
+                const auto pan=camera.adjustment();
+                const auto& at=*route->lesson().mark;
+                model.lessonMark=ui::Point{at.x+pan.x,at.y+pan.y};
             }
             // The HUD owns its own bubble even if no Woody sprite was emitted.
             speech.paint=[&](auto& world,const ui::Label& l){canvas.speech(world,l);};

@@ -23,6 +23,24 @@ namespace fs=std::filesystem;
 constexpr const char* levels[]{"level_pie","level_bath","level_piano","level_art","level_suntan","level_pig",
     "level_barbecue","level_laundry","level_fitness","level_DIY","level_hunter"};
 
+// Clips started on things that do not stand in the house: nobody sees them.
+struct Unseen {
+    std::uint64_t next=0;
+    std::set<std::string> found;
+    void look(const RunSession& s){
+        const auto& all=s.activations();
+        const auto dropped=s.activationsDropped();
+        for(auto i=std::max(next,dropped);i<dropped+all.size();++i){
+            const auto& packet=all[std::size_t(i-dropped)].packet;
+            if(!packet.object || !packet.animation)continue;
+            const std::string name(packet.object->begin(),packet.object->end()),clip(packet.animation->begin(),packet.animation->end());
+            const auto* r=s.routeStage()->record(name);
+            if(r && !r->active && r->name!="woody")found.insert(name+' '+clip);
+        }
+        next=dropped+all.size();
+    }
+    void tell() const {for(const auto& what:found)std::cout<<"  UNSEEN "<<what<<'\n';}
+};
 bool patrol(const fs::path& data,const std::string& id,bool verbose){
     RunSession s(data,false);
     const auto opened=s.openStage(id);
@@ -39,8 +57,10 @@ bool patrol(const fs::path& data,const std::string& id,bool verbose){
     unsigned frame=0,still=0,missing=0;
     int woody=-1,points=0;
     nfh::b84::routing::Point last{};
+    Unseen unseen;
     for(;frame<9000 && s.routeStage()->observation().loops==0;++frame){
         s.advanceScene();
+        unseen.look(s);
         if(woody<0 && !s.startupPending())woody=int(frame);
         const auto now=s.routeStage()->observation();
         if(verbose && now.path!=path)std::cout<<"  "<<frame<<' '<<(path=now.path)<<" ("<<now.state<<") "<<now.actor.room.value_or("-")<<'\n';
@@ -49,6 +69,7 @@ bool patrol(const fs::path& data,const std::string& id,bool verbose){
         last=now.actor.position;
         if(still>1500){std::cout<<"  stuck in "<<now.path<<'\n';break;}
     }
+    unseen.tell();
     const auto now=s.routeStage()->observation();
     const bool good=drawn && woody>=0 && now.loops>0 && s.routeStage()->notes().empty();
     std::cout<<(good?"ok   ":"FAIL ")<<id<<" picture="<<drawn<<" woody="<<woody<<" loop-frame="<<frame<<" loops="<<now.loops
@@ -66,8 +87,10 @@ struct Player {
     bool verbose=false;
     unsigned scares=0; // a pet has startled Woody
     bool scared=false;
+    Unseen unseen{};
     void tick(){
         s.advanceScene();
+        unseen.look(s);
         const bool fear=s.actor() && s.actor()->actor() && s.actor()->actor()->animation.rfind("fear",0)==0;
         if(fear && !scared)++scares;
         scared=fear;
@@ -213,6 +236,7 @@ bool pranks(const fs::path& data,const std::string& id,bool verbose){
         if(!laidOut.count(r.product) && r.product.find("marbles")==std::string::npos && r.product.find("ground")==std::string::npos)
             never+=' '+r.product;
     }
+    p.unseen.tell();
     const auto now=route->observation();
     // In these two the dog wakes up while Woody stands next to it.
     if((id=="level_laundry" || id=="level_hunter") && !p.scares)bad+=" no-scare";
@@ -989,9 +1013,94 @@ bool football(const fs::path& data,bool verbose){
     std::cout<<"FOOTBALL frames "<<members.size()<<" passes "<<drawn<<'\n';
     return members.size()>=17;
 }
+// A whole lesson, by clicks on the picture: each one names what is clicked and
+// the line of text that asks for it.
+bool lesson(const fs::path& data,const std::string& id,bool verbose){
+    namespace draw=nfh::b84::scene_render;
+    using Hit=HostMedia::WorldTarget;
+    struct Click { const char *text,*target,*item; };
+    static const std::map<std::string,std::vector<Click>> plays{
+        {"tutorial_1",{{"tut_target1","kit/sign",""},{"tut_door","kit/lir",""},{"tut_target2","lir/sign",""},
+                       {"tut_target3","anc/sign",""},{"tut_exit","anc/fro",""}}},
+        {"tutorial_2",{{"tut_lookat_plant","anc/flower",""},{"tut_take_objects","anc/ark",""},{"tut_use_marker","lir/mum","marker"},
+                       {"tut_hallway1","lir/anc",""},{"tut_laugh1","@kit","marbles"},{"tut_hallway2","kit/anc",""}}},
+        {"tutorial_3",{{"tut_take_marbles","anc/ark",""},{"tut_put_marbles","@kit","marbles"},{"tut_hiding","kit/anc",""},
+                       {"tut_hiding2","anc/wardrobe",""}}}};
+    const auto dir=fs::current_path()/("routes-"+id);
+    fs::remove_all(dir);
+    fs::create_directory(dir);
+    RunSession s(data,true,dir);
+    if(s.openStage(id)!=OpenStage::opened || !s.routeStage()){
+        std::cout<<"FAIL "<<id<<" open: "<<s.data().lastError()<<'\n';
+        return false;
+    }
+    auto media=HostMedia::bind(s,data);
+    if(!media)return false;
+    std::vector<std::uint8_t> bgra(800*600*4);
+    std::string text;
+    std::vector<std::string> said;
+    const auto tick=[&]{
+        s.advanceScene();
+        if(verbose && s.sceneFrame()%40==0){
+            const auto now=s.routeStage()->observation();
+            std::cout<<"  "<<s.sceneFrame()<<" he is at "<<now.actor.room.value_or("-")<<' '<<now.actor.position.x<<'/'<<now.actor.position.y<<' '<<now.path<<'\n';
+        }
+        if(s.routeStage()->lesson().text!=text){
+            text=s.routeStage()->lesson().text;
+            if(!text.empty())said.push_back(text);
+            if(verbose)std::cout<<"  "<<s.sceneFrame()<<" says '"<<text<<"' woody "<<s.actor()->room()
+                                <<" neighbor "<<s.routeStage()->observation().actor.room.value_or("-")<<'\n';
+        }
+        (void)media->synchronize(draw::Alpha::straight);
+        (void)media->draw({true,{0,0},{800,600},{bgra.data(),bgra.size(),0,800*4},{0,0,800,600}});
+    };
+    std::set<std::string> seen;
+    const auto click=[&](const Click& c){
+        const std::string target=c.target;
+        seen.clear();
+        // The safe way to the kitchen opens once he has wiped the picture.
+        if(text==std::string("tut_laugh1") && !s.routeStage()->record("anc/kit")->active)return false;
+        for(int y=0;y<1000;y+=7)for(int x=0;x<1800;x+=7){
+            const auto hit=media->worldPointerTarget({x,y},*c.item!=0);
+            const bool on=target[0]=='@'?hit.status==Hit::Status::floor && hit.room==target.substr(1) && hit.local.x>150:
+                          hit.status==Hit::Status::object && hit.object==target;
+            if(!hit.object.empty())seen.insert(hit.object);
+            if(!on)continue;
+            const auto got=dispatchWorldPointer(s,*media,{x,y},c.item,id=="tutorial_3" && target!="anc/wardrobe"?WorldButton::right:WorldButton::left);
+            if(got.result!=DiagnosticPointerResult::no_action)return true;
+        }
+        return false;
+    };
+    for(const auto& c:plays.at(id)){
+        unsigned n=0;
+        while((text!=c.text || s.startupPending() || s.orderPending() || s.actor()->target()) && ++n<1500 && !s.terminalReport())tick();
+        bool done=false;
+        for(n=0;n<40 && !(done=text==c.text && click(c));++n)for(int i=0;i<12;++i)tick();
+        if(verbose || !done)std::cout<<(done?"  ":"FAIL ")<<id<<' '<<s.sceneFrame()<<" click "<<c.target<<' '<<c.item<<" at '"<<text<<"'\n";
+        if(!done){
+            const auto now=s.routeStage()->observation();
+            std::cout<<"  neighbor path "<<now.path<<" room "<<now.actor.room.value_or("-")<<"\n";
+            for(const auto& r:s.routeStage()->drawRecords())if(r.active)std::cout<<"  stands "<<r.name<<" in "<<r.room.value_or("-")<<'\n';
+            for(const auto& note:s.routeStage()->notes())std::cout<<"  NOTE "<<note<<'\n';
+            for(const auto& name:seen)std::cout<<"  on the picture: "<<name<<'\n';
+            return false;
+        }
+        tick();
+    }
+    while(!s.terminalReport() && s.sceneFrame()<6000)tick();
+    for(unsigned n=0;n<400 && !s.resultReady();++n)tick();
+    const auto* r=s.terminalReport();
+    const bool won=r && r->notice.won && s.resultReady();
+    std::cout<<(won?"ok   ":"FAIL ")<<id<<" lesson frame "<<s.sceneFrame()<<" points "<<(r?r->notice.quota:-1)<<" said";
+    for(const auto& line:said)std::cout<<' '<<line;
+    std::cout<<'\n';
+    for(const auto& note:s.routeStage()->notes())std::cout<<"  NOTE "<<note<<'\n';
+    return won && s.routeStage()->notes().empty();
+}
 int main(int argc,char** argv){
     assert(argc>=2);
     bool good=true;
+    std::cout<<std::unitbuf;
     const std::string only=argc>2?argv[2]:"",part=argc>3?argv[3]:"";
     // The shipped Peep walks a route too, but the supplied archive holds an
     // edited one, so it only runs when named.
@@ -999,6 +1108,7 @@ int main(int argc,char** argv){
     if(!only.empty())chosen={only};
     for(const auto& id:chosen){
         if(part=="watch"){watch(argv[1],id);return 0;}
+        if(id.rfind("tutorial_",0)==0){good=lesson(argv[1],id,!part.empty())&&good;continue;}
         if(part=="petbark"){petbark(argv[1],id);return 0;}
         if(part.empty() || part=="patrol")good=patrol(argv[1],id,!only.empty())&&good;
         if(part.empty() || part=="pranks")good=pranks(argv[1],id,!only.empty())&&good;

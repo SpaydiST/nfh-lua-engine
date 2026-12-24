@@ -82,7 +82,7 @@ public:
         std::optional<b84::rebuild::StageTerminalPresence> pair;
         const auto actor=route?route->observation().actor:
                          mailStock_?mailStock_->observation().actor:sofaStock_->observation().actor;
-        if(woody && (actor.room || actor.phase==b84::motion::StockNeighborPhase::roomless)){
+        if(woody && (actor.room || actor.phase==b84::motion::StockNeighborPhase::roomless || (route && !route->hasNeighbor()))){
             // Mail's and Sofa's interactions have no hide flag (Pig's bed
             // has); this stock runtime has no source of a PauseActor operation.
             const b84::rebuild::StageTerminalActor next{
@@ -111,6 +111,7 @@ public:
         return static_cast<b84::rebuild::RoomId>(1+(found-rooms.begin()));
     }
     std::int32_t hotspot_x(const b84::rebuild::GateObject& target,const jt::Name& actor) const override {
+        if(route && actor!=u"neighbor")return route->hotspotX(target,actor);
         // Mail and Sofa pre-resolve the live neighbor hotspot for nearobj.
         return (mailStock_ || sofaStock_ || route) && actor==u"neighbor" ? target.x : 0;
     }
@@ -285,7 +286,7 @@ bool RunSession::editedPeep(const std::string& id) const {
     } catch(const std::exception&){return true;}
 }
 OpenStage RunSession::openStage(const std::string& id,bool timeLimitEnabled,IntroGate gate) {
-    if(!enforceTerminal_ || id.rfind("level_",0)!=0)return openStageImpl(id,{},{},{},timeLimitEnabled);
+    if(!enforceTerminal_ || !b84::rebuild::playableStage(id))return openStageImpl(id,{},{},{},timeLimitEnabled);
     const bool verified=verifiedStages_.count(id)!=0;
     // Freeze the Peep profile before either binding: a file change between
     // probe and live setup must not invalidate an already accepted switch.
@@ -367,7 +368,7 @@ OpenStage RunSession::openStageImpl(const std::string& id,std::optional<ClassicS
                                     std::optional<b84::rebuild::UserData> peepProfile,bool timeLimitEnabled,IntroGate gate) {
     const bool edited=editedPeep(id);
     std::optional<b84::rebuild::ShowcaseCampaign> nextClassic;
-    if(enforceTerminal_ && !pieRecords && id.rfind("level_",0)==0 && !edited){
+    if(enforceTerminal_ && !pieRecords && b84::rebuild::playableStage(id) && !edited){
         try {
             nextClassic.emplace(b84::rebuild::ShowcaseCampaign::fromArchive(host_.levelData(),rebuiltProfileDirectory_));
             const auto access=nextClassic->availability(id);
@@ -963,13 +964,16 @@ std::optional<RunSession::LookState> RunSession::prepareLook(std::string_view ro
     // 4732d0 resolves this as Woody's own authored action, not an
     // invented object's action or its localized HUD verb.
     const auto* use=woody->uniqueAction("lookat","woody");
-    if(!use || !use->explicitTicks || *use->explicitTicks<0 || !use->actorBegin ||
-       use->actorAfter || use->objectBegin || use->objectAfter || use->behavior ||
-       use->behaviorActor || use->hasAlwaysAttribute || (use->noise && *use->noise!=0) ||
-       !bindings_->frame("woody",*use->actorBegin,0))return {};
+    if(!use || !use->explicitTicks || *use->explicitTicks<0 ||
+       use->actorAfter || use->objectBegin || use->objectAfter || (use->noise && *use->noise!=0) ||
+       (use->actorBegin && !bindings_->frame("woody",*use->actorBegin,0)))return {};
     jt::ResolvedAction action;
-    action.actor_begin=actorName(*use->actorBegin);
+    if(use->actorBegin)action.actor_begin=actorName(*use->actorBegin); // without one he keeps his pose
     action.duration=*use->explicitTicks;
+    if(use->behavior && use->behaviorActor){
+        action.behavior=actorName(*use->behavior);
+        action.behavior_recipient=actorName(*use->behaviorActor);
+    }
     return LookState{*reach->approach,std::move(action),incarnation};
 }
 
@@ -1018,7 +1022,7 @@ void RunSession::pushThoughtUse(jt::ActorJobQueue& q){
             const auto& pose=finishing?live.definition.actor_after:live.definition.actor_begin;
             if(!finishing && actor_ && actor_->actor())
                 live.beforeThought=actor_->actor()->animation;
-            const bool applied=actor_ && pose && actor_->setScheduledPose(std::string(pose->begin(),pose->end()));
+            const bool applied=actor_ && (!pose || actor_->setScheduledPose(std::string(pose->begin(),pose->end())));
             if(finishing || applied){
                 live.visible=!finishing;
                 append(finishing?TraceKind::look_finished:TraceKind::look_started,live.contact.contact);
@@ -1919,7 +1923,7 @@ bool RunSession::installNamed(PeepSceneRecords::Trap trap){
 }
 void RunSession::bindIdle(){
     idleTimes_.reset();
-    if(!host_.active())return;
+    if(!host_.active() || host_.activeId().rfind("tutorial_",0)==0)return; // 0x444920
     try {
         const auto& arc=host_.levelData();
         const auto objects=levelObjects(arc,host_.activeId());

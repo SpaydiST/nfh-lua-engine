@@ -57,7 +57,7 @@ public:
         if (world.frame()!=0 || world.updates_enabled() || stage.name.empty() || stage.set.empty() ||
             stage.state<LevelState::playable || stage.state>LevelState::perfect ||
             stage.reachable<=0 || stage.minquota<0 ||
-            stage.minquota>100 || stage.time<0) return {};
+            stage.time<0) return {};
         StageTerminal initialized(world,stage);
         world.timers().elapsed=0;
         world.timers().limit=timeLimitEnabled ? static_cast<std::uint32_t>(stage.time) : 0u;
@@ -89,7 +89,8 @@ public:
             w.flags,n.flags,pair->neighborFrozen};
         const auto& t=world.timers();
         auto score=scorer.score();
-        const auto chosen=nfh84::rules::computeMode(mode,score,minquota_,scorer.matchesReachable(reachable_),
+        const auto chosen=nfh84::rules::computeMode(mode,score,std::min(minquota_,100), // mods write 666: only a full score
+                                                    scorer.matchesReachable(reachable_),
                                                     {t.elapsed,t.limit},presence);
         if (!score.dirty) scorer.acknowledgeResultCheck();
         const auto native=static_cast<std::int32_t>(chosen);

@@ -69,9 +69,12 @@ def main():
 
     missing, done = [], 0
 
-    # The engine cannot play the tutorials yet, so their set stays empty.
+    # The base lists no tutorials although it has them; quotas as in the mods that do.
     def catalog(text):
-        return re.sub(r'\s*<level\s+name="tutorial_\d"[^>]*/>', "", text)
+        text = re.sub(r'\s*<level\s+name="tutorial_\d"[^>]*/>', "", text)
+        rows = "".join(f'\n\t\t<level name="tutorial_{n}" state="playable" reachable="{r}" minquota="{q}" time="0"/>'
+                       for n, r, q in ((1, 1, 100), (2, 2, 97), (3, 1, 100)))
+        return re.sub(r'(<set\s+name="tutorial"[^>]*>)', lambda m: m[1] + rows, text, count=1)
 
     with zipfile.ZipFile(args.base / "gamedata.bnd") as base, zipfile.ZipFile(args.texts / "gamedata.bnd") as texts, \
             zipfile.ZipFile(args.roles / "gamedata.bnd") as roles, \

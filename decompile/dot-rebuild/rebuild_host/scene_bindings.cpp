@@ -28,6 +28,11 @@ SceneBindings::SceneBindings(const bnd::Archive& archive,const std::string& stag
         const auto base=common.find("woody"),extra=level.find("woody");
         if(base!=common.end() && extra!=level.end() && base->second.gfxKey==extra->second.gfxKey && extra->second.speeds.empty()){
             auto& all=base->second.actions;
+            // The lessons give him a shorter "lookat" in place of the common one.
+            all.erase(std::remove_if(all.begin(),all.end(),[&](const auto& old){
+                return std::any_of(extra->second.actions.begin(),extra->second.actions.end(),
+                    [&](const auto& own){return own.name==old.name && own.actor==old.actor;});
+            }),all.end());
             all.insert(all.end(),extra->second.actions.begin(),extra->second.actions.end());
             level.erase(extra);
         }

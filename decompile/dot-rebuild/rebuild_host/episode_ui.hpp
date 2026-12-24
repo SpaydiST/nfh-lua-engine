@@ -365,6 +365,8 @@ struct Snapshot {
     std::string lookTarget;
     std::optional<Point> lookAnchor;
     bool wrongThought=false;
+    std::string lesson;             // what the tutorial says now: a name in the level's strings.xml
+    std::optional<Point> lessonMark; // and the arrow it points with, on the screen
 };
 
 inline std::string attr(const Node& n,std::string_view key) {
@@ -1184,6 +1186,50 @@ class Screen {
         }
         return caption;
     }
+    // 0x47b150: the adviser's face and the words of a lesson, over the house.
+    void lesson(const Snapshot& run,const SpeechText& speech) {
+        if(run.lessonMark){ // 0x47b0a0 "arrow", ms2: each picture for two ticks of 1/12 s
+            static constexpr int drop[]{0,1,3,5};
+            const auto n=now_/166u%4u;
+            stamp("arrow/ms_000"+std::to_string(n)+".tga",{run.lessonMark->x+6,run.lessonMark->y+drop[n]});
+            animated_=true;
+        }
+        if(run.lesson.empty() || !game_.contains("dialogs/tutorial.xml") || !game_.contains("dialogs/tutorial_left.xml"))return;
+        const auto message=text(run.lesson,run.stage+"/strings.xml","tutorial");
+        if(message.empty())return;
+        const auto& dialog=xml("dialogs/tutorial.xml","resizedialog");
+        const auto& top=child(dialog,"top");
+        const auto& mid=child(dialog,"mid");
+        const auto& bottom=child(dialog,"bottom");
+        const auto& words=child(mid,"text","text");
+        const auto& upper=picture(attr(top,"gfx"));
+        const auto& band=picture(attr(mid,"gfx"));
+        const auto& lower=picture(attr(bottom,"gfx"));
+        if(upper.rgba.empty() || band.rgba.empty() || lower.rgba.empty() || band.height<1)return;
+        const auto at=position(dialog),offset=position(words),size=position(words,"size");
+        authoredLabel({at.x+offset.x,at.y+upper.height+offset.y,size.x,size.y},message,
+                      attr(child(words,"font"),"name").c_str(),color(words));
+        auto caption=std::move(frame_.labels.back());
+        frame_.labels.pop_back();
+        caption.align=Label::left;
+        caption.flow=Label::Flow::wrap;
+        const int measured=speech.measure?speech.measure(caption):0;
+        const int tall=measured>0?measured:2*caption.size;
+        caption.bounds.h=tall;
+        const int bands=std::clamp((tall+offset.y+band.height-1)/band.height,0,40);
+        stamp(attr(top,"gfx"),at);
+        for(int i=0;i<bands;++i)stamp(attr(mid,"gfx"),{at.x,at.y+upper.height+i*band.height});
+        stamp(attr(bottom,"gfx"),{at.x,at.y+upper.height+bands*band.height});
+        frame_.labels.push_back(std::move(caption));
+        const auto& left=xml("dialogs/tutorial_left.xml","dialog");
+        stamp(attr(left,"gfx"),position(left));
+        const auto& talk=child(left,"animation","head_talk");
+        if(!talk.children.empty()){
+            const auto face=position(talk),corner=position(left);
+            stamp(attr(talk.children[now_/83u%talk.children.size()],"gfx"),{corner.x+face.x,corner.y+face.y});
+            animated_=true;
+        }
+    }
     void hud(const State& s,const Snapshot& run,const Catalog* intro=nullptr) {
         // G:1000f230 attaches the six panels to GUIEngine in this order.
         zone({0,0,width,worldHeight},{Command::world,run.stage});
@@ -1336,6 +1382,7 @@ public:
         } else {
             if(run.lookAnchor)descriptionBubble(run,speech,run.lookTarget,*run.lookAnchor,false);
             hud(s,run);
+            if(run.outcome.empty())lesson(run,speech);
             // Recheck the *new* hit map: an item could have just disappeared
             // or shifted without any pointer event. Never use a sprite alias.
             if(!s.confirmation && run.outcome.empty())

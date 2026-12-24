@@ -51,7 +51,7 @@ struct ClassicWoodyIntro::State {
     mo::Actor walker;
     mo::SpeedTable speeds;
     std::int32_t startTicks=0;
-    bool installed=false;
+    bool installed=false,silent=false;
 };
 
 std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive& archive,std::string_view stage,
@@ -60,7 +60,9 @@ std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive
         if(why)*why="Woody's entrance: "+std::move(text);
         return {};
     };
-    if(stage.substr(0,6)!="level_")return refuse("not a level");
+    if(stage.substr(0,6)!="level_" && stage.substr(0,9)!="tutorial_")return refuse("not a level");
+    // 0x43a0f3: the first lesson starts in the kitchen it is about.
+    const std::string goal=stage=="tutorial_1"?"kit":"anc";
     try {
         const auto prefix=std::string(stage)+"/";
         auto layout=conf::parseLayout(read(archive,prefix+"level.xml"));
@@ -84,19 +86,20 @@ std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive
         const conf::Placement* initial=nullptr;
         bool hall=false;
         for(const auto& room:layout.rooms) {
-            hall=hall || room.name=="anc";
+            hall=hall || room.name==goal;
             for(const auto& p:room.placements)if(p.name=="woody" && p.kind==conf::Placement::Kind::actor){
                 if(initial)return refuse("placed twice");
                 home=&room;initial=&p;
             }
         }
         // Peep's four rooms have names of their own; it has its own entrance.
-        if(!hall)return refuse("no room 'anc'");
+        if(!hall)return refuse("no room '"+goal+"'");
         if(!initial)return refuse("Woody is not placed");
         const auto spawn=conf::initializeRoomPlacement(*initial);
         if(!spawn.visible)return refuse("Woody is hidden");
 
         auto result=std::make_shared<State>();
+        result->silent=stage=="tutorial_3";
         result->current={home->name,{spawn.position.x,spawn.position.y},spawn.layer,name(spawn.animation),ClassicIntroPhase::placed};
         result->walker={{"woody",routing::RoomId{0},result->current.position},mo::MoveMode::normal,spawn.animation,false};
         result->speeds=speeds->table;
@@ -107,11 +110,11 @@ std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive
         std::map<std::string,std::pair<std::int64_t,std::string>,std::less<>> best{{home->name,{0,""}}};
         std::map<std::string,State::Leg,std::less<>> into;
         std::set<std::string,std::less<>> done;
-        while(home->name!="anc") {
+        while(home->name!=goal) {
             const conf::Room* next=nullptr;
             for(const auto& room:layout.rooms)if(const auto b=best.find(room.name);b!=best.end() && !done.count(room.name) &&
                 (!next || b->second.first<best.find(next->name)->second.first))next=&room;
-            if(!next || next->name=="anc")break;
+            if(!next || next->name==goal)break;
             done.insert(next->name);
             for(const auto& edge:next->edges) {
                 const auto* in=objects.object(edge.doorIn);
@@ -128,7 +131,7 @@ std::optional<ClassicWoodyIntro> ClassicWoodyIntro::bind(const nfh::bnd::Archive
                                                               resolved(*enter),resolved(*leave)});
             }
         }
-        if(best.count("anc"))for(std::string at="anc";at!=home->name;at=best.find(at)->second.second)
+        if(best.count(goal))for(std::string at=goal;at!=home->name;at=best.find(at)->second.second)
             result->legs.insert(result->legs.begin(),into.find(at)->second);
         return ClassicWoodyIntro(std::move(result));
     } catch(const std::exception& e) { return refuse(e.what()); }
@@ -251,9 +254,9 @@ public:
             if(!s_->legs.empty())jobs.push(std::make_shared<ClassicIntroTravel>(s_,id_,hooks_));
             emit(Signal::start_route_request);
             if(hooks_.eventSfxEnabled==true)emit(Signal::event_sfx_5);
-            // 0x471765 compares the world name against tutorial_3. None of
-            // these stages match, so post actor-tagged byte zero here.
-            emit(Signal::actor_message_4e7990_flag_0);
+            // 0x471765 compares the world name against tutorial_3, whose
+            // camera stays with the neighbor; elsewhere post byte zero.
+            if(!s_->silent)emit(Signal::actor_message_4e7990_flag_0);
             return timed::Step::running;
         case 2: {
             if(s_->current.phase!=ClassicIntroPhase::arrived)return timed::Step::complete;

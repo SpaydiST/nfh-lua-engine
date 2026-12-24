@@ -27,15 +27,20 @@ ShowcaseCampaign ShowcaseCampaign::fromArchive(const nfh::bnd::Archive& archive,
     std::vector<std::string> keys;
     // leveldata.xml decides which levels exist; a mod may keep only some.
     for (const auto& level : catalog.levels)
-        if (level.name.rfind("level_",0)==0 && archive.contains(level.name + "/tricks.xml") &&
+        if (playableStage(level.name) && archive.contains(level.name + "/tricks.xml") &&
             std::find(keys.begin(),keys.end(),level.name)==keys.end()) keys.push_back(level.name);
     for (const auto& id : keys) {
-        auto layout=nfh84::config::parseLayout(member(archive,id + "/level.xml"));
-        auto tricks=nfh84::config::parseTricks(member(archive,id + "/tricks.xml"));
-        // Construct once to reject duplicate trick keys before opening a run.
-        const ReactionScorer checked(tricks);
-        (void)checked;
-        authored.emplace(id,Authored{std::move(layout),std::move(tricks)});
+        try {
+            auto layout=nfh84::config::parseLayout(member(archive,id + "/level.xml"));
+            auto tricks=nfh84::config::parseTricks(member(archive,id + "/tricks.xml"));
+            // Construct once to reject duplicate trick keys before opening a run.
+            const ReactionScorer checked(tricks);
+            (void)checked;
+            authored.emplace(id,Authored{std::move(layout),std::move(tricks)});
+        } catch (const std::exception&) {
+            // A mod's unfinished lesson closes only itself.
+            if (id.rfind("tutorial_",0)!=0) throw;
+        }
     }
     if (rebuiltProfileDirectory) {
         std::error_code error;

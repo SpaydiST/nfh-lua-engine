@@ -42,6 +42,15 @@ public:
         std::int32_t layer=1;
         std::string pose="ms";
     };
+    // What the director of a lesson asks the screen for.
+    struct Lesson {
+        // 0x4388e0 keeps the camera on an actor (none lets go of it) and
+        // takes the clicks meanwhile; 0x47b250 only turns it there once.
+        struct Look { enum Who {none,woody,neighbor} who=none; bool keep=true; };
+        std::string text;                      // name in the level's strings.xml, category "tutorial"
+        std::optional<b84::routing::Point> mark; // the arrow, in house coordinates
+        std::vector<Look> looks;
+    };
     struct Woody { std::optional<std::string> room; b84::routing::Point point{}; bool hidden=false; };
 
     static std::unique_ptr<RouteStockHost> bind(const HostSession&,LiveDoors&,b84::rebuild::tick::WorldTick&,
@@ -52,6 +61,8 @@ public:
     Name animation(Id) const;
     void setAnimation(Id,const Name&);
     std::optional<b84::rebuild::GateObject> scriptObject(const Name&) const;
+    std::int32_t hotspotX(const b84::rebuild::GateObject&,const Name& actor) const;
+    bool hasNeighbor() const {return records_.find("neighbor")->active;}
     bool routeBehavior(Id recipient,const Name& message,const Name& target,std::uint32_t flags);
     void setWoodyReader(std::function<Woody()> reader) {woody_=std::move(reader);}
     // 0x447b70: a pet that notices him frightens Woody. False while he is busy.
@@ -61,6 +72,7 @@ public:
     // 4 while he uses a neighbor_hideout (Pig's bed): he sees nobody there.
     std::uint32_t actorFlags() const;
     std::string_view neighborTopic() const noexcept {return topic_;}
+    const Lesson& lesson() const noexcept {return lesson_;}
     std::vector<Record> drawRecords() const;
     std::uint64_t generation(std::string_view name) const noexcept;
     const Record* record(std::string_view name) const noexcept {return records_.find(name);}
@@ -92,6 +104,7 @@ private:
     class Script;
     class Pet;
     class Aux;
+    class Director;
     RouteStockHost(b84::motion::ClassicStockMover mover,ClassicSceneRegistry records,LiveDoors& doors,
                    b84::rebuild::tick::WorldTick& world,b84::rebuild::ReactionScorer own)
         :actor_(std::move(mover)),records_(std::move(records)),doors_(doors),world_(world),own_(std::move(own)){}
@@ -191,7 +204,9 @@ private:
     std::function<bool(const char16_t*)> startle_;
     std::set<std::string> played_;
     std::map<Id,std::weak_ptr<door_timing::ActorJob>> pets_;
-    std::weak_ptr<door_timing::ActorJob> aux_;
+    std::weak_ptr<door_timing::ActorJob> aux_,director_;
+    Job unused_; // the script of a house without a neighbor
+    Lesson lesson_;
     mutable std::vector<std::string> notes_;
 };
 }

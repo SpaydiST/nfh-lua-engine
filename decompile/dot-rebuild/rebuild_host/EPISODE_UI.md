@@ -203,7 +203,11 @@ Our own choices, not taken from the original:
 - pictures of one dialog are limited to 96 MB;
 - the mod's fonts are loaded under a marked family name (`font::makePrivate`),
   so an installed font of the same name without Cyrillic cannot replace them;
-- tutorials have no host yet. The menu answers "This episode cannot be played yet."
+- the three lessons are played by `RouteStockHost::Director` (Build 84's HAL,
+  0x45b600, 0x45a550, 0x459520): signs, dummy doors, the adviser's panel
+  (`dialogs/tutorial.xml`), the arrow and the held camera. Their neighbor walks
+  the routes of `lessonRoute()`. A mod's lesson without a neighbor just runs out
+  its clock.
 
 `test_menu_pages.cpp` draws every menu page of a data folder and starts every
 level of it as the game does.

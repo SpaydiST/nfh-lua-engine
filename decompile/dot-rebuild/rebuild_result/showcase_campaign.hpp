@@ -9,6 +9,11 @@ namespace nfh::bnd { class Archive; }
 
 namespace nfh::b84::rebuild {
 
+// The houses this engine runs under the referee: episodes and lessons.
+inline bool playableStage(std::string_view id) noexcept {
+    return id.rfind("level_",0)==0 || id.rfind("tutorial_",0)==0;
+}
+
 enum class ShowcaseStageAccess { available, unknown_catalog_key, unsupported_stage, locked_set, locked_stage };
 
 // Archive-backed application owner. It owns the effective rebuilt profile and
